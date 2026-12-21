@@ -9,7 +9,7 @@ jest.mock('next/router', () => ({
   useRouter: jest.fn(),
 }));
 
-type Handler = (...args: string[]) => void;
+type Handler = (url: string, options: { shallow: boolean }) => void;
 const handlers: Record<string, Handler> = {};
 let popHandler: () => boolean;
 const router = {
@@ -38,11 +38,11 @@ test('keeps its fade timer across fresh router objects and moves the badge with 
   const { container, rerender } = render(<AppShell><p>First</p></AppShell>);
   const content = container.querySelector('#page-content');
   expect(container.querySelector('#bgvideo')).toHaveStyle({ opacity: '0' });
-  act(() => handlers.routeChangeStart('/server'));
+  act(() => handlers.routeChangeStart('/server', { shallow: false }));
   router.pathname = '/server';
   router.asPath = '/server';
   rerender(<AppShell><p>Second</p></AppShell>);
-  act(() => handlers.routeChangeComplete('/server'));
+  act(() => handlers.routeChangeComplete('/server', { shallow: false }));
   rerender(<AppShell><p>Second updated</p></AppShell>);
   act(() => jest.advanceTimersByTime(500));
   expect(content).toHaveAttribute('data-transition-state', 'in');
@@ -84,21 +84,54 @@ test('transitions, restores scroll on back, and never pushes history', () => {
   const push = jest.spyOn(window.history, 'pushState');
   const { container, rerender } = render(<AppShell><p>First</p></AppShell>);
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 120 });
-  act(() => handlers.routeChangeStart('/server'));
+  act(() => handlers.routeChangeStart('/server', { shallow: false }));
   expect(container.querySelector('#page-content')).toHaveAttribute('data-transition-state', 'out');
   rerender(<AppShell><p>Second</p></AppShell>);
   expect(screen.getByText('First')).toBeInTheDocument();
-  act(() => handlers.routeChangeComplete('/server'));
+  act(() => handlers.routeChangeComplete('/server', { shallow: false }));
   act(() => jest.advanceTimersByTime(500));
   expect(screen.getByText('Second')).toBeInTheDocument();
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 40 });
-  act(() => { popHandler(); handlers.routeChangeStart('/'); handlers.routeChangeComplete('/'); });
+  act(() => { popHandler(); handlers.routeChangeStart('/', { shallow: false }); handlers.routeChangeComplete('/', { shallow: false }); });
   act(() => jest.advanceTimersByTime(500));
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 120);
   expect(push).not.toHaveBeenCalled();
-  act(() => { handlers.routeChangeStart('/film'); handlers.routeChangeError('/film'); });
+  act(() => { handlers.routeChangeStart('/film', { shallow: false }); handlers.routeChangeError('/film', { shallow: false }); });
   expect(container.querySelector('#page-content')).toHaveAttribute('data-transition-state', 'in');
+});
+
+test('shallow navigation preserves the transition and scroll, and saves the updated route', () => {
+  router.pathname = '/programming';
+  router.asPath = '/programming';
+  const { container } = render(<AppShell><p>Gallery</p></AppShell>);
+  const content = container.querySelector('#page-content');
+  (window.scrollTo as jest.Mock).mockClear();
+  act(() => {
+    popHandler();
+    handlers.routeChangeStart('/programming?project=peppy', { shallow: true });
+  });
+  expect(content).toHaveAttribute('data-transition-state', 'in');
+  act(() => {
+    handlers.routeChangeComplete('/programming?project=peppy', { shallow: true });
+    jest.advanceTimersByTime(500);
+  });
+  expect(window.scrollTo).not.toHaveBeenCalled();
+
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 230 });
+  act(() => {
+    handlers.routeChangeStart('/film', { shallow: false });
+    handlers.routeChangeComplete('/film', { shallow: false });
+    jest.advanceTimersByTime(500);
+  });
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
+  act(() => {
+    popHandler();
+    handlers.routeChangeStart('/programming?project=peppy', { shallow: false });
+    handlers.routeChangeComplete('/programming?project=peppy', { shallow: false });
+    jest.advanceTimersByTime(500);
+  });
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 230);
 });
 
 test.each(['server', 'running', 'small'] as const)('renders %s spinner and label', (variant) => {
