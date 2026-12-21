@@ -71,11 +71,91 @@ test('flip and crossfade still animate when the OS prefers reduced motion', asyn
   await expect(page.locator('.hex_bg_fade').first()).toHaveCSS('animation-duration', '0.5s');
 });
 
-test('shuffle shows and removes crossfade overlay', async ({ page }) => {
+test('shuffle keeps the current faces until the next artwork can crossfade', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#logo button').click();
+  const face = page.locator('#server .hex_inner');
+  await expect(face).toHaveCSS('background-image', /\/assets\/images\/landing\//);
+  const originalImage = await face.evaluate(element => getComputedStyle(element).backgroundImage);
+  let releaseImages!: () => void;
+  const imagesReleased = new Promise<void>((resolve) => { releaseImages = resolve; });
+  const landingImages = '**/assets/images/landing/*';
+  await page.route(landingImages, async (route) => {
+    await imagesReleased;
+    await route.continue();
+  });
+  const imageRequested = page.waitForRequest(landingImages);
+  try {
+    await page.locator('#logo button').click();
+    await imageRequested;
+    await expect(face).toHaveCSS('background-image', originalImage);
+    await expect(page.locator('.hex_bg_fade')).toHaveCount(0);
+  } finally {
+    releaseImages();
+  }
+
   await expect(page.locator('.hex_bg_fade').first()).toBeAttached();
+  await expect(face).not.toHaveCSS('background-image', originalImage);
   await expect(page.locator('.hex_bg_fade')).toHaveCount(0, { timeout: 3000 });
+});
+
+for (const imageResult of ['success', 'failure'] as const) {
+  test(`landing waits for its first artwork and handles image ${imageResult}`, async ({ page }) => {
+    let releaseImages!: () => void;
+    const imagesReleased = new Promise<void>((resolve) => { releaseImages = resolve; });
+    const landingImages = '**/assets/images/landing/*';
+    await page.route(landingImages, async (route) => {
+      await imagesReleased;
+      if (imageResult === 'failure') await route.abort();
+      else await route.continue();
+    });
+
+    const imageRequested = page.waitForRequest(landingImages);
+    const homelab = page.getByRole('button', { name: 'Homelab' });
+    try {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await imageRequested;
+      await expect(page.locator('#landing-footer')).toBeVisible();
+      await expect(homelab).toBeHidden();
+    } finally {
+      releaseImages();
+    }
+
+    await expect(homelab).toBeVisible();
+    const face = page.locator('#server .hex_inner');
+    if (imageResult === 'failure') {
+      await expect(face).toHaveCSS('background-image', 'none');
+      await expect(face).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    } else {
+      await expect(face).toHaveCSS('background-image', /\/assets\/images\/landing\//);
+    }
+    await expect(page.locator('.hex_bg_fade')).toHaveCount(0);
+  });
+}
+
+test('stalled landing images show fallbacks and appear when they finish', async ({ page }) => {
+  await page.clock.install();
+  let releaseImages!: () => void;
+  const imagesReleased = new Promise<void>((resolve) => { releaseImages = resolve; });
+  const landingImages = '**/assets/images/landing/*';
+  await page.route(landingImages, async (route) => {
+    await imagesReleased;
+    await route.continue();
+  });
+  const imageRequested = page.waitForRequest(landingImages);
+  const homelab = page.getByRole('button', { name: 'Homelab' });
+  const face = page.locator('#server .hex_inner');
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await imageRequested;
+    await expect(homelab).toBeHidden();
+    await page.clock.fastForward(2000);
+    await expect(homelab).toBeVisible();
+    await expect(face).toHaveCSS('background-image', 'none');
+    await expect(face).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  } finally {
+    releaseImages();
+  }
+  await expect(face).toHaveCSS('background-image', /\/assets\/images\/landing\//);
 });
 
 test('titled and untitled dialogs have upper-right icon controls and close on outside click', async ({ page }) => {
@@ -167,10 +247,11 @@ for (const width of [1440, 1001, 1000, 990, 768, 390]) {
     await expect(grid.locator('.hex')).toHaveCount(7);
     if (width <= 1000) {
       await expect(grid.locator('.hex').first()).toHaveAttribute('id', 'logo');
-      const positions = await grid.locator('.hex').evaluateAll(tiles => tiles.slice(0, 3).map(tile => ({ left: (tile as HTMLElement).style.left, top: (tile as HTMLElement).style.top })));
-      expect(parseFloat(positions[1].top)).toBeGreaterThan(parseFloat(positions[0].top));
-      expect(positions[0].left).not.toBe(positions[1].left);
-      expect(positions[0].left).toBe(positions[2].left);
+      await expect.poll(async () => {
+        const [logo, first, second] = await grid.locator('.hex').evaluateAll(tiles =>
+          tiles.slice(0, 3).map(tile => ({ left: (tile as HTMLElement).style.left, top: parseFloat((tile as HTMLElement).style.top) })));
+        return { firstBelowLogo: first.top > logo.top, firstInOtherColumn: first.left !== logo.left, secondInLogoColumn: second.left === logo.left };
+      }).toEqual({ firstBelowLogo: true, firstInOtherColumn: true, secondInLogoColumn: true });
     } else {
       await expect(grid.locator('.hex').first()).toHaveAttribute('id', 'server');
       expect((await page.locator('#server').boundingBox())!.width).toBeCloseTo(275, 0);
@@ -188,11 +269,12 @@ test('rapid hover settles unflipped, squared tile survives resize, logo shuffles
   await page.mouse.move(0, 0);
   await expect(page.locator('#resume')).not.toHaveClass(/flipped|flipping|flip-back/, { timeout: 3000 });
   const images = () => page.locator('#landing-grid .hex_inner').evaluateAll(els => els.map(el => (el as HTMLElement).style.backgroundImage));
+  await expect.poll(async () => (await images()).filter(image => image.includes('/landing/')).length).toBe(6);
   const before = await images();
   let requests = 0;
   page.on('request', req => { if (['fetch', 'xhr'].includes(req.resourceType())) requests++; });
   await page.locator('#logo button').click();
-  expect(await images()).not.toEqual(before);
+  await expect.poll(images).not.toEqual(before);
   expect(requests).toBe(0);
 });
 
