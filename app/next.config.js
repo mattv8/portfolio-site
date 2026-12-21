@@ -12,6 +12,8 @@ module.exports = {
   watchOptions: { pollIntervalMs: watchPollIntervalMs },
   experimental: { agentUpgrade: false },
   async headers() {
-    return [{ source: '/api/resume', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] }];
+    return ['/api/resume', '/api/film-resume'].map((source) => ({
+      source, headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+    }));
   },
 };
