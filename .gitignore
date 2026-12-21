@@ -2,7 +2,12 @@
 .DS_Store
 *Zone.Identifier
 
+# Local development tools
+/.codegraph/
+/.sessions/
+
 # Logs
+/logs/
 *.log
 *.log.*
 !logrotate.conf
