@@ -1,0 +1,25 @@
+{
+  "name": "allow-merge-serializer-pull-request-target",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [
+        ".github/workflows/merge-serializer.yml"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": [
+          "push",
+          "workflow_run",
+          "pull_request_target",
+          "workflow_dispatch"
+        ]
+      }
+    }
+  ]
+}
