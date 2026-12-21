@@ -74,14 +74,20 @@ export function AppShell({ children, fontClassName }: AppShellProps) {
       isPopRef.current = true;
       return true;
     };
-    const start = () => {
+    const start = (_url: string, { shallow }: { shallow: boolean }) => {
+      if (shallow) return;
       clearTimeout(timerRef.current);
       scrollPositionsRef.current[currentRouteRef.current] = window.scrollY;
       startedAtRef.current = Date.now();
       setOutgoingChildren(latestChildren.current);
       setTransitionState('out');
     };
-    const complete = (url: string) => {
+    const complete = (url: string, { shallow }: { shallow: boolean }) => {
+      if (shallow) {
+        currentRouteRef.current = url;
+        isPopRef.current = false;
+        return;
+      }
       const restore = isPopRef.current;
       isPopRef.current = false;
       currentRouteRef.current = url;
