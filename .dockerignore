@@ -1,0 +1,15 @@
+.git
+.sessions
+app/node_modules
+app/.next
+.env*
+app/.env*
+data/running-archive.json
+coverage
+app/coverage
+test-results
+app/test-results
+playwright-report
+app/playwright-report
+app/__tests__
+Screenshot.png

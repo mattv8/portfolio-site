@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRNG Histogram</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jstat/1.9.6/jstat.min.js" integrity="sha512-UK8MjH09aePxFAd8OwI5P4oP462OBBNGVh3OtnuHjybd0T3ArUbAseIuHpS1XfinmMXcCZG5barC+7SNPjuQtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <style>
+        #home-hex-link:focus-visible { outline: 2px solid #111; outline-offset: 3px; border-radius: 6px; }
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 20px;
+            padding-top: 52px;
+        }
+
+        label {
+            margin-right: 10px;
+        }
+
+        input[type="text"] {
+            padding: 5px;
+            margin-right: 10px;
+        }
+
+        button {
+            padding: 5px;
+            cursor: pointer;
+        }
+
+        p {
+            margin: 5px 0px;
+
+        }
+
+        canvas {
+            margin-top: 0px;
+        }
+
+        .divider {
+            margin: 20px 0;
+            border-top: 1px solid #ccc;
+        }
+    </style>
+
+</head>
+
+<body>
+<a id="home-hex-link" href="/" aria-label="Back to Home" style="position:fixed;top:16px;left:16px;z-index:100;line-height:0;filter:drop-shadow(-5px 5px 10px black);cursor:url('/assets/images/cursors/point.svg'),pointer;"><img src="/assets/images/all/vis_logo_hex.png" alt="" width="40" height="40"></a>
+
+    <label for="seedInput">Seed start value:</label>
+    <input type="text" id="seedInput" value="42">
+    <button onclick="regenerateChart()">Regenerate Chart</button>
+
+    <p>Seed range tested: <span id="seedStart"></span> to <span id="seedsTested"></span></p>
+    <p>Engine: <span id="engineStatus"></span></p>
+    <div class="divider"></div>
+
+    <div style="display: flex; justify-content: space-between;">
+        <div>
+            <h3>seededPRNG</h3>
+            <p>Chi-Square Test Statistic: <span id="chiSquareStat1"></span></p>
+            <p>p-value: <span id="pValue1"></span></p>
+            <p>Execution Time: <span id="executionTime1"></span> seconds</p>
+        </div>
+        <div>
+            <h3>splitmix32</h3>
+            <p>Chi-Square Test Statistic: <span id="chiSquareStat2"></span></p>
+            <p>p-value: <span id="pValue2"></span></p>
+            <p>Execution Time: <span id="executionTime2"></span> seconds</p>
+        </div>
+    </div>
+
+    <canvas id="histogram"></canvas>
+
+    <script>
+
+        /**
+         * This generates a pseudo-random number based on a seed, which holds the result constant. Adapted from
+         * the 32-bit "Mulberry" algorithm originally written in 2017 by Tommy Ettinger (tommy.ettinger@gmail.com).
+         * For more info see https://gist.github.com/tommyettinger/46a874533244883189143505d203312c
+         * @param {number|string} seed - The seed for the random number generator. Can be a number or a string.
+         * @returns {Function} A function that, when called, generates a pseudo-random 8-bit value.
+         * Example 1:
+         *   const generateRandomValue = seededPRNG(seed);
+         *   const randomValue = generateRandomValue(); // Call the generated function to obtain a random value.
+         *
+         * Example 2 one-liner:
+         *   const randomValue = seededPRNG(seed)(); // Shortcut to directly call the generated function to obtain a random value.
+         */
+        function seededPRNG(seed) {
+
+            seed = validateInput(seed);// Validate the input
+
+            // Initialize the internal state with the normalized seed multiplied by a constant,
+            // providing an initial value with some characteristics of pseudo-randomness.
+            let t = Math.floor(seed * 0x12BFFFFFED4) + 0x6D2B79F5;
+
+            // Return a function that generates the next 8-bit pseudo-random value
+            return () => (
+                t = Math.imul(t ^ t >>> 15, t | 1),// XOR the current state with a right shift by 15 bits to add additional entropy
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61),// Perform an integer multiplication to add additional entropy
+                (t ^ t >>> 14)// XOR the current state with a right shift by 14 bits to add additional, then bitwise AND with 0xFF to ensure an 8-bit value
+            );
+        }
+
+        function splitmix32(s) {
+            s = validateInput(s);// Validate the input
+            return (t) => (
+                s = s + 0x9e3779b9 | 0,
+                t = Math.imul(s ^ s >>> 16, 0x21f0aaad),
+                t = Math.imul(t ^ t >>> 15, 0x735a2d97),
+                (t = t ^ t >>> 15)
+            );
+        }
+
+
+
+
+        function validateInput(seed) {
+            // Check if the seed is undefined or null
+            if (seed === undefined || seed === null) {
+                throw new Error('Seed is undefined or null.');
+            }
+
+            // Convert the input to a numeric value if it's not already
+            if (typeof seed === 'string') {
+                // Remove leading and trailing whitespace
+                seed = seed.trim();
+
+                // Handle hexadecimal input (e.g., '0x' or '0X' prefix)
+                if (/^0[xX]/.test(seed)) {
+                    seed = parseInt(seed, 16);
+                } else {
+                    // Attempt to parse the string as a floating point number
+                    const parsedSeed = parseFloat(seed);
+
+                    // Check if parsing was successful and the result is not NaN
+                    if (!isNaN(parsedSeed)) {
+                        seed = parsedSeed;
+                    } else {
+                        throw new Error('Invalid seed: Please provide a numeric value.');
+                    }
+                }
+            } else if (typeof seed !== 'number') {
+                // If the input is not a string or number, throw an error
+                throw new Error('Invalid seed: Please provide a numeric value.');
+            }
+
+            // Check if the resulting seed is NaN
+            if (isNaN(seed)) {
+                throw new Error('Invalid seed: Please provide a numeric value.');
+            }
+
+            // Return the validated seed
+            return seed;
+        }
+
+
+
+        const wasmEngine = fetch('/wasm/prng-stats.wasm')
+            .then(response => {
+                if (!response.ok) throw new Error('WASM unavailable');
+                return response.arrayBuffer();
+            })
+            .then(bytes => WebAssembly.instantiate(bytes))
+            .then(result => result.instance.exports)
+            .catch(() => null);
+
+        function computeFallback(seedStart, generator) {
+            const bins = new Uint32Array(256);
+            for (let i = 0; i < numTests; i++) {
+                bins[generator(seedStart + i)() & 0xFF]++;
+            }
+            const expected = numTests / 256;
+            let chiSquare = 0;
+            for (const count of bins) {
+                chiSquare += (count - expected) ** 2 / expected;
+            }
+            return { bins, chiSquare };
+        }
+
+        let generation = 0;
+        async function regenerateChart() {
+            const currentGeneration = ++generation;
+            const seedStart = parseFloat(document.getElementById('seedInput').value);
+            if (!Number.isFinite(seedStart)) return;
+            const exports = await wasmEngine;
+            if (currentGeneration !== generation) return;
+            document.getElementById('engineStatus').textContent = exports ? 'WASM' : 'JS fallback';
+            const results = [seededPRNG, splitmix32].map((generator, index) => {
+                const startTime = performance.now();
+                let result;
+                if (exports) {
+                    const compute = index === 0 ? exports.computeSeededPrngBins : exports.computeSplitMix32Bins;
+                    const chiSquare = compute(seedStart, numTests);
+                    const bins = new Uint32Array(exports.memory.buffer, exports.getBinsPtr(), 256).slice();
+                    result = { bins, chiSquare };
+                } else {
+                    result = computeFallback(seedStart, generator);
+                }
+                return { ...result, seconds: (performance.now() - startTime) / 1000 };
+            });
+            results.forEach((result, index) => {
+                const suffix = index + 1;
+                document.getElementById(`chiSquareStat${suffix}`).textContent = result.chiSquare.toFixed(4);
+                document.getElementById(`pValue${suffix}`).textContent = (1 - jStat.chisquare.cdf(result.chiSquare, 255)).toFixed(4);
+                document.getElementById(`executionTime${suffix}`).textContent = result.seconds.toFixed(4);
+            });
+
+            document.getElementById('seedStart').textContent = seedStart;
+            document.getElementById('seedsTested').textContent = seedStart + numTests - 1;
+            
+            const ctx = document.getElementById('histogram').getContext('2d');
+
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Array.from({ length: 256 }, (_, i) => i),
+                    datasets: [{
+                        label: 'PRNG Distribution (seededPRNG)',
+                        data: Array.from(results[0].bins),
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'PRNG Distribution (splitmix32)',
+                        data: Array.from(results[1].bins),
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom'
+                        },
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+        }
+
+
+        let myChart;
+        let numTests = 100000;
+
+        regenerateChart();
+    </script>
+</body>
+
+</html>

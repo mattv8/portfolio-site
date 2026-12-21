@@ -1,0 +1,153 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    if: github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, Linux, X64, buildserver]
+    environment: production
+    timeout-minutes: 20
+    env:
+      JOB_DOCKER_CONFIG: ''
+    outputs:
+      image_digest: ${{ steps.image.outputs.image_digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Isolate Docker credentials
+        run: |
+          set -euo pipefail
+          TMP_DOCKER_CFG="$(mktemp -d "${RUNNER_TEMP}/docker.XXXXXX")"
+          test -n "$TMP_DOCKER_CFG" && test -d "$TMP_DOCKER_CFG"
+          export DOCKER_CONFIG="$TMP_DOCKER_CFG"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          echo "JOB_DOCKER_CONFIG=$TMP_DOCKER_CFG" >> "$GITHUB_ENV"
+      - name: Build and push
+        id: image
+        env:
+          REGISTRY: ${{ secrets.HARBOR_REGISTRY }}
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          IMAGE_TAG="${REGISTRY}/private-library/portfolio:${GITHUB_SHA}"
+          printf '%s' "$HARBOR_PASSWORD" | docker login "$REGISTRY" --username "$HARBOR_USERNAME" --password-stdin
+          docker build --file docker/dockerfiles/Dockerfile.prod --build-arg RELEASE_SHA="$GITHUB_SHA" --build-arg BUILD_UPDATED_AT="$(git log -1 --format=%cI)" -t "$IMAGE_TAG" ./app
+          docker push "$IMAGE_TAG"
+          PUSHED_REF="$(docker image inspect "$IMAGE_TAG" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "${REGISTRY}/private-library/portfolio@sha256:" | head -n 1)"
+          DIGEST="${PUSHED_REF#*@}"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Remove Docker credentials
+        if: always()
+        run: |
+          if [ -n "${JOB_DOCKER_CONFIG:-}" ]; then
+            case "$JOB_DOCKER_CONFIG" in
+              "${RUNNER_TEMP}/"*) rm -rf -- "$JOB_DOCKER_CONFIG" ;;
+            esac
+          fi
+
+  deploy-docker2:
+    if: github.ref == 'refs/heads/master'
+    needs: build-and-push
+    runs-on: [self-hosted, Linux, X64, portfolio-prod]
+    environment: production
+    timeout-minutes: 10
+    env:
+      JOB_DOCKER_CONFIG: ''
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Isolate Docker credentials
+        run: |
+          set -euo pipefail
+          TMP_DOCKER_CFG="$(mktemp -d "${RUNNER_TEMP}/docker.XXXXXX")"
+          test -n "$TMP_DOCKER_CFG" && test -d "$TMP_DOCKER_CFG"
+          export DOCKER_CONFIG="$TMP_DOCKER_CFG"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          echo "JOB_DOCKER_CONFIG=$TMP_DOCKER_CFG" >> "$GITHUB_ENV"
+      - name: Deploy immutable image
+        env:
+          REGISTRY: ${{ secrets.HARBOR_REGISTRY }}
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+          IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          NEW_IMAGE="${REGISTRY}/private-library/portfolio@${IMAGE_DIGEST}"
+          printf '%s' "$HARBOR_PASSWORD" | docker login "$REGISTRY" --username "$HARBOR_USERNAME" --password-stdin
+          unset HARBOR_PASSWORD
+          cp docker/docker-compose.prod.yml /opt/stacks/portfolio/compose.yaml.next
+          cd /opt/stacks/portfolio
+          PORTFOLIO_IMAGE="$NEW_IMAGE" docker compose -f compose.yaml.next config --quiet
+          CONTAINER_ID="$(docker ps -a --filter 'name=^portfolio$' --format '{{.ID}}')"
+          first_deploy=true
+          if [ -n "$CONTAINER_ID" ]; then
+            first_deploy=false
+            PREV_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$CONTAINER_ID")"
+            test -n "$PREV_IMAGE"
+            test -f compose.yaml
+          fi
+          if [ -f compose.yaml ]; then cp compose.yaml compose.yaml.bak; fi
+          compose() {
+            if [ -f .env ]; then
+              docker compose --env-file .env -f compose.yaml "$@"
+            else
+              docker compose -f compose.yaml "$@"
+            fi
+          }
+          mv compose.yaml.next compose.yaml
+          export PORTFOLIO_IMAGE="$NEW_IMAGE"
+          if compose pull && compose up -d; then
+            PORTFOLIO_HOST_PORT="$(compose port portfolio 3000 | sed 's/.*://')" || PORTFOLIO_HOST_PORT=3080
+            for attempt in $(seq 1 45); do
+              if RESPONSE="$(curl --silent --max-time 1 --write-out '\n%{http_code}' "http://127.0.0.1:${PORTFOLIO_HOST_PORT:-3080}/api/health/ready")" &&
+                [ "${RESPONSE##*$'\n'}" = 200 ] &&
+                BODY="${RESPONSE%$'\n'*}" &&
+                printf '%s' "$BODY" | docker exec -i -e EXPECTED_SHA="$GITHUB_SHA" portfolio node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try {const b=JSON.parse(s);process.exit(b.status==="ready" && b.release===process.env.EXPECTED_SHA ? 0 : 1)} catch {process.exit(1)}})'; then
+                exit 0
+              fi
+              sleep 1
+            done
+          fi
+          if [ "$first_deploy" = false ]; then
+            mv compose.yaml.bak compose.yaml
+            export PORTFOLIO_IMAGE="$PREV_IMAGE"
+            if compose up -d; then
+              PORTFOLIO_HOST_PORT="$(compose port portfolio 3000 | sed 's/.*://')" || PORTFOLIO_HOST_PORT=3080
+              recovered=false
+              for attempt in $(seq 1 45); do
+                if [ "$(curl --silent --output /dev/null --max-time 1 --write-out '%{http_code}' "http://127.0.0.1:${PORTFOLIO_HOST_PORT:-3080}/api/health/ready" || true)" = 200 ]; then
+                  recovered=true
+                  break
+                fi
+                sleep 1
+              done
+              [ "$recovered" = true ] || echo "Rollback readiness failed" >&2
+            else
+              echo "Rollback failed" >&2
+            fi
+          fi
+          exit 1
+      - name: Remove Docker credentials
+        if: always()
+        run: |
+          if [ -n "${JOB_DOCKER_CONFIG:-}" ]; then
+            case "$JOB_DOCKER_CONFIG" in
+              "${RUNNER_TEMP}/"*) rm -rf -- "$JOB_DOCKER_CONFIG" ;;
+            esac
+          fi

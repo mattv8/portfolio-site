@@ -1,7 +1,0 @@
-{
-    "require": {
-        "guzzlehttp/guzzle": "^7.5",
-        "smarty/smarty": "^4.3",
-        "influxdata/influxdb-client-php": "^3.2"
-    }
-}

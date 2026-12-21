@@ -1,0 +1,65 @@
+.runningRoot { }
+.content { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+:where(.runningRoot) .topPinned { position: absolute; left: 50%; transform: translateX(-50%); }
+:where(.runningRoot) .runningGrid {
+    width: 1000px; text-align: center; margin: 0 auto;
+}
+:where(.runningRoot) :global(#activity-details) {
+    background: #fff; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,.1);
+    padding: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+:where(.runningRoot) :global(#activity-details) h1 {
+    color: white;
+    margin: 0; padding: 20px 24px; font-size: 20px; font-weight: 500; border-radius: 8px 8px 0 0;
+}
+:where(.runningRoot) .activitySummary {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 16px; padding: 24px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
+}
+:where(.runningRoot) .summaryItem {
+    text-align: center; padding: 16px; background: white; border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05); transition: transform .2s ease, box-shadow .2s ease;
+}
+:where(.runningRoot) .summaryItem:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+:where(.runningRoot) .summaryLabel { font-size: 12px; font-weight: 500; color: #6c757d; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+:where(.runningRoot) .summaryValue { font-size: 18px; font-weight: 600; color: #343a40; }
+:where(.runningRoot) .errorMessage, :where(.runningRoot) .noDataMessage { text-align: center; padding: 40px 24px; color: #6c757d; font-size: 14px; background: #f8f9fa; }
+:where(.runningRoot) .errorMessage { color: #dc3545; background: #f8d7da; }
+:where(.runningRoot) :global(#activity-details) canvas { margin: 16px 0; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+:where(.runningRoot) .cacheInfo { position: fixed; bottom: 10px; right: 10px; font-size: 12px; color: #666; background-color: rgba(255,255,255,.7); padding: 5px 10px; border-radius: 3px; }
+:where(.runningRoot) .loadMoreContainer { text-align: center; margin: 20px 0; padding: 0 20px; }
+:where(.runningRoot) :global(#load-more-btn) {
+    background: linear-gradient(135deg, #6c757d 0%, #495057 100%); color: white;
+    border: 3px solid transparent; background-clip: padding-box; border-radius: 8px; padding: 12px 24px;
+    font-size: 14px; font-weight: 500; cursor: pointer; transition: all .3s ease;
+    box-shadow: 0 2px 8px rgba(108,117,125,.2), 0 0 15px rgba(108,117,125,.1);
+    text-transform: uppercase; letter-spacing: .5px; min-width: 160px; position: relative;
+}
+:where(.runningRoot) :global(#load-more-btn)::before {
+    content: ''; position: absolute; top: -3px; left: -3px; right: -3px; bottom: -3px;
+    background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4, #feca57, #ff9ff3, #54a0ff);
+    background-size: 400% 400%; border-radius: 11px; z-index: -1; animation: gradientShift 3s ease infinite;
+}
+@keyframes gradientShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+:where(.runningRoot) :global(#load-more-btn):hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(108,117,125,.3), 0 0 25px rgba(108,117,125,.4), 0 0 35px rgba(108,117,125,.2); background: linear-gradient(135deg, #495057 0%, #343a40 100%); }
+:where(.runningRoot) :global(#load-more-btn):hover::before { animation-duration: 1.5s; box-shadow: 0 0 30px rgba(255,107,107,.3); }
+:where(.runningRoot) :global(#load-more-btn):active { transform: translateY(0); box-shadow: 0 2px 4px rgba(108,117,125,.2); }
+:where(.runningRoot) :global(#load-more-btn):disabled { background: #e9ecef; color: #6c757d; cursor: not-allowed; transform: none; box-shadow: none; }
+@media (max-width: 768px) {
+    :where(.runningRoot) .activitySummary { grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 16px; }
+    :where(.runningRoot) .summaryItem { padding: 12px; }
+    :where(.runningRoot) .summaryValue { font-size: 16px; }
+    :where(.runningRoot) :global(#activity-details) h1 { font-size: 18px; padding: 16px 20px; }
+}
+@media (max-width: 1000px) {
+    :where(.runningRoot) :global(#activity-details) h1 { padding-left: 72px; }
+    :where(.runningRoot) .content,
+    :where(.runningRoot) .topPinned { position: relative; top: auto; left: auto; transform: none; }
+    :where(.runningRoot) .runningGrid { width: 100%; }
+    :where(.runningRoot) .loadMoreContainer { margin: 15px 0; padding: 0 15px; }
+    :where(.runningRoot) :global(#load-more-btn) { padding: 10px 20px; font-size: 13px; min-width: 140px; border-radius: 6px; }
+}

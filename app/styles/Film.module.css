@@ -1,0 +1,307 @@
+/*
+ * Film page styles, ported 1:1 from legacy src/css/film.css.
+ * Every selector is scoped under :where(.filmRoot) so legacy bare element rules
+ * (h1, h2, p, button, table, ...) cannot leak onto /, /server or /running.
+ * :where() keeps specificity at zero, so class rules such as .small keep the
+ * same precedence the legacy stylesheet relied on.
+ */
+
+:where(.filmRoot) .film {
+    width: 60%;
+    margin: 5% 15%;
+    padding: 5%;
+    border-radius: 25px;
+    background-color: rgba(230, 230, 230, 0.897);
+}
+
+:where(.filmRoot) .bodyBlur {
+    filter: blur(5px);
+}
+
+:where(.filmRoot) .divider {
+    border: 1.5px solid black;
+    margin: 10pt 0pt;
+}
+
+/* Containers */
+:where(.filmRoot) .container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+:where(.filmRoot) .left {
+    flex: 1;
+}
+
+:where(.filmRoot) .center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+:where(.filmRoot) .right {
+    flex: 1;
+    text-align: right;
+}
+
+/* Video modal */
+:where(.filmRoot) .modal {
+    display: none;
+    position: fixed;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background-color: transparent;
+}
+
+:where(.filmRoot) .modalOpen {
+    display: block;
+}
+
+:where(.filmRoot) .modalContent {
+    position: relative;
+    background-color: #fefefe;
+    margin: 10% auto;
+    padding: 20px;
+    padding-top: 50px;
+    border: 1px solid #888;
+    border-radius: 10px;
+    width: 60%;
+    height: 50%;
+}
+
+:where(.filmRoot) .playerSlot {
+    width: 100%;
+    height: 100%;
+}
+
+/* Close control: a real button, so it must shed the purple button chrome. */
+:where(.filmRoot) .close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    float: none;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    color: #555;
+    transition: background-color 150ms ease-in-out, color 150ms ease-in-out;
+}
+
+:where(.filmRoot) .close:hover {
+    background-color: rgba(0, 0, 0, 0.08);
+    color: #000;
+    text-decoration: none;
+    cursor: url('/assets/images/cursors/point.svg'), auto;
+}
+
+:where(.filmRoot) .close:focus-visible {
+    outline: 2px solid #000;
+    outline-offset: -2px;
+    color: #000;
+}
+
+/* Headings */
+:where(.filmRoot) h1 {
+    color: black;
+    font-family: Calibri, sans-serif;
+    font-style: normal;
+    font-weight: bold;
+    font-size: 18pt;
+    margin-top: 10px;
+    margin-bottom: 5px;
+    text-align: center;
+}
+
+:where(.filmRoot) h2 {
+    color: black;
+    font-family: Calibri, sans-serif;
+    font-style: normal;
+    font-weight: bold;
+    font-size: 13pt;
+    margin: 0pt;
+}
+
+:where(.filmRoot) h3 {
+    color: black;
+    font-family: Calibri, sans-serif;
+    font-style: normal;
+    text-decoration: underline;
+    font-size: 12pt;
+    margin-top: 20pt;
+    margin-bottom: 8pt;
+}
+
+:where(.filmRoot) h4 {
+    color: black;
+    font-family: Calibri, sans-serif;
+    font-weight: normal;
+    text-decoration: none;
+    font-size: 11pt;
+    margin: 5px;
+}
+
+:where(.filmRoot) p {
+    color: black;
+    font-family: Calibri, sans-serif;
+    font-style: italic;
+    font-weight: normal;
+    text-decoration: none;
+    font-size: 10.5pt;
+    margin: 4pt 20pt;
+}
+
+/* Font modifiers */
+:where(.filmRoot) .bold {
+    font-weight: bold;
+}
+
+:where(.filmRoot) .italic {
+    font-style: italic;
+}
+
+:where(.filmRoot) .textRight {
+    float: right;
+    padding-right: 30pt;
+}
+
+/* Legacy declared .small twice; the later 9pt rule was the effective one. */
+:where(.filmRoot) .small {
+    font-size: 9pt;
+    padding-left: 30pt;
+}
+
+:where(.filmRoot) .bulletPoint {
+    margin: 0pt 0pt;
+}
+
+/* Tables & lists */
+:where(.filmRoot) table,
+:where(.filmRoot) tbody {
+    vertical-align: top;
+    overflow: visible;
+    text-overflow: ellipsis;
+}
+
+:where(.filmRoot) ul {
+    margin-block-start: 1pt;
+    margin-block-end: 2pt;
+}
+
+/* Special classes */
+:where(.filmRoot) .projectDescription {
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+:where(.filmRoot) .projectDescription::after {
+    content: " ............................................................................................................................................................................................................................ ";
+}
+
+/* Buttons (video launchers) */
+:where(.filmRoot) button {
+    background-color: rgb(89 0 255 / 50%);
+    border: none;
+    border-radius: 5px;
+    padding: 2pt 4pt;
+    color: black;
+    transition: background-color 0.5s ease-in-out, color 0.5s ease-in-out;
+}
+
+:where(.filmRoot) button:hover {
+    background-color: rgb(67, 0, 192);
+    color: white;
+}
+
+/* Responsive */
+@media only screen and (max-width: 1000px) {
+
+    :where(.filmRoot) .film {
+        width: 90%;
+        margin: 3% 3%;
+        margin-top: 72px;
+        padding: 2%;
+        border-radius: 25px;
+        background-color: rgba(230, 230, 230, 0.897);
+    }
+
+    :where(.filmRoot) table,
+    :where(.filmRoot) thead,
+    :where(.filmRoot) tbody,
+    :where(.filmRoot) th,
+    :where(.filmRoot) td,
+    :where(.filmRoot) tr {
+        display: block;
+    }
+
+    :where(.filmRoot) td {
+        position: relative;
+    }
+
+    :where(.filmRoot) td:before {
+        position: absolute;
+        left: 6px;
+        content: attr(data-label);
+        text-transform: uppercase;
+        font-weight: bold;
+    }
+
+    :where(.filmRoot) h1,
+    :where(.filmRoot) h2 {
+        font-size: 4.0vw;
+        margin: 0px 5px;
+    }
+
+    :where(.filmRoot) a {
+        font-size: 3.5vw;
+        margin: 0px 5px;
+    }
+
+    :where(.filmRoot) p {
+        margin: 4pt 0pt;
+    }
+
+    :where(.filmRoot) .projectDescription {
+        display: flex;
+        justify-content: space-between;
+        flex-direction: column;
+    }
+
+    :where(.filmRoot) .projectDescription::after {
+        content: " ";
+    }
+
+    :where(.filmRoot) .left {
+        padding: 1vw 2vw 1vw 0;
+    }
+
+    :where(.filmRoot) .textRight {
+        padding-right: 4px;
+    }
+
+    :where(.filmRoot) .modalContent {
+        width: 90%;
+    }
+
+    :where(.filmRoot) .small {
+        padding: 0;
+    }
+
+    :where(.filmRoot) button {
+        padding: 6pt 4pt;
+    }
+}

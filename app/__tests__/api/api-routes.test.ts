@@ -1,0 +1,343 @@
+import { SwrCache } from '@/lib/swr-cache';
+import { access, mkdtemp, readFile, rm, stat, writeFile, utimes } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { TextDecoder } from 'node:util';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { InfluxDB } from '@influxdata/influxdb-client';
+import { proxy } from '@/proxy';
+import { formatUptimeHR, getLiveServersSummary, getServerChartSeries, getServersAvailability30d, InvalidHostError } from '@/lib/influx/server-metrics';
+import { isValidHostName } from '@/types/server';
+import { getArchiveHealth, listActivitiesSnapshot, runningArchiveRepository } from '@/lib/running/archive-provider';
+import live from '@/pages/api/health/live';
+import ready from '@/pages/api/health/ready';
+import servers from '@/pages/api/servers';
+import availability from '@/pages/api/servers/availability';
+import chart from '@/pages/api/servers/[host]/chart';
+import running from '@/pages/api/running';
+import detail from '@/pages/api/running/[id]';
+
+jest.mock('next/server', () => {
+  class Response {
+    status: number;
+    headers: Headers;
+    constructor(public body: string, init: { status: number; headers: Record<string, string> }) {
+      this.status = init.status;
+      this.headers = new Headers(init.headers);
+    }
+    static redirect(url: URL, status: number) { return { status, destination: url.toString() }; }
+    static rewrite(url: URL) { return { status: 200, destination: url.toString() }; }
+    static next() { return { status: 200 }; }
+  }
+  return { NextResponse: Response };
+});
+
+jest.mock('node:fs/promises', () => {
+  const actual = jest.requireActual('node:fs/promises');
+  return { ...actual, access: jest.fn(actual.access), stat: jest.fn(actual.stat) };
+});
+
+function request(url: string) {
+  const parsed = new URL(url);
+  return { nextUrl: Object.assign(parsed, { clone: () => new URL(parsed) }), url } as never;
+}
+
+function invoke(handler: (req: NextApiRequest, res: NextApiResponse) => unknown, query: Record<string, string> = {}, method = 'GET') {
+  const result: { status?: number; body?: { data: Array<{ id: string }> }; headers: Record<string, string> } = { headers: {} };
+  const response = {
+    setHeader(name: string, value: string) { result.headers[name.toLowerCase()] = value; return response; },
+    status(status: number) { result.status = status; return response; },
+    json(body: unknown) { result.body = body as typeof result.body; return response; },
+    end() { return response; },
+  };
+  return Promise.resolve(handler({ method, query } as unknown as NextApiRequest, response as unknown as NextApiResponse)).then(() => result);
+}
+
+const originalEnv = { ...process.env };
+afterEach(() => { process.env = { ...originalEnv }; });
+
+describe('legacy proxy', () => {
+  test.each(Object.entries({ landing: '/', server: '/server', running: '/running', film: '/film', resume: '/resume', programming: '/programming' }))(
+    'redirects %s and strips every parameter', (page, destination) => {
+      for (const root of ['/', '/index.php']) {
+        expect(proxy(request(`http://example.test${root}?page=${page}&extra=secret`))).toMatchObject({ status: 308, destination: `http://example.test${destination}` });
+      }
+    },
+  );
+  test('rewrites unknown pages and redirects bare index', () => {
+    expect(proxy(request('http://example.test/?page=other&x=1'))).toMatchObject({ status: 200, destination: 'http://example.test/placeholder' });
+    expect(proxy(request('http://example.test/index.php?x=1'))).toMatchObject({ status: 308, destination: 'http://example.test/' });
+    expect(proxy(request('http://example.test/'))).toMatchObject({ status: 200 });
+  });
+  test.each(['/vault', '/vault/PWDatabase.kdbx', '/server.php', '/landing.php', '/running.php'])('retires %s', (route) => {
+    const response = proxy(request(`http://example.test${route}`)) as unknown as { status: number; headers: Headers; body: string };
+    expect(response.status).toBe(410);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.body).toBe('Gone');
+  });
+});
+
+test('cache reuses a fresh value', async () => {
+  const cache = new SwrCache<number>({ freshTtlMs: 100, staleTtlMs: 1000 });
+  const fetcher = jest.fn().mockResolvedValue(4);
+  expect(await cache.get(fetcher)).toBe(4);
+  expect(await cache.get(fetcher)).toBe(4);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+test('cache coalesces concurrent requests and refreshes stale values in background', async () => {
+  let now = 0;
+  const cache = new SwrCache<number>({ freshTtlMs: 10, staleTtlMs: 100, now: () => now });
+  let resolve!: (value: number) => void;
+  const fetcher = jest.fn().mockImplementation(() => new Promise<number>((done) => { resolve = done; }));
+  const first = cache.get(fetcher);
+  const second = cache.get(fetcher);
+  await Promise.resolve();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  resolve(1);
+  expect(await Promise.all([first, second])).toEqual([1, 1]);
+  now = 20;
+  expect(await cache.get(fetcher)).toBe(1);
+  await Promise.resolve();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  resolve(2);
+  await new Promise((done) => setTimeout(done, 0));
+  expect(await cache.get(fetcher)).toBe(2);
+  now = 200;
+  expect(await cache.get(() => Promise.reject(new Error('offline')))).toBe(2);
+  cache.clear();
+  await expect(cache.get(() => Promise.reject(new Error('offline')))).rejects.toThrow('offline');
+});
+
+describe('server metrics', () => {
+  beforeEach(() => { delete process.env.INFLUX_URL; delete process.env.INFLUX_TOKEN; });
+  test('formats legacy uptime and rejects excluded or injected hostnames', () => {
+    expect(formatUptimeHR(90061)).toBe('1d 1h 1m');
+    expect(isValidHostName('Janeway')).toBe(false);
+    expect(isValidHostName('host") |> drop()')).toBe(false);
+    expect(isValidHostName('Docker1')).toBe(true);
+  });
+  test('uses deterministic sample data and rejects unknown chart hosts', async () => {
+    const summary = await getLiveServersSummary();
+    expect(summary.source).toBe('sample');
+    expect(summary.servers.find((server) => server.host === 'Buildserver1')?.status).toBe('stopped');
+    await expect(getServerChartSeries('unknown')).rejects.toBeInstanceOf(InvalidHostError);
+    expect((await getServerChartSeries('Docker1')).cpu[0].timestamp).toMatch(/Z$/);
+  });
+  test('unconfigured production fails closed', async () => {
+    Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', configurable: true });
+    expect((await invoke(servers)).status).toBe(503);
+  });
+  test('queries safe live, five availability slices, and bounded host chart', async () => {
+    Object.assign(globalThis, { TextDecoder });
+    process.env.INFLUX_URL = 'http://localhost:8086';
+    process.env.INFLUX_TOKEN = 'test-token';
+    const queries: string[] = [];
+    const collectRows = jest.fn(async (query: { toString(): string }) => {
+      const text = query.toString();
+      queries.push(text);
+      if (text.includes('duplicate(')) {
+        return [
+          { host: 'Docker1', state: 'running', _value: 100 },
+          { host: 'Docker1', state: 'stopped', _value: 10 },
+          { host: 'Janeway', state: 'running', _value: 100 },
+        ];
+      }
+      if (text.includes('range(start: -1h)')) {
+        return [
+          { _time: '2026-01-01T00:00:00Z', _field: 'cpu', _value: 0.2 },
+          { _time: '2026-01-01T00:00:00Z', _field: 'mem', _value: 4 },
+          { _time: '2026-01-01T00:00:00Z', _field: 'maxmem', _value: 8 },
+          { _time: '2026-01-01T00:00:00Z', _field: 'disk', _value: 4 },
+          { _time: '2026-01-01T00:00:00Z', _field: 'maxdisk', _value: 0 },
+        ];
+      }
+      return [
+        { host: 'Docker1', _field: 'status', _value: 'running' },
+        { host: 'Docker1', _field: 'uptime', _value: 90061 },
+        { host: 'Janeway', _field: 'status', _value: 'running' },
+      ];
+    });
+    const spy = jest.spyOn(InfluxDB.prototype, 'getQueryApi').mockReturnValue({ collectRows } as unknown as ReturnType<InfluxDB['getQueryApi']>);
+    try {
+      expect(await getLiveServersSummary()).toMatchObject({ source: 'live', servers: [{ host: 'Docker1', uptimeHR: '1d 1h 1m' }] });
+      expect(queries[0]).toContain('|> last()');
+      expect(queries[0]).not.toContain('group(');
+      expect(await getServersAvailability30d()).toEqual({ Docker1: { host: 'Docker1', availability: 0.0019 } });
+      expect(queries.filter((query) => query.includes('duplicate('))).toHaveLength(5);
+      const series = await getServerChartSeries('Docker1');
+      expect(series.mempercent[0].value).toBe(0.5);
+      expect(series.diskpercent[0].value).toBe(0);
+      expect(queries[6]).toContain('r.host == "Docker1"');
+      expect(queries[6]).toContain('range(start: -1h)');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('archive repository', () => {
+  test('paginates 18 + 6 with stable cursor and rejects malformed cursor', async () => {
+    delete process.env.RUNNING_ARCHIVE_PATH;
+    const first = await runningArchiveRepository.list(18);
+    expect(first.activities).toHaveLength(18);
+    const second = await runningArchiveRepository.list(18, first.nextCursor!);
+    expect(second.activities).toHaveLength(6);
+    expect(second.nextCursor).toBeNull();
+    await expect(runningArchiveRepository.list(18, 'not!base64')).rejects.toThrow('Invalid cursor');
+  });
+  test('reloads when archive mtime changes and fails closed when missing', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-test-'));
+    try {
+      const file = path.join(dir, 'archive.json');
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      await writeFile(file, JSON.stringify(archive));
+      process.env.RUNNING_ARCHIVE_PATH = file;
+      expect((await runningArchiveRepository.list(100)).activities).toHaveLength(24);
+      archive.activities.pop();
+      await writeFile(file, JSON.stringify(archive));
+      const future = new Date(Date.now() + 5000);
+      await utimes(file, future, future);
+      expect((await runningArchiveRepository.list(100)).activities).toHaveLength(23);
+      process.env.RUNNING_ARCHIVE_PATH = path.join(dir, 'missing');
+      expect((await getArchiveHealth()).ok).toBe(false);
+      delete process.env.RUNNING_ARCHIVE_PATH;
+      Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', configurable: true });
+      expect(await getArchiveHealth()).toEqual({ ok: false, error: 'RUNNING_ARCHIVE_PATH not configured' });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('API routes', () => {
+  const handlers = [live, ready, servers, availability, chart, running, detail];
+  test.each(handlers)('rejects non-GET without wildcard CORS', async (handler) => {
+    const response = await invoke(handler, {}, 'POST');
+    expect(response.status).toBe(405);
+    expect(response.headers['access-control-allow-origin']).not.toBe('*');
+  });
+  test('liveness and readiness return release and no-store', async () => {
+    delete process.env.RUNNING_ARCHIVE_PATH;
+    process.env.RELEASE_SHA = 'release1';
+    const liveness = await invoke(live);
+    expect(liveness).toMatchObject({ status: 200, body: { status: 'ok', release: 'release1' }, headers: { 'cache-control': 'no-store' } });
+    const readiness = await invoke(ready);
+    expect(readiness).toMatchObject({ status: 200, body: { status: 'ready', release: 'release1', archiveCount: 24 }, headers: { 'cache-control': 'no-store' } });
+    process.env.RUNNING_ARCHIVE_PATH = '/nonexistent/archive.json';
+    expect(await invoke(ready)).toMatchObject({ status: 503, body: { status: 'not_ready', release: 'release1', error: 'Readiness check failed' } });
+  });
+  test('readiness fails closed for empty archives and missing assets', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-ready-'));
+    try {
+      const file = path.join(dir, 'archive.json');
+      process.env.RUNNING_ARCHIVE_PATH = file;
+      await writeFile(file, JSON.stringify({ activities: [], lastCacheDate: '2026-01-01' }));
+      expect(await invoke(ready)).toMatchObject({ status: 503, body: { status: 'not_ready', error: 'Readiness check failed' } });
+      delete process.env.RUNNING_ARCHIVE_PATH;
+      jest.mocked(access).mockRejectedValueOnce(new Error('Logo missing'));
+      expect(await invoke(ready)).toMatchObject({ status: 503, body: { status: 'not_ready', error: 'Readiness check failed' } });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  test('rejects invalid archive entries on readiness and load', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-invalid-'));
+    try {
+      process.env.RUNNING_ARCHIVE_PATH = path.join(dir, 'archive.json');
+      await writeFile(process.env.RUNNING_ARCHIVE_PATH, JSON.stringify({ lastCacheDate: 'date', activities: [null] }));
+      await expect(runningArchiveRepository.list(18)).rejects.toThrow('Invalid running archive');
+      expect(await invoke(ready)).toMatchObject({ status: 503, body: { error: 'Readiness check failed' } });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  test('rejects invalid IDs and malformed telemetry on readiness and load', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-invalid-fields-'));
+    try {
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      const activity = archive.activities[0];
+      const invalid = [
+        { ...activity, id: 'bad/id' },
+        { ...activity, chartData: { labels: 'oops' } },
+        { ...activity, chartData: { labels: [], heartRate: 'bad', spo2: [], temperature: [] } },
+        { ...activity, chartData: { labels: [], heartRate: [1e999], spo2: [], temperature: [] } },
+      ];
+      for (const [index, entry] of invalid.entries()) {
+        process.env.RUNNING_ARCHIVE_PATH = path.join(dir, `${index}.json`);
+        const content = JSON.stringify({ lastCacheDate: 'date', activities: [entry] });
+        await writeFile(process.env.RUNNING_ARCHIVE_PATH, index === 3 ? content.replace('"heartRate":[null]', '"heartRate":[1e999]') : content);
+        await expect(runningArchiveRepository.list(18)).rejects.toThrow('Invalid running archive');
+        expect((await invoke(ready)).status).toBe(503);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  test('projects list telemetry while preserving detail and snapshot date', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-snapshot-'));
+    try {
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      archive.lastCacheDate = 'snapshot-date';
+      archive.activities[0].secret = 'private-record';
+      archive.activities[0].summary.secret = 'private-summary';
+      archive.activities[0].chartData = { labels: ['one'], heartRate: [100], spo2: [98], temperature: [37], secret: 'private-chart' };
+      process.env.RUNNING_ARCHIVE_PATH = path.join(dir, 'archive.json');
+      await writeFile(process.env.RUNNING_ARCHIVE_PATH, JSON.stringify(archive));
+      expect(await listActivitiesSnapshot(1)).toMatchObject({ lastCacheDate: 'snapshot-date', activities: [{ id: archive.activities[0].id, chartData: null }] });
+      jest.mocked(stat).mockClear();
+      expect(await invoke(running, { limit: '1' })).toMatchObject({ body: { lastCacheDate: 'snapshot-date', data: [{ chartData: null }] } });
+      expect(stat).toHaveBeenCalledTimes(1);
+      const listResponse = await invoke(running, { limit: '1' });
+      const detailResponse = await invoke(detail, { id: archive.activities[0].id });
+      expect(detailResponse).toMatchObject({ body: { data: { chartData: { labels: ['one'], heartRate: [100], spo2: [98], temperature: [37] } } } });
+      expect(JSON.stringify(listResponse.body)).not.toContain('private-');
+      expect(JSON.stringify(detailResponse.body)).not.toContain('private-');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  test('rejects malformed, unknown, and repeated cursors', async () => {
+    delete process.env.RUNNING_ARCHIVE_PATH;
+    const { lastCacheDate } = await listActivitiesSnapshot(1);
+    for (const cursor of ['bad!', '', Buffer.from(JSON.stringify({ afterId: 'unknown', lastCacheDate })).toString('base64url'),
+      Buffer.from(JSON.stringify({ afterId: 'unknown', lastCacheDate: 'obsolete' })).toString('base64url')]) {
+      expect(await invoke(running, { cursor })).toMatchObject({ status: 400, body: { success: false, error: 'Invalid cursor' } });
+    }
+    const repeated = await invoke(running, { cursor: ['a', 'b'] } as unknown as Record<string, string>);
+    expect(repeated).toMatchObject({ status: 400, body: { error: 'Invalid cursor' } });
+  });
+  test('sanitizes operational failures across routes', async () => {
+    process.env.RUNNING_ARCHIVE_PATH = '/private/secret/archive.json';
+    for (const [handler, query] of [[ready, {}], [running, {}], [detail, { id: 'sample-01' }]] as const) {
+      const response = await invoke(handler, query);
+      expect(response.status).toBe(503);
+      expect(JSON.stringify(response.body)).not.toContain('/private/secret');
+    }
+    Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', configurable: true });
+    delete process.env.INFLUX_URL;
+    delete process.env.INFLUX_TOKEN;
+    for (const [handler, query] of [[servers, {}], [availability, {}], [chart, { host: 'Docker1' }]] as const) {
+      expect(await invoke(handler, query)).toMatchObject({ status: 503, body: { error: 'Server metrics unavailable' } });
+    }
+  });
+  test('server and running routes serve sample data and validate input', async () => {
+    delete process.env.RUNNING_ARCHIVE_PATH;
+    delete process.env.INFLUX_URL;
+    delete process.env.INFLUX_TOKEN;
+    expect(await invoke(servers)).toMatchObject({ status: 200, body: { success: true, data: { source: 'sample' } } });
+    expect(await invoke(availability)).toMatchObject({ status: 200, body: { success: true } });
+    expect((await invoke(chart, { host: 'Docker1', duration: '1000' })).status).toBe(200);
+    expect((await invoke(chart, { host: 'unknown' })).status).toBe(400);
+    expect((await invoke(chart, { host: 'bad")' })).status).toBe(400);
+    const page = await invoke(running, { limit: '18' });
+    expect(page).toMatchObject({ status: 200, body: { success: true, hasMore: true } });
+    expect(page.body!.data).toHaveLength(18);
+    expect((await invoke(detail, { id: page.body!.data[0].id })).status).toBe(200);
+    expect((await invoke(detail, { id: 'missing' })).status).toBe(404);
+    expect((await invoke(detail, { id: '../bad' })).status).toBe(400);
+    process.env.RUNNING_ARCHIVE_PATH = '/nonexistent/archive.json';
+    expect((await invoke(running)).status).toBe(503);
+    expect((await invoke(detail, { id: 'sample-01' })).status).toBe(503);
+  });
+});
