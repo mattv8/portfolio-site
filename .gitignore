@@ -51,6 +51,8 @@ app/playwright-report/
 **/running-archive.json
 /data/resume.json
 /app/data/resume.json
+/data/film-resume.json
+/app/data/film-resume.json
 app/generated/
 app/public/wasm/*.wasm
 app/public/assets/images/landing/*.webp

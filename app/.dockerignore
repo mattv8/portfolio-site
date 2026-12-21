@@ -8,3 +8,4 @@ __tests__
 *.tsbuildinfo
 .DS_Store
 data/resume.json
+data/film-resume.json
