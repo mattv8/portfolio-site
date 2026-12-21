@@ -10,9 +10,10 @@ export interface UseHexGridOptions {
   desktopWidth: number;
   settings: HexGridSettings;
   squaredId?: string | null;
+  spawnEnabled?: boolean;
 }
 
-export function useHexGrid({ items, containerRef, desktopWidth, settings, squaredId }: UseHexGridOptions): {
+export function useHexGrid({ items, containerRef, desktopWidth, settings, squaredId, spawnEnabled = true }: UseHexGridOptions): {
   layout: HexGridLayoutResult; isMobile: boolean; maxCols: number; spawnReady: boolean;
 } {
   const isMobile = useMediaBreakpoint();
@@ -37,10 +38,10 @@ export function useHexGrid({ items, containerRef, desktopWidth, settings, square
     return () => { window.removeEventListener('resize', resize); observer?.disconnect(); clearTimeout(timer); };
   }, [containerRef, desktopWidth, isMobile, settings.margin]);
   useEffect(() => {
-    if (spawnReady || items.length === 0) return;
+    if (!spawnEnabled || spawnReady || items.length === 0) return;
     const frame = requestAnimationFrame(() => setSpawnReady(true));
     return () => cancelAnimationFrame(frame);
-  }, [items.length, spawnReady]);
+  }, [items.length, spawnReady, spawnEnabled]);
   const layout = useMemo(() => {
     const next = computeHexGridLayout(items, width, isMobile, settings);
     if (squaredId && preserved?.id === squaredId && next.slots[squaredId]) {
