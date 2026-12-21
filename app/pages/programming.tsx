@@ -1,7 +1,90 @@
 import Head from 'next/head';
-import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
-import styles from '@/styles/Landing.module.css';
+import { useRouter } from 'next/router';
+import { useCallback, useEffect, useState } from 'react';
+import { HexGrid } from '@/components/hex/HexGrid';
+import { HexTile } from '@/components/hex/HexTile';
+import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
+import { CaseStudy } from '@/components/programming/CaseStudy';
+import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
+import { findProject, PROJECTS } from '@/lib/projects';
+import styles from '@/styles/Programming.module.css';
+
+const settings = { hexWidth: 275, radius: 10, margin: 10 };
+const items = PROJECTS.map(({ slug }) => ({ id: slug }));
+
+function measurePanel(isMobile: boolean) {
+  const inset = isMobile ? 10 : 24;
+  const gridTop = document.getElementById('programming-grid')!.getBoundingClientRect().top;
+  return { top: inset - gridTop, width: isMobile ? '100%' : Math.min(1100, window.innerWidth - 2 * inset),
+    height: isMobile ? window.innerHeight - 2 * inset : Math.min(760, window.innerHeight - 2 * inset) };
+}
 
 export default function ProgrammingPage() {
-  return <main id="programming-page" className={styles.landingRoot} style={{ paddingTop: 72, boxSizing: 'border-box' }}><Head><title>Portfolio | Portal</title></Head><ProgrammingPanel /></main>;
+  const router = useRouter();
+  const [anchorSlug, setAnchorSlug] = useState<string | null>(null);
+  const [shownSlug, setShownSlug] = useState<string | null>(null);
+  const [dimensions, setDimensions] = useState<{ top: number; width: number | string; height: number }>({ top: 0, width: '100%', height: 600 });
+  const project = findProject(shownSlug);
+  const index = PROJECTS.findIndex((item) => item.slug === shownSlug);
+  const previous = PROJECTS[(index - 1 + PROJECTS.length) % PROJECTS.length];
+  const next = PROJECTS[(index + 1) % PROJECTS.length];
+
+  const measure = useCallback(() => setDimensions(measurePanel(window.matchMedia?.('(max-width: 1000px)').matches ?? false)), []);
+  useEffect(() => {
+    if (!router.isReady) return;
+    const linked = findProject(router.query.project);
+    setAnchorSlug((current) => linked ? current ?? linked.slug : null);
+    setShownSlug(linked?.slug ?? null);
+    if (linked) measure();
+  }, [router.isReady, router.query.project, measure]);
+  useEffect(() => {
+    if (!anchorSlug) return;
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [anchorSlug, measure]);
+
+  const syncUrl = useCallback((slug: string | null) => {
+    void router.replace({ pathname: '/programming', query: slug ? { project: slug } : {} }, undefined, { shallow: true, scroll: false });
+  }, [router]);
+  const close = useCallback(() => {
+    const focusSlug = shownSlug;
+    setAnchorSlug(null); setShownSlug(null); syncUrl(null);
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#project-${focusSlug} .hex_button`)?.focus());
+  }, [shownSlug, syncUrl]);
+  const navigate = useCallback((slug: string) => { setShownSlug(slug); syncUrl(slug); }, [syncUrl]);
+  useEffect(() => {
+    if (!project) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest('[data-screenshot-thumbnail]')) return;
+      if (event.key === 'ArrowLeft') { event.preventDefault(); navigate(previous.slug); }
+      if (event.key === 'ArrowRight') { event.preventDefault(); navigate(next.slug); }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [project, previous, next, navigate]);
+
+  return <main id="programming-page" className={styles.programmingRoot}>
+    <Head><title>Software projects | Matt Visnovsky</title></Head>
+    <header id="programming-header" className={styles.header}>
+      <h1>Software projects</h1>
+      <nav aria-label="Code profiles"><a href="https://github.com/mattv8" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://git.visnovsky.us/Matt" target="_blank" rel="noopener noreferrer">GitLab</a></nav>
+    </header>
+    <HexGrid id="programming-grid" className={styles.grid} desktopWidth={708} settings={settings} items={items} squaredId={anchorSlug}
+      renderTile={({ id, slot, spawnPoint, spawnReady }) => {
+        const tile = findProject(id)!;
+        return <HexTile key={id} id={`project-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
+          roundedRadius={10} title={tile.name} backContent={tile.tagline} wrapBackText backgroundImage={tile.tileImage}
+          flipColor={tile.accent} buttonTitle={`${tile.name}: ${tile.tagline}`} isSquared={anchorSlug === id}
+          isInertBackground={Boolean(anchorSlug && anchorSlug !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
+          squaredDimensions={dimensions} onActivate={() => { measure(); setAnchorSlug(id); setShownSlug(id); syncUrl(id); }}
+          squaredContent={project && <SquaredModalPanel id="project-details" title={project.name} headerBackground={project.accent}
+            headerTextColor={getReadableTextColorForRgb(hexToRgbTuple(project.accent) ?? [255, 255, 255])} onClose={close}>
+            <CaseStudy project={project} previous={previous} next={next} onNavigate={navigate} />
+          </SquaredModalPanel>} />;
+      }} />
+    <nav id="programming-experiments" className={styles.experiments} aria-label="Experiments">
+      <span>Experiments:</span> <a href="/pub/chrome-sign-builder.html">Chrome Sign Builder</a> <a href="/pub/prng-tests.html">Random number tests</a>
+    </nav>
+  </main>;
 }

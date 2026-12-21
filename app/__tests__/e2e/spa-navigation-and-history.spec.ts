@@ -46,7 +46,7 @@ test('home badge clears primary content on mobile', async ({ page }) => {
   for (const [route, content] of [
     ['/film', '#film'],
     ['/resume', '#resume-content'],
-    ['/programming', '#programming-links'],
+    ['/programming', '#programming-header h1'],
     ['/engineering', '#engineering-grid'],
     ['/placeholder', '#placeholder-panel h1'],
   ]) {

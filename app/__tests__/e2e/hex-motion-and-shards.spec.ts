@@ -98,13 +98,6 @@ test('titled and untitled dialogs have upper-right icon controls and close on ou
     expect(closeBox!.y).toBeLessThan(shellBox!.y + 80);
     return closeBox!;
   }
-  await page.goto('/');
-  await flipAndActivate(page, '#programming');
-  const closeBox = await checkClose('#programming-panel');
-  const linkBox = (await page.getByRole('link', { name: /GitLab/ }).boundingBox())!;
-  expect(closeBox.x >= linkBox.x + linkBox.width || closeBox.x + closeBox.width <= linkBox.x || closeBox.y >= linkBox.y + linkBox.height || closeBox.y + closeBox.height <= linkBox.y).toBe(true);
-  await page.mouse.click(20, 200);
-  await expect(page.locator('#programming-panel')).toHaveCount(0);
   await page.goto('/server');
   await flipAndActivate(page, '#server-Atlas');
   await checkClose('#server-details');
@@ -112,49 +105,6 @@ test('titled and untitled dialogs have upper-right icon controls and close on ou
   await page.mouse.click(20, 200);
   await expect(page.locator('#server-details')).toHaveCount(0);
 });
-
-for (const [id, name] of [['programming', 'Programming']] as const) {
-  test(`${name} dialog has accessible spacing and an inset close control`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-    await page.waitForTimeout(600);
-    await flipAndActivate(page, `#${id}`);
-    const dialog = page.getByRole('dialog', { name });
-    await expect(dialog).toBeVisible();
-    await page.waitForTimeout(700);
-    const padding = await dialog.locator('.hex_dialog_body').evaluate(element => {
-      const style = getComputedStyle(element);
-      return [style.paddingTop, style.paddingLeft, style.paddingRight].map(parseFloat);
-    });
-    expect(padding[0]).toBeGreaterThanOrEqual(44);
-    expect(padding[1]).toBeGreaterThanOrEqual(20);
-    expect(padding[2]).toBeGreaterThanOrEqual(20);
-    const close = dialog.locator('.hex_dialog_close_rail > button[aria-label="Close panel"]');
-    const [closeBox, shellBox] = await Promise.all([
-      close.boundingBox(),
-      dialog.locator('xpath=ancestor::*[contains(@class,"hex_dialog_shell")]').boundingBox(),
-    ]);
-    expect(closeBox).not.toBeNull();
-    expect(shellBox).not.toBeNull();
-    expect(closeBox!.y - shellBox!.y).toBeGreaterThanOrEqual(8);
-    expect(shellBox!.x + shellBox!.width - closeBox!.x - closeBox!.width).toBeGreaterThanOrEqual(8);
-    const dimensions = await dialog.evaluate(element => ({ scroll: element.scrollHeight, client: element.clientHeight }));
-    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client);
-    if (id === 'programming') {
-      await expect(dialog).toHaveCSS('height', '420px');
-      const linkBox = (await dialog.getByRole('link', { name: /GitLab/ }).boundingBox())!;
-      expect(closeBox!.x >= linkBox.x + linkBox.width || closeBox!.x + closeBox!.width <= linkBox.x ||
-        closeBox!.y >= linkBox.y + linkBox.height || closeBox!.y + closeBox!.height <= linkBox.y).toBe(true);
-      for (const name of ['GitHub', 'GitLab']) {
-        const card = dialog.getByRole('link', { name: new RegExp(name) });
-        const [cardBox, labelBox] = await Promise.all([card.boundingBox(), card.locator('p').boundingBox()]);
-        expect(cardBox).not.toBeNull();
-        expect(labelBox).not.toBeNull();
-        expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(cardBox!.y + cardBox!.height - 8);
-      }
-    }
-  });
-}
 
 test('engineering tile routes to projects and keyboard opens and closes a project', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -176,49 +126,6 @@ test('engineering tile routes to projects and keyboard opens and closes a projec
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(project).toBeFocused();
-});
-
-test('spread-to-dialog morph starts with compensation and settles at identity', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  await page.waitForTimeout(600);
-  await page.locator('#programming .hex_button').hover();
-  await expect(page.locator('#programming')).toHaveClass(/flipped/);
-  await page.waitForTimeout(1100);
-  const spread = await page.locator('#programming .hex_spread').boundingBox();
-  expect(spread).not.toBeNull();
-  await page.locator('#programming').evaluate(tile => {
-    const transforms: string[] = [];
-    (window as Window & { shellStyles?: string[] }).shellStyles = transforms;
-    new MutationObserver(records => {
-      for (const record of records) {
-        if (record.target instanceof HTMLElement && record.target.classList.contains('hex_dialog_shell') && record.oldValue) {
-          transforms.push(record.oldValue);
-        }
-      }
-    }).observe(tile, { subtree: true, attributes: true, attributeFilter: ['style'], attributeOldValue: true });
-    const frame1Lefts: number[] = [];
-    (window as Window & { frame1Lefts?: number[] }).frame1Lefts = frame1Lefts;
-    const sampleFirstShellFrame = () => {
-      const shellElement = tile.querySelector<HTMLElement>('.hex_dialog_shell');
-      if (!shellElement) {
-        requestAnimationFrame(sampleFirstShellFrame);
-        return;
-      }
-      frame1Lefts.push(shellElement.getBoundingClientRect().left);
-    };
-    requestAnimationFrame(sampleFirstShellFrame);
-  });
-  await page.locator('#programming .hex_button').click();
-  const shell = page.locator('#programming .hex_dialog_shell');
-  await expect(shell).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as Window & { shellStyles?: string[] }).shellStyles ?? []))
-    .toEqual(expect.arrayContaining([expect.stringMatching(/transform:\s*translate\((?!0px,\s*0px)/)]));
-  await expect.poll(() => page.evaluate(() => (window as Window & { frame1Lefts?: number[] }).frame1Lefts?.length ?? 0)).toBeGreaterThan(0);
-  const frame1Left = await page.evaluate(() => (window as Window & { frame1Lefts?: number[] }).frame1Lefts![0]);
-  expect(Math.abs(frame1Left - spread!.x)).toBeLessThanOrEqual(6);
-  await page.waitForTimeout(600);
-  await expect(shell).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
 });
 
 test('running orange activity uses black text on its back and dialog', async ({ page }) => {
@@ -287,14 +194,6 @@ test('rapid hover settles unflipped, squared tile survives resize, logo shuffles
   await page.locator('#logo button').click();
   expect(await images()).not.toEqual(before);
   expect(requests).toBe(0);
-  await flipAndActivate(page, '#engineering');
-  await expect(page.locator('#engineering-panel')).toBeVisible();
-  await page.setViewportSize({ width: 1000, height: 900 });
-  await expect(page.locator('#engineering-panel')).toBeVisible();
-  await expect.poll(async () => {
-    const [grid, tile] = await Promise.all([page.locator('#landing-grid').boundingBox(), page.locator('#landing-grid > #engineering').boundingBox()]);
-    return Math.abs((tile!.x + tile!.width / 2) - (grid!.x + grid!.width / 2));
-  }, { timeout: 3000 }).toBeLessThan(2);
 });
 
 test('About Me navigates to the resume page', async ({ page }) => {
@@ -357,7 +256,7 @@ test('landing tiles are half the grid width plus gutter at 390px', async ({ page
   expect(Math.abs(tile!.width - (grid!.width + 20) / 2)).toBeLessThanOrEqual(2);
 });
 
-test('keyboard focus shows the outline, Enter opens the panel, Escape restores focus', async ({ page }) => {
+test('keyboard focus shows the outline and Enter opens the programming gallery', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const programmingButton = page.locator('#programming .hex_button');
@@ -368,10 +267,8 @@ test('keyboard focus shows the outline, Enter opens the panel, Escape restores f
   await expect(programmingButton).toHaveCSS('filter', /outline/);
   await expect(page.locator('#programming')).toHaveClass(/flipped/);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#programming-panel')).toBeVisible();
-  await expect(page.locator('#programming-panel button[aria-label="Close panel"]')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(programmingButton).toBeFocused();
+  await expect(page).toHaveURL(/\/programming$/);
+  await expect(page.locator('#programming-header h1')).toBeVisible();
 });
 
 test('squared server panel header uses the solid tile color, not a gradient', async ({ page }) => {
