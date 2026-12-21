@@ -129,7 +129,8 @@
 }
 
 :where(.resumeRoot) .projectTitle a,
-:where(.resumeRoot) .printButton {
+:where(.resumeRoot) .printButton,
+:where(.resumeRoot) .accessButton {
     display: inline-block;
     background: rgb(89 0 255 / 50%);
     border: 0;
@@ -144,7 +145,8 @@
 }
 
 :where(.resumeRoot) .projectTitle a:hover,
-:where(.resumeRoot) .printButton:hover {
+:where(.resumeRoot) .printButton:hover,
+:where(.resumeRoot) .accessButton:hover {
     background: rgb(67, 0, 192);
     color: white;
 }
@@ -153,6 +155,26 @@
 :where(.resumeRoot) button:focus-visible {
     outline: 2px solid black;
     outline-offset: 2px;
+}
+
+:where(.resumeRoot) [tabindex="-1"]:focus {
+    outline: none;
+}
+
+:where(.resumeRoot) .status {
+    min-height: 1.5em;
+}
+
+:where(.resumeRoot) .turnstileHost {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 65px;
+    max-width: 100%;
+    margin: 8pt 0;
+}
+
+:where(.resumeRoot) .turnstileHost[data-size="compact"] {
+    min-height: 140px;
 }
 
 :where(.resumeRoot) .technologies {
@@ -203,8 +225,23 @@
         line-height: 1.9;
     }
 
+    :where(.resumeRoot) .status {
+        text-align: center;
+    }
+
+    :where(.resumeRoot) .turnstileHost {
+        justify-content: center;
+    }
+
+    :where(.resumeRoot) .accessButton {
+        display: block;
+        width: fit-content;
+        margin-inline: auto;
+    }
+
     :where(.resumeRoot) .projectTitle a,
-    :where(.resumeRoot) .printButton {
+    :where(.resumeRoot) .printButton,
+    :where(.resumeRoot) .accessButton {
         padding: 6pt;
     }
 
@@ -238,7 +275,8 @@
     }
 
     :where(.resumeRoot) .printButton,
-    :where(.resumeRoot) .printNote {
+    :where(.resumeRoot) .printNote,
+    :where(.resumeRoot) .access {
         display: none;
     }
 

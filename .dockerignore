@@ -5,6 +5,8 @@ app/.next
 .env*
 app/.env*
 data/running-archive.json
+data/resume.json
+app/data/resume.json
 coverage
 app/coverage
 test-results

@@ -15,10 +15,17 @@ services:
       # Bind mounts on Colima/Docker Desktop may not deliver file-change events.
       WATCH_POLL_INTERVAL_MS: "500"
       RUNNING_ARCHIVE_PATH: /app/__tests__/fixtures/running-archive.sample.json
+      RESUME_DATA_PATH: /run/portfolio/resume.json
     volumes:
       - "./app:/app"
       - "/app/node_modules"
       - "/app/.next"
+      - type: bind
+        source: ${PORTFOLIO_RESUME_FILE:-./app/__tests__/fixtures/resume.sample.json}
+        target: /run/portfolio/resume.json
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
