@@ -1,0 +1,45 @@
+.page {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 72px 12px 80px;
+  font-family: system-ui, sans-serif;
+}
+.page .back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: #fff;
+  text-shadow: 0 1px 4px #000;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.page .back:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.sheet { background: #fff; color: #161616; line-height: 1.6; border-radius: 8px; overflow: hidden; }
+.sheet .header { background: #0f5f63; padding: 24px 32px; }
+.sheet .header h1 { margin: 0; color: #fff; font-family: var(--font-montserrat), sans-serif; font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.25rem); }
+.sheet .body { padding: 32px; }
+.sheet .body h2 { font-size: 1.25rem; font-weight: 600; margin: 48px 0 12px; }
+.sheet .body p { max-width: 68ch; margin: 0 0 16px; }
+.sheet .body a { color: #075d62; }
+.sheet .body a:focus-visible, .sheet .body input:focus-visible { outline: 2px solid #075d62; outline-offset: 3px; }
+.sheet .body li { margin-bottom: 8px; }
+.sheet figure { margin: 0; }
+.sheet .body .demo { margin-top: 24px; }
+.sheet figcaption { color: #193034; font-size: 0.9375rem; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.curves svg { width: 100%; height: auto; font-size: 16px; }
+.demo { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.demo canvas { display: block; max-width: 100%; height: auto; background: #e9efee; }
+.demo figcaption { grid-column: 1 / -1; }
+.controls label { display: block; font-weight: 600; }
+.controls input { height: 32px; width: min(320px, calc(100% - 60px)); margin: 8px 0; vertical-align: middle; accent-color: #0f5f63; }
+.controls output { margin-left: 12px; }
+.legend { padding-left: 0; list-style: none; }
+.legend li::before { content: ''; display: inline-block; width: 24px; margin-right: 8px; vertical-align: middle; border-top: 3px solid #135c39; }
+.legend .flagged::before { border-top: 3px dashed #a12323; }
+.legend .missed::before { border-top: 3px dotted #172f83; }
+@media (max-width: 699px) {
+  .page { padding: 64px 8px 80px; }
+  .sheet .header, .sheet .body { padding: 16px; }
+  .columns, .demo { grid-template-columns: minmax(0, 1fr); }
+}

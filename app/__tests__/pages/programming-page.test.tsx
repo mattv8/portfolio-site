@@ -11,7 +11,7 @@ jest.mock('next/router', () => ({ useRouter: () => router }));
 jest.mock('next/head', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 jest.mock('@/components/hex/HexGrid', () => ({
   HexGrid: (props: HexGridProps) => {
-    const layout = computeHexGridLayout(props.items, 708, false, props.settings);
+    const layout = computeHexGridLayout(props.items, props.desktopWidth, false, props.settings);
     return <div id={props.id}>{props.items.map(({ id }) => props.renderTile({
       id, slot: layout.slots[id], isMobile: false, hexWidth: 275, hexHeight: 238,
       spawnPoint: layout.spawnPoint, spawnReady: true,
@@ -30,7 +30,7 @@ beforeEach(() => { router.isReady = true; router.query = {}; router.replace.mock
 test('renders projects in order and opens with a shallow URL', () => {
   render(<ProgrammingPage />);
   expect([...document.querySelector('#programming-grid')!.children].map((element) => element.id))
-    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal']);
+    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal', 'project-inspection-software']);
   fireEvent.click(screen.getByTitle(/RAGtime:/));
   expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/programming', query: { project: 'ragtime' } }, undefined, { shallow: true, scroll: false });
@@ -57,12 +57,31 @@ test('navigation wraps, respects thumbnails, and restores focus to the displayed
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
   expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
-  expect(screen.getByRole('dialog', { name: 'Post Portal' })).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Inspection Software' })).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(router.replace).toHaveBeenLastCalledWith({ pathname: '/programming', query: {} }, undefined, { shallow: true, scroll: false });
   await waitFor(() => expect(document.querySelector('#project-peppy .hex_button')).toHaveFocus());
+});
+
+test('project links distinguish internal navigation from external links', () => {
+  router.query = { project: 'inspection-software' };
+  const { rerender } = render(<ProgrammingPage />);
+  for (const [name, href] of [
+    ['How the software works', '/programming/machine-vision'],
+    ['How the fixture was built', '/engineering/optical-inspection'],
+  ]) {
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).not.toHaveAttribute('target');
+    expect(link.querySelector('svg')).toBeNull();
+  }
+  router.query = { project: 'ragtime' };
+  rerender(<ProgrammingPage />);
+  const external = screen.getByRole('link', { name: /Source.*opens in new tab/ });
+  expect(external).toHaveAttribute('target', '_blank');
+  expect(external.querySelector('svg')).not.toBeNull();
 });
 
 test.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])('modified arrows with %s do not navigate or prevent browser shortcuts', (modifier) => {

@@ -5,7 +5,7 @@ import { PROJECTS, findProject } from '../../lib/projects';
 describe('projects', () => {
   it('lists projects in the approved order', () => {
     expect(PROJECTS.map(({ slug }) => slug)).toEqual([
-      'ragtime', 'peppy', 'rescue-mission', 'textaurant', 'openchamber', 'post-portal',
+      'ragtime', 'peppy', 'rescue-mission', 'textaurant', 'openchamber', 'post-portal', 'inspection-software',
     ]);
   });
 
@@ -21,7 +21,7 @@ describe('projects', () => {
       for (const text of [project.problem, project.decision, project.outcome]) {
         expect(text.length).toBeLessThanOrEqual(280);
       }
-      for (const link of project.links) expect(link.href).toMatch(/^https:\/\//);
+      for (const link of project.links) expect(link.href).toMatch(/^(https:\/\/|\/(?!\/))/);
     }
   });
 
