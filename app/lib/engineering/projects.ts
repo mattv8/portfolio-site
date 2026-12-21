@@ -14,7 +14,7 @@ export const projects: EngineeringProject[] = [
     title: "OpenTally",
     summary: "Camera on-air cues for live production.",
     description:
-      "I built lights that tell camera operators when their camera is live. My Windows app sends cues from OBS or TallyArbiter over USB. For the wireless version, I used an ESP32 to connect directly to TallyArbiter and designed a custom board and printed housing.",
+      "I built lights that tell camera operators when their camera is live (these are called tally lights). My Windows app sends cues from OBS or TallyArbiter over USB. For the wireless version, I used an ESP32 to connect directly to TallyArbiter and designed a custom board and printed housing.",
     images: [
       {
         src: "/assets/images/engineering/tally-board.webp",
