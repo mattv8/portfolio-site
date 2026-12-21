@@ -18,7 +18,8 @@ const FOCUSABLE_SELECTOR = 'button:not([disabled]), a[href], input:not([disabled
 
 function trapTabFocus(event: KeyboardEvent, dialog: HTMLElement | null) {
   if (!dialog) return;
-  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+    .filter((element) => element.tabIndex >= 0);
   if (focusable.length === 0) return;
   const first = focusable[0];
   const last = focusable[focusable.length - 1];

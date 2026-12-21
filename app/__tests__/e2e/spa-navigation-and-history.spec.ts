@@ -18,7 +18,7 @@ async function activate(page: Page, id: string) {
 }
 
 test('home badge appears on every non-root route and returns home', async ({ page }) => {
-  const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
+  const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/engineering', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
   for (const route of routes) {
     await page.goto(route);
     const badge = page.locator('#home-hex-link');
@@ -47,6 +47,7 @@ test('home badge clears primary content on mobile', async ({ page }) => {
     ['/film', '#film'],
     ['/resume', '#resume-content'],
     ['/programming', '#programming-links'],
+    ['/engineering', '#engineering-grid'],
     ['/placeholder', '#placeholder-panel h1'],
   ]) {
     await page.goto(route);
