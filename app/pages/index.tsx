@@ -13,12 +13,12 @@ const settings = { hexWidth: 275, radius: 10, margin: 10 };
 const tiles = [
   { id: 'server', title: 'Homelab', text: 'Live dashboard of my homelab.', route: '/server' },
   { id: 'resume', title: 'About Me', text: 'View my resume.', route: '/resume' },
-  { id: 'programming', title: 'Programming', text: 'Software I’ve built and the problems behind it.', route: '/programming' },
+  { id: 'programming', title: 'Programming', text: 'Software I’ve built, and why I built it.', route: '/programming' },
   { id: 'film', title: 'Film Portfolio', text: 'View my film resume.', route: '/film' },
   { id: 'logo', isLogo: true },
   { id: 'livestreaming', title: 'Running', text: 'View my running stats.', route: '/running' },
   { id: 'inv-1', isInvisible: true },
-  { id: 'engineering', title: 'Engineering', text: 'Circuit boards, machine vision and 3D prints.', route: '/engineering' },
+  { id: 'engineering', title: 'Engineering', text: 'Medical instruments, machine vision and circuit boards.', route: '/engineering' },
   { id: 'inv-2', isInvisible: true },
 ] as const;
 const categories: LandingCategory[] = ['server', 'resume', 'programming', 'film', 'livestreaming', 'engineering'];
