@@ -7,3 +7,4 @@ playwright-report
 __tests__
 *.tsbuildinfo
 .DS_Store
+data/resume.json
