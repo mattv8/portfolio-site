@@ -73,6 +73,17 @@ export const PROJECTS: readonly Project[] = [
     outcome: 'The code is public, with 12 GitHub stars as of December 2026, and anyone can try the demo.',
     links: [{ label: 'Live demo', href: 'https://postportal.dev.visnovsky.us' }, { label: 'Source', href: 'https://github.com/mattv8/postportal' }],
   },
+  {
+    slug: 'inspection-software', name: 'Inspection Software', accent: '#0f5f63',
+    tagline: 'Machine vision for 3D-printed titanium',
+    role: 'Developer', status: 'Used in production',
+    tileImage: '/assets/images/projects/inspection-software-tile.webp',
+    screenshots: [{ src: '/assets/images/projects/inspection-software-1.webp', alt: 'Inspection fixture screen showing PASS, with the measurements and sample blurred', width: 1600, height: 900 }],
+    problem: 'The porous structure on a 3D-printed titanium part is too small to measure with calipers, and checking it by eye is slow and subjective. The inspection fixture needed software that could measure it the same way every time.',
+    decision: "A Cognex camera takes the measurements, and an Arduino runs the light, buttons and lid sensor. To pick the camera's threshold, I compared the software with four people who had marked the same samples under a microscope (I was one of them).",
+    outcome: "The fixture shows its measurements and a PASS or FAIL on the screen. It has since been calibrated and validated, and it's in use in production.",
+    links: [{ label: 'How the software works', href: '/programming/machine-vision' }, { label: 'How the fixture was built', href: '/engineering/optical-inspection' }],
+  },
 ];
 
 export function findProject(slug: unknown): Project | undefined {

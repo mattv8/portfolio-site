@@ -70,7 +70,7 @@ export default function ProgrammingPage() {
       <h1>Software projects</h1>
       <nav aria-label="Code profiles"><a href="https://github.com/mattv8" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://git.visnovsky.us/Matt" target="_blank" rel="noopener noreferrer">GitLab</a></nav>
     </header>
-    <HexGrid id="programming-grid" className={styles.grid} desktopWidth={708} settings={settings} items={items} squaredId={anchorSlug}
+    <HexGrid id="programming-grid" className={styles.grid} desktopWidth={924} settings={settings} items={items} squaredId={anchorSlug}
       renderTile={({ id, slot, spawnPoint, spawnReady }) => {
         const tile = findProject(id)!;
         return <HexTile key={id} id={`project-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
