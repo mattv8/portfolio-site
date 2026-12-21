@@ -12,6 +12,7 @@ export interface HexGridProps {
   settings: HexGridSettings;
   items: readonly HexItemDescriptor[];
   squaredId?: string | null;
+  spawnEnabled?: boolean;
   onGridMouseEnter?: () => void;
   onGridMouseLeave?: () => void;
   onLayoutChange?: (info: { maxCols: number; containerHeight: number; isMobile: boolean }) => void;
@@ -21,10 +22,10 @@ export interface HexGridProps {
   }) => ReactNode;
 }
 
-export function HexGrid({ id, className, desktopWidth, desktopHeight, settings, items, squaredId,
+export function HexGrid({ id, className, desktopWidth, desktopHeight, settings, items, squaredId, spawnEnabled,
   onGridMouseEnter, onGridMouseLeave, onLayoutChange, renderTile }: HexGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { layout, isMobile, maxCols, spawnReady } = useHexGrid({ items, containerRef, desktopWidth, settings, squaredId });
+  const { layout, isMobile, maxCols, spawnReady } = useHexGrid({ items, containerRef, desktopWidth, settings, squaredId, spawnEnabled });
   const { containerHeight, hexWidth, hexHeight, spawnPoint, orderedVisibleIds, slots } = layout;
   useEffect(() => {
     onLayoutChange?.({ maxCols, containerHeight, isMobile });

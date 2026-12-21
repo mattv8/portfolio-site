@@ -26,17 +26,23 @@ type Selection = Record<LandingCategory, { image: number; palette: number }>;
 const initialSelection = Object.fromEntries(categories.map((category) => [category, { image: 0, palette: 0 }])) as Selection;
 const logoSlot = computeHexGridLayout(tiles, 708, false, settings).slots.logo;
 const fallbackColor: RGBTuple = [0, 0, 0];
+const fallbackBackground = '#181818';
+const logoSrc = '/assets/images/all/vis_logo_light.png';
+const imageWaitMs = 1500;
 
 export default function LandingPage({ rng = Math.random }: { rng?: () => number }) {
   const router = useRouter();
-  const [selection, setSelection] = useState(initialSelection);
+  const [requested, setRequested] = useState<Selection | null>(null);
+  const [displayed, setDisplayed] = useState<{ selection: Selection; ready: ReadonlySet<string> } | null>(null);
   const [spread, setSpread] = useState(false);
   const [spreadEngaged, setSpreadEngaged] = useState(false);
   const prefetched = useRef(new Set<string>());
-  const preloadedImages = useRef<HTMLImageElement[]>([]);
+  const selectionGeneration = useRef(0);
 
   function shuffle() {
-    setSelection((previous) => {
+    selectionGeneration.current += 1;
+    setRequested((current) => {
+      const previous = current ?? initialSelection;
       const next = { ...previous };
       for (const category of categories) {
         const entries = LANDING_MANIFEST.categories[category] ?? [];
@@ -53,20 +59,54 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
 
   useEffect(() => {
     shuffle();
-    // Initial selection is deterministic for server rendering and hydration.
+    // Select only after hydration so the server and client render the same empty grid.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    preloadedImages.current = categories.flatMap((category) => {
-      const entries = LANDING_MANIFEST.categories[category] ?? [];
-      return entries.map((entry) => {
-        const image = new Image();
-        image.src = entry.src;
-        return image;
-      });
+    if (!requested) return;
+    const generation = selectionGeneration.current;
+    const sources = new Set([logoSrc, ...categories.flatMap((category) => {
+      const src = LANDING_MANIFEST.categories[category]?.[requested[category].image]?.src;
+      return src ? [src] : [];
+    })]);
+    const ready = new Set<string>();
+    const images: HTMLImageElement[] = [];
+    let remaining = sources.size;
+    let active = true;
+    let revealed = false;
+    const reveal = () => {
+      if (!active || generation !== selectionGeneration.current) return;
+      revealed = true;
+      clearTimeout(timer);
+      setDisplayed({ selection: requested, ready: new Set(ready) });
+    };
+    const timer = setTimeout(reveal, imageWaitMs);
+    sources.forEach((src) => {
+      const image = new Image();
+      images.push(image);
+      const settled = (decoded: boolean) => {
+        image.onload = null;
+        image.onerror = null;
+        if (!active || generation !== selectionGeneration.current) return;
+        if (decoded) ready.add(src);
+        remaining -= 1;
+        // After the deadline, fill in each fallback as its image becomes ready.
+        if (revealed ? decoded : remaining === 0) reveal();
+      };
+      image.onload = () => {
+        if (typeof image.decode !== 'function') { settled(true); return; }
+        void image.decode().then(() => settled(true), () => settled(false));
+      };
+      image.onerror = () => settled(false);
+      image.src = src;
     });
-  }, []);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      images.forEach((image) => { image.onload = null; image.onerror = null; });
+    };
+  }, [requested]);
 
   useEffect(() => {
     const reset = () => { setSpread(false); setSpreadEngaged(false); };
@@ -82,27 +122,31 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
     if (id === 'livestreaming') void fetch('/api/running?limit=18').catch(() => {});
   }
 
+  const logoReady = displayed?.ready.has(logoSrc);
   return <main className={styles.landingRoot} id="landing-page">
     <Head><title>Portfolio | Portal</title></Head>
     <HexGrid id="landing-grid" className={styles.landing} desktopWidth={708} desktopHeight={736}
-      settings={settings} items={tiles}
+      settings={settings} items={tiles} spawnEnabled={displayed !== null}
       onGridMouseEnter={() => { if (window.innerWidth > 1000) { setSpread(true); setSpreadEngaged(true); } }}
       onGridMouseLeave={() => { setSpread(false); setSpreadEngaged(false); }}
       renderTile={({ id, slot, isMobile, spawnPoint, spawnReady }) => {
+        if (!displayed) return null;
         const tile = tiles.find((item) => item.id === id)!;
         if ('isLogo' in tile) return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint}
           spawnReady={spawnReady} isLogo buttonTitle="Shuffle images!!"
-          backgroundImage="/assets/images/all/vis_logo_light.png" onActivate={shuffle} />;
+          backgroundImage={logoReady ? logoSrc : undefined}
+          backgroundColor={logoReady ? undefined : fallbackBackground}
+          title={logoReady ? undefined : <span aria-hidden="true">V</span>} onActivate={shuffle} />;
         if (!('title' in tile)) return null;
         const category = id as LandingCategory;
-        const selected = selection[category];
+        const selected = displayed.selection[category];
         const asset = LANDING_MANIFEST.categories[category]?.[selected.image];
         const flipRgb = asset?.palette[selected.palette] ?? fallbackColor;
         const route = tile.route;
         return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
           offsetOverride={spread && !isMobile ? computeRadialSpread(slot, logoSlot, 25) : undefined}
           transitionDurationMs={spreadEngaged ? 1000 : 400} roundedRadius={10} wrapBackText title={tile.title} backContent={tile.text}
-          backgroundImage={asset?.src} flipColor={flipRgb}
+          backgroundImage={asset && displayed.ready.has(asset.src) ? asset.src : undefined} backgroundColor={fallbackBackground} flipColor={flipRgb}
           onActivate={() => { void router.push(route); }}
           onMidpointForward={() => prefetch(id, route)} />;
       }} />
