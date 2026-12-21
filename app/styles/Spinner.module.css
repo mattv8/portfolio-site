@@ -1,0 +1,45 @@
+.indicator {
+  display: block;
+  text-align: center;
+  padding: 40px;
+  font-size: 14px;
+  color: #6c757d;
+}
+
+.spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #f3f3f3;
+  border-top-color: #3498db;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+.server .spinner {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-width: 4px;
+  border-top-color: #007bff;
+  margin: 0 auto 16px;
+}
+
+.small .spinner {
+  width: 16px;
+  height: 16px;
+  border-width: 1.5px;
+}
+
+.text { animation: pulse 1.5s ease-in-out infinite; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}

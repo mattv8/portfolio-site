@@ -13,9 +13,9 @@
 !logrotate.conf
 
 # Dotenv
-.env
-.env.*
-!.env.template
+.env*
+!env.example
+!docker/env.prod.example
 
 # SFTP sensitive file
 .vscode/sftp.json
@@ -31,7 +31,6 @@ nginx/default.conf
 mysql/_grants.sql
 
 # Cache
-**/cache
 src/fitbit_cache/
 
 # Database dumps
@@ -39,3 +38,18 @@ mysql/*.sql
 
 # Configs
 config.local.php
+
+node_modules/
+.next/
+app/node_modules/
+app/.next/
+app/next-env.d.ts
+app/*.tsbuildinfo
+app/coverage/
+app/test-results/
+app/playwright-report/
+**/running-archive.json
+app/generated/
+app/public/wasm/*.wasm
+app/public/assets/images/landing/*.webp
+app/public/assets/images/landing/*.avif

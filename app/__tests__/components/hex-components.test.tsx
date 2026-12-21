@@ -1,0 +1,246 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { HexGrid } from '@/components/hex/HexGrid';
+import { HexTile } from '@/components/hex/HexTile';
+import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
+
+const slot = { x: 10, y: 20, width: 200, height: 100 };
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  (window.matchMedia as jest.Mock).mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() });
+});
+afterEach(() => jest.useRealTimers());
+
+test('grid orders visible mobile tiles and reports layout', () => {
+  const onLayoutChange = jest.fn();
+  render(<HexGrid desktopWidth={708} settings={{ hexWidth: 200, radius: 5, margin: 10 }}
+    items={[{ id: 'a' }, { id: 'hidden', isInvisible: true }, { id: 'logo', isLogo: true }]}
+    onLayoutChange={onLayoutChange} renderTile={({ id }) => <span key={id}>{id}</span>} />);
+  expect(screen.getByText('logo').compareDocumentPosition(screen.getByText('a')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText('hidden')).not.toBeInTheDocument();
+  expect(onLayoutChange).toHaveBeenLastCalledWith(expect.objectContaining({ maxCols: 2, isMobile: true }));
+});
+
+test('tile flips on hover and activates after midpoint', () => {
+  const midpoint = jest.fn();
+  const activate = jest.fn();
+  const { container } = render(<HexTile id="tile" slot={slot} title="Tile" backContent="Back"
+    loadState="loading" onMidpointForward={midpoint} onActivate={activate} />);
+  const button = screen.getByRole('button');
+  expect(button.style.pointerEvents).toBe('');
+  expect(container.querySelector('.hex_hit_area')).toBeInTheDocument();
+  expect(container.querySelector('.hex_flipper .hex_back .inner-text-flipped')).toHaveTextContent('Back');
+  expect((container.querySelector('.hex') as HTMLElement).style.transform).toBe('');
+  expect((container.querySelector('.inner-text-flipped') as HTMLElement).style.transform).toBe('');
+  fireEvent.mouseEnter(button);
+  expect(container.querySelector('.hex')).toHaveClass('flipping', 'hex-loading');
+  expect(container.querySelector('.hex_inner')).not.toHaveClass('flipping');
+  act(() => jest.advanceTimersByTime(250));
+  expect(midpoint).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  expect(activate).toHaveBeenCalledTimes(1);
+});
+
+test('focus flips; logo activates directly; retry does not activate', () => {
+  const activate = jest.fn();
+  const retry = jest.fn();
+  const { rerender, container } = render(<HexTile id="tile" slot={slot} title="Tile" onActivate={activate} />);
+  fireEvent.focus(screen.getByRole('button'));
+  expect(container.querySelector('.hex')).toHaveClass('flipping');
+  rerender(<HexTile id="tile" slot={slot} title="Tile" isLogo onActivate={activate} loadState="error" onRetry={retry} />);
+  fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(screen.getByRole('button', { name: /retry/i }).querySelector('svg')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /retry/i })).toHaveStyle({ translate: '-50% -50%' });
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(activate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Tile' }));
+  expect(activate).toHaveBeenCalledTimes(1);
+});
+
+test('tile supports wrapped and centered backs, radius, title scaling and dialog', () => {
+  const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} title="Tile" backContent="Back" roundedRadius={10} wrapBackText />);
+  expect(container.querySelector('.rounded-10')).toBeInTheDocument();
+  expect(container.querySelector('.hex-wrap-before')).toHaveStyle({ height: '100px' });
+  expect(container.querySelector('.inner-title span')).toHaveStyle({ fontSize: '6.9px' });
+  rerender(<HexTile id="tile" slot={slot} backContent="Back" roundedRadius={5} />);
+  expect(container.querySelector('.rounded-5')).toBeInTheDocument();
+  expect(container.querySelector('.no-wrap')).toBeInTheDocument();
+  rerender(<HexTile id="tile" slot={slot} isSquared squaredContent={<SquaredModalPanel title="Details" onClose={() => {}}>Content</SquaredModalPanel>} />);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  width.mockRestore();
+});
+
+test('title remains shrunk when a fresh title element rerenders', () => {
+  const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} title={<b>Tile</b>} />);
+  expect(container.querySelector('.inner-title span')).toHaveStyle({ fontSize: '6.9px' });
+  rerender(<HexTile id="tile" slot={slot} title={<b>Tile</b>} />);
+  expect(container.querySelector('.inner-title span')).toHaveStyle({ fontSize: '6.9px' });
+  width.mockRestore();
+});
+
+test('logo hover and focus do not flip and button does not override pointer events', () => {
+  const { container } = render(<HexTile id="logo" slot={slot} title="Logo" isLogo />);
+  const button = screen.getByRole('button');
+  expect(button.style.pointerEvents).toBe('');
+  fireEvent.mouseEnter(button);
+  fireEvent.focus(button);
+  act(() => jest.advanceTimersByTime(500));
+  expect(container.querySelector('.hex')).not.toHaveClass('flipping');
+  expect(container.querySelector('.hex')).not.toHaveClass('flipped');
+});
+
+test('wrapped text uses measured padding and landing transitions omit height', () => {
+  const height = jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} wrapBackText backContent="Back" />);
+  expect(container.querySelector('.inner-text-flipped p')).toHaveStyle({ paddingBlock: '30px' });
+  rerender(<HexTile id="tile" slot={slot} isSquared squaredMode="landing-instant" />);
+  expect((container.querySelector('.hex') as HTMLElement).style.transition).toBe(
+    'left 500ms ease-in-out, top 500ms ease-in-out, width 500ms ease-in-out, translate 500ms ease-in-out',
+  );
+  height.mockRestore();
+});
+
+test('untitled panel forces header text color onto dialog root, titled panel does not', () => {
+  const { unmount } = render(<SquaredModalPanel ariaLabel="About Me" headerTextColor="white" onClose={() => {}}>Content</SquaredModalPanel>);
+  expect(screen.getByRole('dialog', { name: 'About Me' })).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+  unmount();
+  render(<SquaredModalPanel title="Details" headerTextColor="white" onClose={() => {}}>Content</SquaredModalPanel>);
+  expect(screen.getByRole('dialog', { name: 'Details' }).style.color).toBe('');
+});
+
+test('panel labels dialog, focuses close button and keeps it outside the heading', () => {
+  render(<SquaredModalPanel title="Details" ariaLabel="Ignored" headerBackground="red" onClose={() => {}}>Content</SquaredModalPanel>);
+  const dialog = screen.getByRole('dialog', { name: 'Details' });
+  const heading = screen.getByRole('heading', { name: 'Details' });
+  const button = screen.getByRole('button', { name: 'Close panel' });
+  expect(dialog).toHaveAttribute('aria-modal', 'true');
+  expect(dialog).not.toHaveAttribute('aria-label');
+  expect(dialog.querySelector('[data-dialog-body]')).not.toBeInTheDocument();
+  expect(heading).toHaveStyle({ background: 'red' });
+  expect(heading).not.toContainElement(button);
+  expect(button).toHaveFocus();
+  expect(button.querySelector('svg')).toBeInTheDocument();
+  expect(button.parentElement).not.toHaveClass('hex_dialog_close_rail');
+});
+
+test('hover grace is cancelled on re-entry and blur reverses immediately', () => {
+  const { container } = render(<HexTile id="tile" slot={slot} title="Tile" />);
+  const button = screen.getByRole('button');
+  const hex = container.querySelector('.hex');
+  fireEvent.mouseEnter(button);
+  fireEvent.mouseLeave(button);
+  act(() => jest.advanceTimersByTime(34));
+  expect(hex).toHaveClass('flipping');
+  fireEvent.mouseEnter(button);
+  act(() => jest.advanceTimersByTime(35));
+  expect(hex).toHaveClass('flipping');
+  fireEvent.blur(button);
+  expect(hex).toHaveClass('flip-back');
+  fireEvent.mouseEnter(button);
+  fireEvent.mouseLeave(button);
+  act(() => jest.advanceTimersByTime(35));
+  expect(hex).toHaveClass('flip-back');
+});
+
+test('inert tile blocks hover and disables its hit area', () => {
+  const { container } = render(<HexTile id="tile" slot={slot} title="Tile" isInertBackground />);
+  const button = screen.getByRole('button', { hidden: true });
+  expect(button).toHaveAttribute('tabindex', '-1');
+  expect(container.querySelector('.hex')).toHaveAttribute('aria-hidden', 'true');
+  fireEvent.mouseEnter(button);
+  expect(container.querySelector('.hex')).not.toHaveClass('flipping');
+  expect(container.querySelector('.hex_hit_area')).toHaveStyle({ pointerEvents: 'none' });
+});
+
+test('image crossfade retains outgoing image until animation or timeout', () => {
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} backgroundImage="/one.jpg" />);
+  rerender(<HexTile id="tile" slot={slot} backgroundImage="/two.jpg" />);
+  expect(container.querySelector('.hex_inner')).toHaveStyle({ backgroundImage: 'url("/two.jpg")' });
+  expect(container.querySelector('.hex_bg_fade')).toHaveStyle({ backgroundImage: 'url("/one.jpg")' });
+  fireEvent.animationEnd(container.querySelector('.hex_bg_fade')!);
+  expect(container.querySelector('.hex_bg_fade')).not.toBeInTheDocument();
+  rerender(<HexTile id="tile" slot={slot} backgroundImage="/three.jpg" />);
+  act(() => jest.advanceTimersByTime(550));
+  expect(container.querySelector('.hex_bg_fade')).not.toBeInTheDocument();
+});
+
+test('untitled panel closes outside but not for inside drag or home navigation', () => {
+  const close = jest.fn();
+  const propagated = jest.fn();
+  const { container } = render(<div onClick={propagated}><a id="home-hex-link" href="#home">Home</a><div data-hex-grid><button>Outside</button></div>
+    <div className="hex_dialog_shell"><SquaredModalPanel ariaLabel="Programming" headerTextColor="white" onClose={close}>Content</SquaredModalPanel></div></div>);
+  const dialog = screen.getByRole('dialog', { name: 'Programming' });
+  expect(dialog.querySelector('.hex_dialog_body[data-dialog-body]')).toHaveTextContent('Content');
+  const button = screen.getByRole('button', { name: 'Close panel' });
+  expect(button.parentElement).toHaveClass('hex_dialog_close_rail');
+  expect(button.querySelector('svg')).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByText('Content'));
+  fireEvent.click(screen.getByText('Outside'));
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Content'));
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(container.querySelector('#home-hex-link')!);
+  expect(close).not.toHaveBeenCalled();
+  expect(propagated).toHaveBeenCalled();
+  fireEvent.mouseDown(screen.getByText('Outside'));
+  fireEvent.click(screen.getByText('Outside'));
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+test('closing a squared tile restores focus without flipping forward', () => {
+  const { rerender, container } = render(<HexTile id="tile" slot={slot} title="Tile" />);
+  rerender(<HexTile id="tile" slot={slot} isSquared squaredContent={<SquaredModalPanel title="Details" onClose={() => {}}>Content</SquaredModalPanel>} />);
+  rerender(<HexTile id="tile" slot={slot} title="Tile" />);
+  expect(screen.getByRole('button', { name: 'Tile' })).toHaveFocus();
+  expect(container.querySelector('.hex')).not.toHaveClass('flipping');
+  expect(container.querySelector('.hex')).not.toHaveClass('flipped');
+});
+
+test.each(['#FFA533', '#FF5733'])('uses black unshadowed back text on %s', (flipColor) => {
+  const { container } = render(<HexTile id="tile" slot={slot} backContent="Back" flipColor={flipColor} />);
+  const back = container.querySelector('.inner-text-flipped') as HTMLElement;
+  expect(back.style.color).toBe('black');
+  expect(back.style.textShadow).toBe('none');
+});
+
+test('animates a spread tile into its landing dialog and cancels pending frames', () => {
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} offsetOverride={{ x: 35, y: 5 }} />);
+  rerender(<HexTile id="tile" slot={slot} isSquared squaredMode="landing-instant" />);
+  const shell = container.querySelector('.hex_dialog_shell') as HTMLElement;
+  expect(shell.style.transform).toBe('translate(-25px, -15px)');
+  expect(shell.style.transition).toBe('none');
+  act(() => jest.advanceTimersToNextFrame());
+  expect(shell.style.transform).toBe('translate(0px, 0px)');
+  expect(shell.style.transition).toBe('transform 500ms ease-in-out');
+  rerender(<HexTile id="tile" slot={slot} offsetOverride={{ x: 35, y: 5 }} />);
+  rerender(<HexTile id="tile" slot={slot} isSquared squaredMode="landing-instant" />);
+  const pendingShell = container.querySelector('.hex_dialog_shell') as HTMLElement;
+  const cancel = jest.spyOn(window, 'cancelAnimationFrame');
+  rerender(<HexTile id="tile" slot={slot} />);
+  expect(cancel).toHaveBeenCalled();
+  expect(pendingShell.style.transform).toBe('');
+  expect(pendingShell.style.transition).toBe('');
+  cancel.mockRestore();
+});
+
+test('tab and shift-tab wrap focus inside the panel', () => {
+  render(<SquaredModalPanel title="Title" onClose={() => {}}><button>Middle action</button><button>Last action</button></SquaredModalPanel>);
+  const close = screen.getByRole('button', { name: 'Close panel' });
+  const last = screen.getByRole('button', { name: 'Last action' });
+  last.focus();
+  fireEvent.keyDown(window, { key: 'Tab' });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+  expect(last).toHaveFocus();
+});
+
+test('panel counter-mirrors and closes by escape or button', () => {
+  const close = jest.fn();
+  const { container } = render(<SquaredModalPanel title="Title" onClose={close}>Content</SquaredModalPanel>);
+  expect(container.firstChild).toHaveStyle({ transform: 'scaleX(-1)' });
+  fireEvent.keyDown(window, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+  expect(close).toHaveBeenCalledTimes(2);
+});

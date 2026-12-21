@@ -1,0 +1,915 @@
+{
+  "lastCacheDate": "2026-12-01T00:00:00.000Z",
+  "activities": [
+    {
+      "id": "sample-01",
+      "date": "2026-11-30",
+      "time": "08:00:00",
+      "timestamp": "2026-11-30T08:00:00.000Z",
+      "distance": 3,
+      "duration": 1620,
+      "pace": 9,
+      "paceFormatted": "9:00",
+      "activityName": "Run",
+      "type": "Run",
+      "calories": 315,
+      "summary": {
+        "startTime": "2026-11-30T08:00:00.000Z",
+        "activityDate": "2026-11-30",
+        "durationSeconds": 1620,
+        "durationFormatted": "00:27:00",
+        "distanceMeters": 4828,
+        "distanceMiles": 3,
+        "calories": 315,
+        "paceMinPerMile": 9,
+        "paceFormatted": "9:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          112,
+          138,
+          145
+        ],
+        "spo2": [
+          98,
+          97,
+          98
+        ],
+        "temperature": [
+          36.4,
+          36.6,
+          36.7
+        ]
+      }
+    },
+    {
+      "id": "sample-02",
+      "date": "2026-11-29",
+      "time": "08:00:00",
+      "timestamp": "2026-11-29T08:00:00.000Z",
+      "distance": 3.25,
+      "duration": 1804,
+      "pace": 9.25,
+      "paceFormatted": "9:15",
+      "activityName": "Treadmill Run",
+      "type": "Treadmill Run",
+      "calories": 341,
+      "summary": {
+        "startTime": "2026-11-29T08:00:00.000Z",
+        "activityDate": "2026-11-29",
+        "durationSeconds": 1804,
+        "durationFormatted": "00:30:04",
+        "distanceMeters": 5230,
+        "distanceMiles": 3.25,
+        "calories": 341,
+        "paceMinPerMile": 9.25,
+        "paceFormatted": "9:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          113,
+          139,
+          146
+        ],
+        "spo2": [
+          98,
+          97,
+          98
+        ],
+        "temperature": [
+          36.4,
+          36.6,
+          36.7
+        ]
+      }
+    },
+    {
+      "id": "sample-03",
+      "date": "2026-11-28",
+      "time": "08:00:00",
+      "timestamp": "2026-11-28T08:00:00.000Z",
+      "distance": 3.5,
+      "duration": 1995,
+      "pace": 9.5,
+      "paceFormatted": "9:30",
+      "activityName": "Outdoor Bike",
+      "type": "Outdoor Bike",
+      "calories": 368,
+      "summary": {
+        "startTime": "2026-11-28T08:00:00.000Z",
+        "activityDate": "2026-11-28",
+        "durationSeconds": 1995,
+        "durationFormatted": "00:33:15",
+        "distanceMeters": 5633,
+        "distanceMiles": 3.5,
+        "calories": 368,
+        "paceMinPerMile": 9.5,
+        "paceFormatted": "9:30"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          114,
+          140,
+          147
+        ],
+        "spo2": [
+          98,
+          97,
+          98
+        ],
+        "temperature": [
+          36.4,
+          36.6,
+          36.7
+        ]
+      }
+    },
+    {
+      "id": "sample-04",
+      "date": "2026-11-27",
+      "time": "08:00:00",
+      "timestamp": "2026-11-27T08:00:00.000Z",
+      "distance": 3.75,
+      "duration": 2194,
+      "pace": 9.75,
+      "paceFormatted": "9:45",
+      "activityName": "Walk",
+      "type": "Walk",
+      "calories": 394,
+      "summary": {
+        "startTime": "2026-11-27T08:00:00.000Z",
+        "activityDate": "2026-11-27",
+        "durationSeconds": 2194,
+        "durationFormatted": "00:36:34",
+        "distanceMeters": 6035,
+        "distanceMiles": 3.75,
+        "calories": 394,
+        "paceMinPerMile": 9.75,
+        "paceFormatted": "9:45"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          115,
+          141,
+          148
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-05",
+      "date": "2026-11-26",
+      "time": "08:00:00",
+      "timestamp": "2026-11-26T08:00:00.000Z",
+      "distance": 4,
+      "duration": 2400,
+      "pace": 10,
+      "paceFormatted": "10:00",
+      "activityName": "Hike",
+      "type": "Hike",
+      "calories": 420,
+      "summary": {
+        "startTime": "2026-11-26T08:00:00.000Z",
+        "activityDate": "2026-11-26",
+        "durationSeconds": 2400,
+        "durationFormatted": "00:40:00",
+        "distanceMeters": 6437,
+        "distanceMiles": 4,
+        "calories": 420,
+        "paceMinPerMile": 10,
+        "paceFormatted": "10:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          116,
+          142,
+          149
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-06",
+      "date": "2026-11-25",
+      "time": "08:00:00",
+      "timestamp": "2026-11-25T08:00:00.000Z",
+      "distance": 4.25,
+      "duration": 2614,
+      "pace": 10.25,
+      "paceFormatted": "10:15",
+      "activityName": "Run",
+      "type": "Run",
+      "calories": 446,
+      "summary": {
+        "startTime": "2026-11-25T08:00:00.000Z",
+        "activityDate": "2026-11-25",
+        "durationSeconds": 2614,
+        "durationFormatted": "00:43:34",
+        "distanceMeters": 6840,
+        "distanceMiles": 4.25,
+        "calories": 446,
+        "paceMinPerMile": 10.25,
+        "paceFormatted": "10:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          112,
+          138,
+          145
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-07",
+      "date": "2026-11-24",
+      "time": "08:00:00",
+      "timestamp": "2026-11-24T08:00:00.000Z",
+      "distance": 3,
+      "duration": 1620,
+      "pace": 9,
+      "paceFormatted": "9:00",
+      "activityName": "Treadmill Run",
+      "type": "Treadmill Run",
+      "calories": 315,
+      "summary": {
+        "startTime": "2026-11-24T08:00:00.000Z",
+        "activityDate": "2026-11-24",
+        "durationSeconds": 1620,
+        "durationFormatted": "00:27:00",
+        "distanceMeters": 4828,
+        "distanceMiles": 3,
+        "calories": 315,
+        "paceMinPerMile": 9,
+        "paceFormatted": "9:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          113,
+          139,
+          146
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-08",
+      "date": "2026-11-23",
+      "time": "08:00:00",
+      "timestamp": "2026-11-23T08:00:00.000Z",
+      "distance": 3.25,
+      "duration": 1804,
+      "pace": 9.25,
+      "paceFormatted": "9:15",
+      "activityName": "Outdoor Bike",
+      "type": "Outdoor Bike",
+      "calories": 341,
+      "summary": {
+        "startTime": "2026-11-23T08:00:00.000Z",
+        "activityDate": "2026-11-23",
+        "durationSeconds": 1804,
+        "durationFormatted": "00:30:04",
+        "distanceMeters": 5230,
+        "distanceMiles": 3.25,
+        "calories": 341,
+        "paceMinPerMile": 9.25,
+        "paceFormatted": "9:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          114,
+          140,
+          147
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-09",
+      "date": "2026-11-22",
+      "time": "08:00:00",
+      "timestamp": "2026-11-22T08:00:00.000Z",
+      "distance": 3.5,
+      "duration": 1995,
+      "pace": 9.5,
+      "paceFormatted": "9:30",
+      "activityName": "Walk",
+      "type": "Walk",
+      "calories": 368,
+      "summary": {
+        "startTime": "2026-11-22T08:00:00.000Z",
+        "activityDate": "2026-11-22",
+        "durationSeconds": 1995,
+        "durationFormatted": "00:33:15",
+        "distanceMeters": 5633,
+        "distanceMiles": 3.5,
+        "calories": 368,
+        "paceMinPerMile": 9.5,
+        "paceFormatted": "9:30"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          115,
+          141,
+          148
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-10",
+      "date": "2026-11-21",
+      "time": "08:00:00",
+      "timestamp": "2026-11-21T08:00:00.000Z",
+      "distance": 3.75,
+      "duration": 2194,
+      "pace": 9.75,
+      "paceFormatted": "9:45",
+      "activityName": "Hike",
+      "type": "Hike",
+      "calories": 394,
+      "summary": {
+        "startTime": "2026-11-21T08:00:00.000Z",
+        "activityDate": "2026-11-21",
+        "durationSeconds": 2194,
+        "durationFormatted": "00:36:34",
+        "distanceMeters": 6035,
+        "distanceMiles": 3.75,
+        "calories": 394,
+        "paceMinPerMile": 9.75,
+        "paceFormatted": "9:45"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          116,
+          142,
+          149
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-11",
+      "date": "2026-11-20",
+      "time": "08:00:00",
+      "timestamp": "2026-11-20T08:00:00.000Z",
+      "distance": 4,
+      "duration": 2400,
+      "pace": 10,
+      "paceFormatted": "10:00",
+      "activityName": "Run",
+      "type": "Run",
+      "calories": 420,
+      "summary": {
+        "startTime": "2026-11-20T08:00:00.000Z",
+        "activityDate": "2026-11-20",
+        "durationSeconds": 2400,
+        "durationFormatted": "00:40:00",
+        "distanceMeters": 6437,
+        "distanceMiles": 4,
+        "calories": 420,
+        "paceMinPerMile": 10,
+        "paceFormatted": "10:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          112,
+          138,
+          145
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-12",
+      "date": "2026-11-19",
+      "time": "08:00:00",
+      "timestamp": "2026-11-19T08:00:00.000Z",
+      "distance": 4.25,
+      "duration": 2614,
+      "pace": 10.25,
+      "paceFormatted": "10:15",
+      "activityName": "Treadmill Run",
+      "type": "Treadmill Run",
+      "calories": 446,
+      "summary": {
+        "startTime": "2026-11-19T08:00:00.000Z",
+        "activityDate": "2026-11-19",
+        "durationSeconds": 2614,
+        "durationFormatted": "00:43:34",
+        "distanceMeters": 6840,
+        "distanceMiles": 4.25,
+        "calories": 446,
+        "paceMinPerMile": 10.25,
+        "paceFormatted": "10:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          113,
+          139,
+          146
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-13",
+      "date": "2026-11-18",
+      "time": "08:00:00",
+      "timestamp": "2026-11-18T08:00:00.000Z",
+      "distance": 3,
+      "duration": 1620,
+      "pace": 9,
+      "paceFormatted": "9:00",
+      "activityName": "Outdoor Bike",
+      "type": "Outdoor Bike",
+      "calories": 315,
+      "summary": {
+        "startTime": "2026-11-18T08:00:00.000Z",
+        "activityDate": "2026-11-18",
+        "durationSeconds": 1620,
+        "durationFormatted": "00:27:00",
+        "distanceMeters": 4828,
+        "distanceMiles": 3,
+        "calories": 315,
+        "paceMinPerMile": 9,
+        "paceFormatted": "9:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          114,
+          140,
+          147
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-14",
+      "date": "2026-11-17",
+      "time": "08:00:00",
+      "timestamp": "2026-11-17T08:00:00.000Z",
+      "distance": 3.25,
+      "duration": 1804,
+      "pace": 9.25,
+      "paceFormatted": "9:15",
+      "activityName": "Walk",
+      "type": "Walk",
+      "calories": 341,
+      "summary": {
+        "startTime": "2026-11-17T08:00:00.000Z",
+        "activityDate": "2026-11-17",
+        "durationSeconds": 1804,
+        "durationFormatted": "00:30:04",
+        "distanceMeters": 5230,
+        "distanceMiles": 3.25,
+        "calories": 341,
+        "paceMinPerMile": 9.25,
+        "paceFormatted": "9:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          115,
+          141,
+          148
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-15",
+      "date": "2026-11-16",
+      "time": "08:00:00",
+      "timestamp": "2026-11-16T08:00:00.000Z",
+      "distance": 3.5,
+      "duration": 1995,
+      "pace": 9.5,
+      "paceFormatted": "9:30",
+      "activityName": "Hike",
+      "type": "Hike",
+      "calories": 368,
+      "summary": {
+        "startTime": "2026-11-16T08:00:00.000Z",
+        "activityDate": "2026-11-16",
+        "durationSeconds": 1995,
+        "durationFormatted": "00:33:15",
+        "distanceMeters": 5633,
+        "distanceMiles": 3.5,
+        "calories": 368,
+        "paceMinPerMile": 9.5,
+        "paceFormatted": "9:30"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          116,
+          142,
+          149
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-16",
+      "date": "2026-11-15",
+      "time": "08:00:00",
+      "timestamp": "2026-11-15T08:00:00.000Z",
+      "distance": 3.75,
+      "duration": 2194,
+      "pace": 9.75,
+      "paceFormatted": "9:45",
+      "activityName": "Run",
+      "type": "Run",
+      "calories": 394,
+      "summary": {
+        "startTime": "2026-11-15T08:00:00.000Z",
+        "activityDate": "2026-11-15",
+        "durationSeconds": 2194,
+        "durationFormatted": "00:36:34",
+        "distanceMeters": 6035,
+        "distanceMiles": 3.75,
+        "calories": 394,
+        "paceMinPerMile": 9.75,
+        "paceFormatted": "9:45"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          112,
+          138,
+          145
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-17",
+      "date": "2026-11-14",
+      "time": "08:00:00",
+      "timestamp": "2026-11-14T08:00:00.000Z",
+      "distance": 4,
+      "duration": 2400,
+      "pace": 10,
+      "paceFormatted": "10:00",
+      "activityName": "Treadmill Run",
+      "type": "Treadmill Run",
+      "calories": 420,
+      "summary": {
+        "startTime": "2026-11-14T08:00:00.000Z",
+        "activityDate": "2026-11-14",
+        "durationSeconds": 2400,
+        "durationFormatted": "00:40:00",
+        "distanceMeters": 6437,
+        "distanceMiles": 4,
+        "calories": 420,
+        "paceMinPerMile": 10,
+        "paceFormatted": "10:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          113,
+          139,
+          146
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-18",
+      "date": "2026-11-13",
+      "time": "08:00:00",
+      "timestamp": "2026-11-13T08:00:00.000Z",
+      "distance": 4.25,
+      "duration": 2614,
+      "pace": 10.25,
+      "paceFormatted": "10:15",
+      "activityName": "Outdoor Bike",
+      "type": "Outdoor Bike",
+      "calories": 446,
+      "summary": {
+        "startTime": "2026-11-13T08:00:00.000Z",
+        "activityDate": "2026-11-13",
+        "durationSeconds": 2614,
+        "durationFormatted": "00:43:34",
+        "distanceMeters": 6840,
+        "distanceMiles": 4.25,
+        "calories": 446,
+        "paceMinPerMile": 10.25,
+        "paceFormatted": "10:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          114,
+          140,
+          147
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-19",
+      "date": "2026-11-12",
+      "time": "08:00:00",
+      "timestamp": "2026-11-12T08:00:00.000Z",
+      "distance": 3,
+      "duration": 1620,
+      "pace": 9,
+      "paceFormatted": "9:00",
+      "activityName": "Walk",
+      "type": "Walk",
+      "calories": 315,
+      "summary": {
+        "startTime": "2026-11-12T08:00:00.000Z",
+        "activityDate": "2026-11-12",
+        "durationSeconds": 1620,
+        "durationFormatted": "00:27:00",
+        "distanceMeters": 4828,
+        "distanceMiles": 3,
+        "calories": 315,
+        "paceMinPerMile": 9,
+        "paceFormatted": "9:00"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          115,
+          141,
+          148
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-20",
+      "date": "2026-11-11",
+      "time": "08:00:00",
+      "timestamp": "2026-11-11T08:00:00.000Z",
+      "distance": 3.25,
+      "duration": 1804,
+      "pace": 9.25,
+      "paceFormatted": "9:15",
+      "activityName": "Hike",
+      "type": "Hike",
+      "calories": 341,
+      "summary": {
+        "startTime": "2026-11-11T08:00:00.000Z",
+        "activityDate": "2026-11-11",
+        "durationSeconds": 1804,
+        "durationFormatted": "00:30:04",
+        "distanceMeters": 5230,
+        "distanceMiles": 3.25,
+        "calories": 341,
+        "paceMinPerMile": 9.25,
+        "paceFormatted": "9:15"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          116,
+          142,
+          149
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-21",
+      "date": "2026-11-10",
+      "time": "08:00:00",
+      "timestamp": "2026-11-10T08:00:00.000Z",
+      "distance": 3.5,
+      "duration": 1995,
+      "pace": 9.5,
+      "paceFormatted": "9:30",
+      "activityName": "Run",
+      "type": "Run",
+      "calories": 368,
+      "summary": {
+        "startTime": "2026-11-10T08:00:00.000Z",
+        "activityDate": "2026-11-10",
+        "durationSeconds": 1995,
+        "durationFormatted": "00:33:15",
+        "distanceMeters": 5633,
+        "distanceMiles": 3.5,
+        "calories": 368,
+        "paceMinPerMile": 9.5,
+        "paceFormatted": "9:30"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          112,
+          138,
+          145
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-22",
+      "date": "2026-11-09",
+      "time": "08:00:00",
+      "timestamp": "2026-11-09T08:00:00.000Z",
+      "distance": 3.75,
+      "duration": 2194,
+      "pace": 9.75,
+      "paceFormatted": "9:45",
+      "activityName": "Treadmill Run",
+      "type": "Treadmill Run",
+      "calories": 394,
+      "summary": {
+        "startTime": "2026-11-09T08:00:00.000Z",
+        "activityDate": "2026-11-09",
+        "durationSeconds": 2194,
+        "durationFormatted": "00:36:34",
+        "distanceMeters": 6035,
+        "distanceMiles": 3.75,
+        "calories": 394,
+        "paceMinPerMile": 9.75,
+        "paceFormatted": "9:45"
+      },
+      "chartData": {
+        "labels": [
+          "08:00",
+          "08:10",
+          "08:20"
+        ],
+        "heartRate": [
+          113,
+          139,
+          146
+        ],
+        "spo2": [],
+        "temperature": []
+      }
+    },
+    {
+      "id": "sample-23",
+      "date": "2026-11-08",
+      "time": "08:00:00",
+      "timestamp": "2026-11-08T08:00:00.000Z",
+      "distance": 4,
+      "duration": 2400,
+      "pace": 10,
+      "paceFormatted": "10:00",
+      "activityName": "Outdoor Bike",
+      "type": "Outdoor Bike",
+      "calories": 420,
+      "summary": {
+        "startTime": "2026-11-08T08:00:00.000Z",
+        "activityDate": "2026-11-08",
+        "durationSeconds": 2400,
+        "durationFormatted": "00:40:00",
+        "distanceMeters": 6437,
+        "distanceMiles": 4,
+        "calories": 420,
+        "paceMinPerMile": 10,
+        "paceFormatted": "10:00"
+      },
+      "chartData": null
+    },
+    {
+      "id": "sample-24",
+      "date": "2026-11-07",
+      "time": "08:00:00",
+      "timestamp": "2026-11-07T08:00:00.000Z",
+      "distance": 4.25,
+      "duration": 2614,
+      "pace": 10.25,
+      "paceFormatted": "10:15",
+      "activityName": "Walk",
+      "type": "Walk",
+      "calories": 446,
+      "summary": {
+        "startTime": "2026-11-07T08:00:00.000Z",
+        "activityDate": "2026-11-07",
+        "durationSeconds": 2614,
+        "durationFormatted": "00:43:34",
+        "distanceMeters": 6840,
+        "distanceMiles": 4.25,
+        "calories": 446,
+        "paceMinPerMile": 10.25,
+        "paceFormatted": "10:15"
+      },
+      "chartData": null
+    }
+  ]
+}

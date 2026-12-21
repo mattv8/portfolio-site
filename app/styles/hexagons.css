@@ -1,0 +1,305 @@
+/* ****** HEXAGONS ****** */
+.hex {
+	position: absolute;
+	pointer-events: none;
+	display: inline-block;
+}
+
+.hex_inner {
+	display: block;
+	position: absolute;
+	inset: 0;
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+	pointer-events: none;
+	background-position: center top;
+	-webkit-background-size: cover;
+	-moz-background-size: cover;
+	-o-background-size: cover;
+	background-size: cover;
+	-webkit-clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+	clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+}
+
+.inner-span {
+	position: relative;
+	z-index: 1;
+	background-position: inherit;
+	-webkit-background-size: cover;
+	-moz-background-size: cover;
+	-o-background-size: cover;
+	background-size: cover;
+	height: 100%;
+	width: 100%;
+	line-height: 1;
+}
+
+.inner-title {
+	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
+	font-weight: 700;
+	text-shadow: 2px 2px 5px black;
+	text-align: center;
+	color: white;
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 100%;
+}
+
+.inner-text {
+	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
+	font-weight: 700;
+	text-shadow: 2px 2px 5px black;
+	text-align: center;
+	padding-top: 5px;
+	color: white;
+	line-height: 1.5;
+}
+
+.hex .hex_link {
+	cursor: url('/assets/images/cursors/link.svg'), pointer;
+	text-decoration: none;
+	background-color: transparent;
+	border: none;
+	overflow: hidden;
+	outline: none;
+	padding: 0px;
+}
+
+.hex .hex_button {
+	position: relative;
+	pointer-events: none;
+	cursor: url('/assets/images/cursors/point.svg'), pointer;
+	text-decoration: none;
+	background-color: transparent;
+	border: none;
+	overflow: visible;
+	outline: none;
+	padding: 0px;
+}
+
+/* ****** Flipped Hexagon Text ****** */
+
+.inner-text-flipped {
+	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
+	font-weight: 700;
+	text-shadow: 2px 2px 5px black;
+	font-size: .9rem;
+	text-align: center;
+	color: white;
+	line-height: 1.5;
+	visibility: hidden;
+}
+
+.hex-wrap-before {
+	float: left;
+	-webkit-shape-outside: polygon(0% 0%, 100% 0, 0 50%, 100% 100%, 0 100%);
+	shape-outside: polygon(0% 0%, 100% 0, 0 50%, 100% 100%, 0 100%);
+}
+
+.hex-wrap-after {
+	float: right;
+	-webkit-shape-outside: polygon(100% 0, 0 0, 100% 50%, 0 99%, 100% 100%);
+	shape-outside: polygon(100% 0, 0 0, 100% 50%, 0 99%, 100% 100%);
+}
+
+.hex_hit_area {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	pointer-events: auto;
+	cursor: url('/assets/images/cursors/point.svg'), pointer;
+	-webkit-clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+	clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+}
+
+.hex_spread {
+	position: relative;
+	width: 100%;
+	height: 100%;
+}
+
+.hex_flipper {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	transform-style: preserve-3d;
+	-webkit-transform-style: preserve-3d;
+	transform: perspective(800px) rotateY(0deg);
+	transition: transform 500ms cubic-bezier(0.42, 0, 0.58, 1);
+	pointer-events: none;
+}
+
+.hex.flipping .hex_flipper, .hex.flipped .hex_flipper {
+	transform: perspective(800px) rotateY(180deg);
+}
+
+.hex.flip-back .hex_flipper {
+	transform: perspective(800px) rotateY(0deg);
+}
+
+.hex_back {
+	position: absolute;
+	inset: 0;
+	transform: rotateY(180deg);
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+	background-position: center top;
+	background-size: cover;
+	-webkit-clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+	clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+	transition: background-color 500ms ease-in-out;
+	pointer-events: none;
+}
+
+.hex_bg_fade {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	background-position: center top;
+	background-size: cover;
+	pointer-events: none;
+	animation: hex-bg-fade-out 500ms ease-in-out forwards;
+}
+
+@keyframes hex-bg-fade-out {
+	from { opacity: 1; }
+	to { opacity: 0; }
+}
+
+.squared {
+	clip-path: polygon(50% 0%, 100% 0%, 100% 100%, 50% 100%, 0% 100%, 0% 0%);
+	-webkit-clip-path: polygon(50% 0%, 100% 0%, 100% 100%, 50% 100%, 0% 100%, 0% 0%);
+}
+.hex_dialog_shell .hex_inner {
+	position: relative;
+	pointer-events: all;
+	backface-visibility: visible;
+	-webkit-backface-visibility: visible;
+}
+.hex_dialog_shell [role="dialog"] {
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
+}
+.hex_dialog_body {
+	box-sizing: border-box;
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+	padding: 48px 24px 24px;
+}
+
+.hex_dialog_close {
+	width: 34px;
+	height: 34px;
+	flex: none;
+	margin-left: auto;
+	margin-right: 12px;
+	border: 0;
+	border-radius: 8px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	background: transparent;
+	color: inherit;
+	cursor: url('/assets/images/cursors/point.svg'), pointer;
+	transition: background-color 150ms ease-in-out;
+}
+.hex_dialog_close:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.hex_dialog_close:active { background: color-mix(in srgb, currentColor 26%, transparent); }
+.hex_dialog_close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.hex_dialog_close_rail {
+	position: sticky;
+	top: 0;
+	height: 0;
+	display: flex;
+	justify-content: flex-end;
+	z-index: 5;
+	overflow: visible;
+	pointer-events: none;
+}
+.hex_dialog_close_rail > .hex_dialog_close { width: 30px; height: 30px; margin: 12px 12px 0 0; pointer-events: auto; }
+#home-hex-link:focus-visible { outline: 2px solid white; outline-offset: 3px; border-radius: 6px; }
+
+/* LAZY LOADING STATES */
+/* Prevent initial flash by ensuring stable starting state */
+.hex[data-lazy-load="true"] .hex_inner,
+.hex[data-server-name] .hex_inner {
+	opacity: 1; /* Start at full opacity to prevent flash */
+	transition: none; /* No initial transition */
+}
+
+.hex-loading .hex_inner {
+	opacity: 0.95; /* Reduced opacity change to minimize flicker */
+	transition: opacity 0.15s ease; /* Add smooth transition when loading starts */
+}
+
+.hex-loading .hex_inner::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 16px; /* Slightly smaller spinner */
+	height: 16px;
+	border: 2px solid rgba(255, 255, 255, 0.3);
+	border-top: 2px solid rgba(255, 255, 255, 0.8);
+	border-radius: 50%;
+	animation: hex-spin 1s linear infinite;
+	z-index: 10;
+}
+
+.hex-loaded .hex_inner {
+	opacity: 1;
+	transition: opacity 0.15s ease; /* Faster, smoother transition */
+}
+
+.hex-error .hex_inner {
+	opacity: 0.6;
+	filter: grayscale(50%);
+}
+
+@keyframes hex-spin {
+	0% { transform: translate(-50%, -50%) rotate(0deg); }
+	100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* Staggered animation for loading hexagons */
+.hex-loading .hex_inner {
+	animation: hex-fade-in 0.3s ease-out; /* Faster animation */
+}
+
+.rounded-10 {
+	filter: url(#rounded-edges-10) drop-shadow(-5px 5px 10px black);
+}
+
+.rounded-5 {
+	filter: url(#rounded-edges-5) drop-shadow(-5px 5px 10px black);
+}
+
+.hex-shadow {
+	filter: drop-shadow(-5px 5px 10px black);
+}
+
+.hex_button:focus-visible,
+.hex_link:focus-visible {
+	filter: url(#outline);
+}
+
+@keyframes hex-fade-in {
+	from { opacity: 0.9; transform: scale(0.98); } /* Less dramatic scaling */
+	to { opacity: 1; transform: scale(1); }
+}
+
+/* RESPONSIVE */
+@media (max-width: 1000px) { /* <- 3-2  hexagons per row */
+	.hex_dialog_close { margin-right: 8px; }
+	.hex_dialog_body { padding: 64px 16px 16px; }
+	.hex_dialog_close_rail > .hex_dialog_close { margin: 8px 8px 0 0; }
+
+	.inner-text-flipped {
+		font-size: 1em;
+	}
+
+}

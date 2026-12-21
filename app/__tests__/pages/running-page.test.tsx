@@ -1,0 +1,194 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'fs';
+import RunningPage from '@/pages/running';
+import type { RunningActivityDetail } from '@/types/running';
+
+const destroy = jest.fn();
+const chart = jest.fn().mockImplementation(() => ({ destroy }));
+jest.mock('chart.js/auto', () => ({ __esModule: true, default: function (...args: unknown[]) { return chart(...args); } }));
+jest.mock('@/components/hex/HexGrid', () => ({
+  HexGrid: ({ items, renderTile, onLayoutChange }: {
+    items: { id: string }[];
+    renderTile: (context: object) => React.ReactNode;
+    onLayoutChange: (info: object) => void;
+  }) => {
+    const React = jest.requireActual('react');
+    React.useEffect(() => { onLayoutChange({ maxCols: 2, containerHeight: 900, isMobile: true }); }, [onLayoutChange]);
+    return <div id="running-grid">{items.map(({ id }) => renderTile({
+      id, slot: { x: 0, y: 0, width: 200, height: 173 }, isMobile: true,
+      spawnPoint: { x: 0, y: 0 }, spawnReady: true,
+    }))}</div>;
+  },
+}));
+jest.mock('@/components/hex/HexTile', () => ({
+  HexTile: ({ id, title, backContent, backgroundColor, isSquared, squaredContent, onActivate, loadState }: {
+    id: string; title: React.ReactNode; backContent: React.ReactNode; backgroundColor: string;
+    isSquared: boolean; squaredContent: React.ReactNode; onActivate: () => void; loadState: string;
+  }) => <div id={id} data-testid={id} data-color={backgroundColor} data-state={loadState}>
+    {isSquared ? squaredContent : <button onClick={onActivate}>{title}{backContent}</button>}
+  </div>,
+}));
+
+const activity = (id: string, overrides: Partial<RunningActivityDetail> = {}): RunningActivityDetail => ({
+  id, date: '2026-01-01', time: '08:00', timestamp: '2026-01-01T08:00:00Z', distance: 3,
+  duration: 1800, pace: 10, paceFormatted: '10:00', activityName: `Run ${id}`, type: 'run', calories: 300,
+  summary: { startTime: '08:00', activityDate: '2026-01-01', durationSeconds: 1800,
+    durationFormatted: '30:00', distanceMeters: 4828, distanceMiles: 3, calories: 300, paceMinPerMile: 10, paceFormatted: '10:00' },
+  chartData: null, ...overrides,
+});
+const chartData = { labels: ['one', 'two'], heartRate: [100, 120], spo2: [98, 99], temperature: [98, 99] };
+const response = (data: unknown) => ({ ok: true, json: async () => data });
+
+beforeEach(() => { destroy.mockClear(); chart.mockClear(); global.fetch = jest.fn(); });
+afterEach(() => { jest.restoreAllMocks(); });
+
+test('initial load warms details without replacing tiles; cursor appends and ends', async () => {
+  const items = Array.from({ length: 18 }, (_, i) => activity(String(i)));
+  const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url === '/api/running?limit=18') return response({ data: items, hasMore: true, nextCursor: 'a/b', lastCacheDate: null }) as Response;
+    if (url.startsWith('/api/running?limit=2')) return response({ data: [items[0], activity('18')], hasMore: false, nextCursor: null, lastCacheDate: null }) as Response;
+    return response({ success: true, data: activity(url.split('/').pop()!, { activityName: 'Changed detail' }) }) as Response;
+  });
+  render(<RunningPage />);
+  await screen.findByTestId('activity-17');
+  expect(fetchMock).toHaveBeenCalledWith('/api/running?limit=18', expect.anything());
+  expect(screen.queryByText('Connect Fitbit Account')).not.toBeInTheDocument();
+  expect(screen.getByTestId('activity-0')).toHaveAttribute('data-color', '#FF5733');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/running/0', expect.anything()));
+  expect(screen.getByTestId('activity-0')).toHaveTextContent('Run 0');
+  expect(screen.getByTestId('activity-0')).not.toHaveTextContent('Changed detail');
+  fireEvent.click(screen.getByRole('button', { name: 'Load More Activities' }));
+  await screen.findByTestId('activity-18');
+  expect(fetchMock).toHaveBeenCalledWith('/api/running?limit=2&cursor=a%2Fb', { signal: expect.any(AbortSignal) });
+  expect(screen.getByTestId('activity-0')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'No more activities to load' })).toBeDisabled();
+  expect(document.body.style.minHeight).toBe('');
+});
+
+test('squared activity displays instant cards and disposes telemetry charts', async () => {
+  let resolveDetail!: (value: Response) => void;
+  jest.spyOn(global, 'fetch').mockImplementation((input) => {
+    if (String(input).includes('?limit=18')) return Promise.resolve(response({ data: [activity('1')], hasMore: false, nextCursor: null }) as Response);
+    return new Promise((resolve) => { resolveDetail = resolve; });
+  });
+  const { unmount } = render(<RunningPage />);
+  const tile = await screen.findByTestId('activity-1');
+  fireEvent.click(within(tile).getByRole('button'));
+  expect(screen.getByText('Distance')).toBeInTheDocument();
+  expect(screen.getByText('Duration')).toBeInTheDocument();
+  expect(screen.getByText('Pace')).toBeInTheDocument();
+  expect(screen.getByText('Calories')).toBeInTheDocument();
+  expect(screen.getByText('Loading detailed charts...')).toBeInTheDocument();
+  await waitFor(() => expect(resolveDetail).toBeDefined());
+  resolveDetail(response({ success: true, data: activity('1', { chartData }) }) as Response);
+  await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  expect(document.querySelector('#heart-rate-chart')).toBeInTheDocument();
+  expect(document.querySelector('#spo2-chart')).toBeInTheDocument();
+  expect(document.querySelector('#temperature-chart')).toBeInTheDocument();
+  unmount();
+  expect(destroy).toHaveBeenCalledTimes(3);
+});
+
+test('run activity header uses readable black text on its orange background', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => String(input).includes('?limit=18')
+    ? response({ data: [activity('1')], hasMore: false, nextCursor: null }) as Response
+    : new Promise<Response>(() => {}));
+  render(<RunningPage />);
+  fireEvent.click(within(await screen.findByTestId('activity-1')).getByRole('button'));
+  const header = screen.getByRole('heading', { name: 'run on 2026-01-01' });
+  expect(header.style.color).toBe('black');
+  expect(header.parentElement!.style.color).toBe('black');
+  expect(screen.getByRole('button', { name: 'Close panel' }).style.color).toBe('');
+});
+
+test('null chart data displays no-data message', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => String(input).includes('?limit=18')
+    ? response({ data: [activity('1')], hasMore: false, nextCursor: null }) as Response
+    : response({ success: true, data: activity('1') }) as Response);
+  render(<RunningPage />);
+  fireEvent.click(within(await screen.findByTestId('activity-1')).getByRole('button'));
+  expect(await screen.findByText('No detailed metrics available for this activity.')).toBeInTheDocument();
+});
+
+test('running CSS has no global running class', () => {
+  const css = readFileSync('styles/Running.module.css', 'utf8');
+  expect(css).not.toMatch(/\.running(?![\w-])/);
+});
+
+test('activity types use legacy colors and pagination errors permit retry', async () => {
+  const types = ['treadmill run', 'treadmill-run', 'walk', 'bike', 'outdoor bike', 'outdoor-bike', 'hike', 'sport', 'other'];
+  const colors = ['#3357FF', '#3357FF', '#33FF57', '#FF33A8', '#FF33A8', '#FF33A8', '#A833FF', '#FFA533', '#CCCCCC'];
+  const items = types.map((type, index) => activity(String(index), { type, activityName: type }));
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes('?limit=18')) return response({ data: items, hasMore: true, nextCursor: 'next' }) as Response;
+    if (url.includes('?limit=2')) throw new Error('network failure');
+    return response({ success: true, data: items[Number(url.split('/').pop())] }) as Response;
+  });
+  render(<RunningPage />);
+  await screen.findByTestId('activity-8');
+  colors.forEach((color, index) => expect(screen.getByTestId(`activity-${index}`)).toHaveAttribute('data-color', color));
+  fireEvent.click(screen.getByRole('button', { name: 'Load More Activities' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Load More Activities' })).toBeEnabled());
+});
+
+test('load more server error shows transient alert and keeps tiles', async () => {
+  const items = [activity('0'), activity('1')];
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url === '/api/running?limit=18') return response({ data: items, hasMore: true, nextCursor: 'next', lastCacheDate: null }) as Response;
+    if (url.startsWith('/api/running?limit=2')) return { ok: false, status: 500, json: async () => ({}) } as Response;
+    return response({ success: true, data: activity(url.split('/').pop()!) }) as Response;
+  });
+  render(<RunningPage />);
+  await screen.findByTestId('activity-1');
+  fireEvent.click(screen.getByRole('button', { name: 'Load More Activities' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load more activities');
+  expect(screen.getByTestId('activity-0')).toBeInTheDocument();
+  expect(screen.getByTestId('activity-1')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Load More Activities' })).toBeEnabled();
+});
+
+test('load more 400 drops the stale cursor and reloads page one', async () => {
+  let initialCalls = 0;
+  const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url === '/api/running?limit=18') {
+      initialCalls += 1;
+      return initialCalls === 1
+        ? response({ data: [activity('0')], hasMore: true, nextCursor: 'stale', lastCacheDate: null }) as Response
+        : response({ data: [activity('fresh')], hasMore: false, nextCursor: null, lastCacheDate: null }) as Response;
+    }
+    if (url.includes('cursor=stale')) return { ok: false, status: 400, json: async () => ({ error: 'Invalid cursor' }) } as Response;
+    return response({ success: true, data: activity(url.split('/').pop()!) }) as Response;
+  });
+  render(<RunningPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Load More Activities' }));
+  await screen.findByTestId('activity-fresh');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  const pageOneCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/running?limit=18');
+  expect(pageOneCalls).toHaveLength(2);
+});
+
+test('initial failure exposes a retry', async () => {
+  global.fetch = jest.fn().mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(response({ data: [], hasMore: false, nextCursor: null }));
+  render(<RunningPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+});
+
+test('aborts a pending load more request on unmount', async () => {
+  let signal: AbortSignal | undefined;
+  global.fetch = jest.fn((input, options) => {
+    if (String(input).includes('limit=18')) return Promise.resolve(response({ data: [], hasMore: true, nextCursor: 'next' }));
+    signal = options.signal;
+    return new Promise(() => {});
+  }) as jest.Mock;
+  const { unmount } = render(<RunningPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Load More Activities' }));
+  unmount();
+  expect(signal?.aborted).toBe(true);
+});

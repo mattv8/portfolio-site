@@ -1,0 +1,3 @@
+:where(.placeholderRoot) .container { text-align: center; font: 20px Helvetica, sans-serif; color: #333; padding: 72px 25px 25px; }
+:where(.placeholderRoot) h1 { font-size: 50px; color: white; margin: 10px; }
+:where(.placeholderRoot) p { color: white; }
