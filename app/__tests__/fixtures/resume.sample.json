@@ -1,0 +1,7 @@
+{
+  "contactEmail": "person@example.test",
+  "jobs": [{ "id": "job-one", "title": "Engineer", "date": "2020", "bullets": [{ "lead": "Built", "text": "Example" }] }],
+  "skillGroups": [{ "name": "Tools", "skills": "Example" }],
+  "projectGroups": [{ "name": "Projects", "projects": [{ "id": "project-one", "title": "Example", "url": "https://example.test/", "technologies": "TypeScript", "date": "2020", "description": "Example" }] }],
+  "education": { "id": "edu-one", "title": "Example", "date": "2020" }
+}
