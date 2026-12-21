@@ -4,10 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
-import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
-import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
-import { computeHexGridLayout, computeRadialSpread, getReadableTextColorForRgb, rgbToCss } from '@/lib/hex-math';
+import { computeHexGridLayout, computeRadialSpread } from '@/lib/hex-math';
 import type { LandingCategory, RGBTuple } from '@/types/hex';
 import styles from '@/styles/Landing.module.css';
 
@@ -15,7 +13,7 @@ const settings = { hexWidth: 275, radius: 10, margin: 10 };
 const tiles = [
   { id: 'server', title: 'Homelab', text: 'Live dashboard of my homelab.', route: '/server' },
   { id: 'resume', title: 'About Me', text: 'View my resume.', route: '/resume' },
-  { id: 'programming', title: 'Programming', text: 'Git Repositories and other open source code.' },
+  { id: 'programming', title: 'Programming', text: 'Software I’ve built and the problems behind it.', route: '/programming' },
   { id: 'film', title: 'Film Portfolio', text: 'View my film resume.', route: '/film' },
   { id: 'logo', isLogo: true },
   { id: 'livestreaming', title: 'Running', text: 'View my running stats.', route: '/running' },
@@ -32,10 +30,8 @@ const fallbackColor: RGBTuple = [0, 0, 0];
 export default function LandingPage({ rng = Math.random }: { rng?: () => number }) {
   const router = useRouter();
   const [selection, setSelection] = useState(initialSelection);
-  const [squaredId, setSquaredId] = useState<string | null>(null);
   const [spread, setSpread] = useState(false);
   const [spreadEngaged, setSpreadEngaged] = useState(false);
-  const [squaredScrollY, setSquaredScrollY] = useState(0);
   const prefetched = useRef(new Set<string>());
   const preloadedImages = useRef<HTMLImageElement[]>([]);
 
@@ -89,34 +85,25 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
   return <main className={styles.landingRoot} id="landing-page">
     <Head><title>Portfolio | Portal</title></Head>
     <HexGrid id="landing-grid" className={styles.landing} desktopWidth={708} desktopHeight={736}
-      settings={settings} items={tiles} squaredId={squaredId}
-      onGridMouseEnter={() => { if (window.innerWidth > 1000 && !squaredId) { setSpread(true); setSpreadEngaged(true); } }}
+      settings={settings} items={tiles}
+      onGridMouseEnter={() => { if (window.innerWidth > 1000) { setSpread(true); setSpreadEngaged(true); } }}
       onGridMouseLeave={() => { setSpread(false); setSpreadEngaged(false); }}
       renderTile={({ id, slot, isMobile, spawnPoint, spawnReady }) => {
         const tile = tiles.find((item) => item.id === id)!;
         if ('isLogo' in tile) return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint}
-          spawnReady={spawnReady} isLogo isInertBackground={Boolean(squaredId && squaredId !== id)} buttonTitle="Shuffle images!!"
+          spawnReady={spawnReady} isLogo buttonTitle="Shuffle images!!"
           backgroundImage="/assets/images/all/vis_logo_light.png" onActivate={shuffle} />;
         if (!('title' in tile)) return null;
         const category = id as LandingCategory;
         const selected = selection[category];
         const asset = LANDING_MANIFEST.categories[category]?.[selected.image];
         const flipRgb = asset?.palette[selected.palette] ?? fallbackColor;
-        const textColor = getReadableTextColorForRgb(flipRgb);
-        const isSquared = squaredId === id;
-        const panel = id === 'programming' ? <ProgrammingPanel textColor={textColor} /> : null;
-        const route = 'route' in tile ? tile.route : undefined;
+        const route = tile.route;
         return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
-          offsetOverride={spread && !isMobile && !squaredId ? computeRadialSpread(slot, logoSlot, 25) : undefined}
+          offsetOverride={spread && !isMobile ? computeRadialSpread(slot, logoSlot, 25) : undefined}
           transitionDurationMs={spreadEngaged ? 1000 : 400} roundedRadius={10} wrapBackText title={tile.title} backContent={tile.text}
-          backgroundImage={asset?.src} flipColor={flipRgb} isSquared={isSquared} isInertBackground={Boolean(squaredId && squaredId !== id)} squaredMode="landing-instant"
-          squaredBackgroundColor={rgbToCss(flipRgb)}
-          squaredDimensions={isMobile
-            ? { height: window.innerHeight - 20, width: '100%', top: `${squaredScrollY}px` }
-            : { height: '420px', width: '80%', top: '10%' }}
-          squaredContent={isSquared ? <SquaredModalPanel id={`${id}-panel`} ariaLabel={tile.title}
-            headerTextColor={textColor} onClose={() => setSquaredId(null)}>{panel}</SquaredModalPanel> : undefined}
-          onActivate={() => { if (route) void router.push(route); else { setSquaredScrollY(window.scrollY); setSpread(false); setSquaredId(id); } }}
+          backgroundImage={asset?.src} flipColor={flipRgb}
+          onActivate={() => { void router.push(route); }}
           onMidpointForward={() => prefetch(id, route)} />;
       }} />
     <footer id="landing-footer" className={styles.footer}>

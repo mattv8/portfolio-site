@@ -5,10 +5,9 @@ import path from 'path';
 import LandingPage from '@/pages/index';
 import EngineeringPage from '@/pages/engineering';
 import { projects } from '@/lib/engineering/projects';
-import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
-import { computeHexGridLayout, computeRadialSpread, getReadableTextColorForRgb } from '@/lib/hex-math';
+import { computeHexGridLayout, computeRadialSpread } from '@/lib/hex-math';
 import type { HexGridProps } from '@/components/hex/HexGrid';
 import type { HexTileProps } from '@/components/hex/HexTile';
 
@@ -75,9 +74,10 @@ test('spreads absolute coordinates and prefetches at the callback', () => {
   fireEvent.mouseEnter(screen.getByText('Homelab'));
   fireEvent.mouseEnter(screen.getByText('Homelab'));
   fireEvent.mouseEnter(screen.getByText('Running'));
+  fireEvent.mouseEnter(screen.getByText('Programming'));
   fireEvent.mouseEnter(screen.getByText('Film Portfolio'));
   fireEvent.mouseEnter(screen.getByText('About Me'));
-  expect(prefetch.mock.calls.map(([route]) => route)).toEqual(['/server', '/running', '/film', '/resume']);
+  expect(prefetch.mock.calls.map(([route]) => route)).toEqual(['/server', '/running', '/programming', '/film', '/resume']);
   expect(global.fetch).toHaveBeenCalledWith('/api/servers');
   expect(global.fetch).toHaveBeenCalledWith('/api/running?limit=18');
 });
@@ -87,14 +87,6 @@ test('About Me navigates to the resume without opening a dialog', () => {
   fireEvent.click(screen.getByText('About Me'));
   expect(push).toHaveBeenCalledWith('/resume');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-
-test('squared tiles forward accessible names and desktop heights', () => {
-  render(<LandingPage rng={() => 0} />);
-  fireEvent.click(screen.getByText('Programming'));
-  expect(screen.getByRole('dialog', { name: 'Programming' })).toBeInTheDocument();
-  expect(screen.getByTestId('programming').dataset.height).toBe('420px');
-  fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
 });
 
 test('engineering tile navigates to the engineering gallery', () => {
@@ -126,21 +118,15 @@ test('the gallery tab loop skips unselected thumbnails', () => {
   expect(close).toHaveFocus();
 });
 
-test('programming panel keeps link labels unstyled and marks experimental heading for black text', () => {
-  render(<ProgrammingPanel textColor="black" />);
-  expect(screen.getByText('GitHub').style.color).toBe('');
-  expect(screen.getByText('Experimental:').style.color).toBe('black');
-  expect(screen.getByText('Experimental:').style.textShadow).toBe('none');
+test('programming tile routes to the gallery without opening a dialog', () => {
+  render(<LandingPage rng={() => 0} />);
+  fireEvent.click(screen.getByText('Programming'));
+  expect(push).toHaveBeenCalledWith('/programming');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-test('panels preserve contrast, links, typography and standalone styling boundary', () => {
-  const color = getReadableTextColorForRgb([255, 255, 255]);
-  const { container, rerender } = render(<ProgrammingPanel textColor={color} />);
-  expect(container.querySelector('#programming-links')).toBeInTheDocument();
-  expect(screen.getAllByRole('link')).toHaveLength(4);
-  expect(container.querySelector('a button')).toBeNull();
-  expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', 'https://github.com/mattv8');
-  rerender(<PlaceholderPanel />);
+test('placeholder panel keeps standalone styling boundary', () => {
+  const { container } = render(<PlaceholderPanel />);
   expect(container.querySelector('#placeholder-panel')).toHaveClass('placeholderRoot');
 });
 

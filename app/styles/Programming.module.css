@@ -1,0 +1,45 @@
+:where(.programmingRoot) { min-height: 100vh; box-sizing: border-box; padding: 72px 10px 40px; }
+:where(.programmingRoot) .header { text-align: center; color: white; }
+:where(.programmingRoot) .header h1 { font-family: var(--font-montserrat), sans-serif; font-weight: 700; text-shadow: 2px 2px 5px black; margin: 0 0 12px; }
+:where(.programmingRoot) .header nav { display: flex; justify-content: center; gap: 24px; }
+:where(.programmingRoot) .header a, :where(.programmingRoot) .experiments a { color: white; text-shadow: 2px 2px 5px black; }
+:where(.programmingRoot) .grid { position: relative; z-index: 1; margin: 24px auto 0; }
+:where(.programmingRoot) .experiments { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; color: white; font-family: Calibri, sans-serif; text-shadow: 2px 2px 5px black; margin: 20px auto; }
+:where(.programmingRoot) :global(#project-details) { background: #fff; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,.2); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #343a40; text-align: left; overscroll-behavior: contain; }
+:where(.programmingRoot) :global(#project-details) h1 { margin: 0; padding: 20px 24px; font-size: 20px; font-weight: 500; }
+:where(.programmingRoot) .caseStudy { flex: 1 0 auto; display: flex; flex-direction: column; padding: 24px; font-size: 15px; line-height: 1.5; }
+:where(.programmingRoot) .caseGrid { display: grid; grid-template-columns: 7fr 5fr; gap: 28px; margin-bottom: 24px; }
+:where(.programmingRoot) .media, :where(.programmingRoot) .story { min-width: 0; }
+:where(.programmingRoot) .imageLink { display: flex; align-items: center; justify-content: center; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 10; max-height: 420px; }
+:where(.programmingRoot) .imageLink img { width: 100%; height: 100%; object-fit: contain; }
+:where(.programmingRoot) .thumbnails { display: flex; gap: 8px; margin-top: 10px; }
+:where(.programmingRoot) .thumbnails button { width: 72px; height: 48px; padding: 2px; border: 2px solid #e9ecef; border-radius: 5px; background: #f8f9fa; cursor: pointer; }
+:where(.programmingRoot) .thumbnails button:hover { border-color: #adb5bd; }
+:where(.programmingRoot) .thumbnails button[aria-pressed="true"] { border-color: #0066ff; }
+:where(.programmingRoot) .thumbnails img { width: 100%; height: 100%; object-fit: contain; }
+:where(.programmingRoot) .metadata { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 20px 0 0; }
+:where(.programmingRoot) .metadata dt { color: #5c636a; font-size: 14px; font-weight: 600; }
+:where(.programmingRoot) .metadata dd { margin: 2px 0 0; }
+:where(.programmingRoot) .story h2 { font-size: 16px; margin: 18px 0 4px; }
+:where(.programmingRoot) .story p { margin: 0; }
+:where(.programmingRoot) .story .lead { font-size: 19px; font-weight: 600; }
+:where(.programmingRoot) .projectLinks { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
+:where(.programmingRoot) .projectLinks a { display: inline-flex; align-items: center; gap: 4px; }
+:where(.programmingRoot) :global(#project-details) a { color: #0066ff; font-family: inherit; }
+:where(.programmingRoot) .footer { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #e9ecef; margin-top: auto; padding-top: 18px; }
+:where(.programmingRoot) .footer button { font: inherit; color: #0066ff; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 10px 12px; cursor: pointer; text-align: left; }
+:where(.programmingRoot) .footer button:hover { background: #e9ecef; }
+:where(.programmingRoot) .footer button:last-child { text-align: right; }
+:where(.programmingRoot) .visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+:where(.programmingRoot) :focus-visible { outline: 3px solid #0066ff; outline-offset: 3px; }
+:where(.programmingRoot) .header a:focus-visible, :where(.programmingRoot) .experiments a:focus-visible { outline-color: white; }
+:where(.programmingRoot) .caseStudy:focus { outline: none; }
+@media (max-width: 1000px) {
+  :where(.programmingRoot) :global(#project-details) h1 { padding-left: 72px; }
+  :where(.programmingRoot) .caseGrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  :where(.programmingRoot) .caseStudy { padding: 16px; }
+  :where(.programmingRoot) .imageLink { height: 220px; aspect-ratio: auto; }
+  :where(.programmingRoot) .footer button { flex: 1 1 0; }
+}

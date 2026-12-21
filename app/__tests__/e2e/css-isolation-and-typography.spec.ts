@@ -36,19 +36,21 @@ test('film and landing typography remain isolated', async ({ page }) => {
   await page.locator('#engineering .hex_button').hover();
   await expect(page.locator('#engineering')).toHaveClass(/flipped/);
   await page.locator('#engineering .hex_button').click();
-  const heading = page.locator('#engineering-panel h1').first();
+  await expect(page).toHaveURL(/\/engineering$/);
+  const heading = page.locator('#engineering-intro h1');
   await expect(heading).toBeVisible();
   expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/Calibri/i);
 });
 
-test('landing typography and squared engineering defaults', async ({ page }) => {
+test('landing typography and engineering route defaults', async ({ page }) => {
   await page.goto('/');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).marginTop)).toBe('8px');
   expect(await page.locator('#resume .inner-text-flipped p').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
   await page.locator('#engineering .hex_button').hover();
   await expect(page.locator('#engineering')).toHaveClass(/flipped/);
   await page.locator('#engineering .hex_button').click();
-  const heading = page.locator('#engineering-panel h1').first();
+  await expect(page).toHaveURL(/\/engineering$/);
+  const heading = page.locator('#engineering-intro h1');
   await expect(heading).toBeVisible();
   expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/Calibri/i);
 });
