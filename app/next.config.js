@@ -11,4 +11,7 @@ module.exports = {
   allowedDevOrigins: ['127.0.0.1'],
   watchOptions: { pollIntervalMs: watchPollIntervalMs },
   experimental: { agentUpgrade: false },
+  async headers() {
+    return [{ source: '/api/resume', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] }];
+  },
 };
