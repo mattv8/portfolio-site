@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import { useFlipMachine } from '@/hooks/useFlipMachine';
 import { getReadableTextColorForRgb, hexToRgbTuple, rgbToCss } from '@/lib/hex-math';
@@ -38,17 +39,20 @@ export interface HexTileProps {
   extraClassName?: string;
   dataAttributes?: Record<string, string>;
   buttonTitle?: string;
+  href?: string;
+  linkLabel?: string;
 }
 
 export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverride, transitionDurationMs = 400,
   roundedRadius = 0, title, backContent, wrapBackText, backgroundImage, backgroundColor, flipColor,
   loadState = 'idle', isLogo, isInvisible, isInertBackground, isSquared, squaredDimensions, squaredMode,
   squaredBackgroundColor, squaredContent, onActivate, onMidpointForward, onRetry, extraClassName,
-  dataAttributes, buttonTitle }: HexTileProps) {
+  dataAttributes, buttonTitle, href, linkLabel }: HexTileProps) {
   const { phase, showBack, flipForward, flipBack, toggleOrActivate } = useFlipMachine({ durationMs: 500, onMidpointForward });
   const titleRef = useRef<HTMLSpanElement>(null);
   const backTextRef = useRef<HTMLParagraphElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const linkRef = useRef<HTMLAnchorElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const lastSpreadRef = useRef({ x: 0, y: 0 });
   const wasMorphSquaredRef = useRef(isSquared);
@@ -92,7 +96,7 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     if (wasFocusSquaredRef.current && !isSquared) {
       flipBack();
       restoringFocusRef.current = true;
-      buttonRef.current?.focus();
+      (linkRef.current ?? buttonRef.current)?.focus();
       restoringFocusRef.current = false;
     }
     wasFocusSquaredRef.current = isSquared;
@@ -168,23 +172,40 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
         </div>
   </div>;
   const hitArea = <span className="hex_hit_area" aria-hidden="true" style={isInertBackground ? { pointerEvents: 'none' } : undefined} />;
+  const tileBody = <>
+    {/* The resting hit area stays put so the spread cannot slide the tile out from under the pointer. */}
+    {hitArea}
+    <div className="hex_spread" style={spreadStyle}>
+      {hitArea}
+      <div className="hex_flipper">{inner}{back}</div>
+    </div>
+  </>;
+  const interactionHandlers = {
+    onMouseEnter: () => { clearTimeout(leaveTimerRef.current); if (!isLogo && !isInertBackground) flipForward(); },
+    onMouseLeave: () => { if (!isLogo && !isInertBackground) leaveTimerRef.current = setTimeout(flipBack, HOVER_LEAVE_GRACE_MS); },
+    onFocus: () => { if (!isLogo && !isInertBackground && !restoringFocusRef.current) flipForward(); },
+    onBlur: () => { clearTimeout(leaveTimerRef.current); if (!isLogo) flipBack(); },
+  };
   return <div {...dataAttributes} id={id} className={['hex', radiusClass, phaseClass, loadState !== 'idle' && `hex-${loadState}`, extraClassName].filter(Boolean).join(' ')}
     aria-hidden={isInertBackground || undefined} style={outerStyle}>
     {isSquared ? <div ref={shellRef} className="hex_dialog_shell" style={{ width: '100%', height: '100%' }}>{inner}</div>
-      : isInvisible ? inner : <button ref={buttonRef} type="button" className="hex_button" title={buttonTitle}
+      : isInvisible ? inner : href ? <Link ref={linkRef} href={href} className="hex_link" aria-label={linkLabel} title={buttonTitle}
+        tabIndex={isInertBackground ? -1 : undefined}
+        style={{ width: '100%', height: '100%', display: 'inline-block', position: 'relative', pointerEvents: 'none', overflow: 'visible' }}
+        {...interactionHandlers}
+        onClick={(event) => {
+          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          let activate = false;
+          toggleOrActivate(() => { activate = true; });
+          if (!activate) event.preventDefault();
+        }}>
+        {tileBody}
+      </Link> : <button ref={buttonRef} type="button" className="hex_button" title={buttonTitle}
         tabIndex={isInertBackground ? -1 : undefined}
         style={{ width: '100%', height: '100%' }}
-        onMouseEnter={() => { clearTimeout(leaveTimerRef.current); if (!isLogo && !isInertBackground) flipForward(); }}
-        onMouseLeave={() => { if (!isLogo && !isInertBackground) leaveTimerRef.current = setTimeout(flipBack, HOVER_LEAVE_GRACE_MS); }}
-        onFocus={() => { if (!isLogo && !isInertBackground && !restoringFocusRef.current) flipForward(); }}
-        onBlur={() => { clearTimeout(leaveTimerRef.current); if (!isLogo) flipBack(); }}
+        {...interactionHandlers}
         onClick={() => isLogo ? onActivate?.() : toggleOrActivate(onActivate)}>
-        {/* The resting hit area stays put so the spread cannot slide the tile out from under the pointer. */}
-        {hitArea}
-        <div className="hex_spread" style={spreadStyle}>
-          {hitArea}
-          <div className="hex_flipper">{inner}{back}</div>
-        </div>
+        {tileBody}
       </button>}
     {loadState === 'error' && onRetry && !isSquared && !isInvisible &&
       <button type="button" style={{ position: 'absolute', left: '50%', top: '75%', translate: '-50% -50%', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
