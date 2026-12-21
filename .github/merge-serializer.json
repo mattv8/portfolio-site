@@ -1,0 +1,15 @@
+{
+  "base_branch": "master",
+  "ci_workflow": "CI",
+  "concurrency_group": "merge-serializer-master",
+  "protected_head_refs": [
+    "master"
+  ],
+  "required_checks": [
+    "gate"
+  ],
+  "runs_on": "ubuntu-latest",
+  "token_secret": "PORTFOLIO_AUTOMATION_TOKEN",
+  "required_check_app_id": 15368,
+  "update_method": "REBASE"
+}

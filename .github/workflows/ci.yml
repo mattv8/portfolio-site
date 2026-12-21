@@ -3,17 +3,16 @@ name: Portfolio CI/CD Pipeline
 on:
   push:
     branches:
-      - '**' # Trigger on all branches
+      - master
     paths:
       - 'src/**' # Trigger on changes to any file inside the /src directory
-      - '.github/workflows/ci.yml' # Trigger on changes to the workflow file
   workflow_dispatch: # Manual trigger
 
 jobs:
   deploy-to-development:
     name: Deploy to Development Server
     runs-on: self-hosted
-    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    if: ${{ github.ref == 'refs/heads/master' && !contains(github.event.head_commit.message, '[skip ci]') }}
     env:
       WEBROOT: ${{ secrets.DEVELOPMENT_ROOT }}
       USER: ${{ secrets.WEBROOT_USER }}
