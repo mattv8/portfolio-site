@@ -62,7 +62,12 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(source).toContain('docker/docker-compose.prod.yml');
   expect(build).toContain('DIGEST="${PUSHED_REF#*@}"');
   expect(build).toContain('[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]');
+  expect(build).toContain('cosign sign --timeout 2m --yes --key env://COSIGN_PRIVATE_KEY "${REGISTRY}/private-library/portfolio@${DIGEST}"');
   expect(build.match(/echo "image_digest=.*" >> "\$GITHUB_OUTPUT"/g)).toEqual(['echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"']);
+  for (const job of [buildJob, deployJob]) {
+    const uses = job.steps.map((step: { uses?: string }) => step.uses).filter(Boolean);
+    expect(uses).toContain('sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab');
+  }
   expect(deployJob.steps.find((step: { name?: string }) => step.name === 'Deploy immutable image').env).toMatchObject({
     REGISTRY: '${{ secrets.HARBOR_REGISTRY }}', IMAGE_DIGEST: '${{ needs.build-and-push.outputs.image_digest }}',
   });
@@ -85,6 +90,9 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(text('docker/env.prod.example')).not.toMatch(/^\s*RELEASE_SHA\s*=/m);
   expect(source).toMatch(/-n "\$PREV_IMAGE"/);
   expect(source).toContain('/api/health/ready');
+  expect(source).toContain(`[ "\${RESPONSE##*$'\\n'}" = 200 ]`);
+  expect(source).toContain('cosign verify --key /etc/portfolio/cosign.pub "$NEW_IMAGE"');
+  expect(source.indexOf('cosign verify --key /etc/portfolio/cosign.pub "$NEW_IMAGE"')).toBeLessThan(source.indexOf('compose pull'));
   expect(source).toContain('release');
   expect(source).toContain('GITHUB_SHA');
   expect(source).toContain('b.status==="ready" && b.release===process.env.EXPECTED_SHA');
