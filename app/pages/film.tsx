@@ -1,7 +1,23 @@
+import type { GetServerSideProps } from 'next';
 import Head from 'next/head';
 import { ExternalLink, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import ResumeGate, { type GateClassNames } from '@/components/resume/ResumeGate';
 import styles from '@/styles/Film.module.css';
+import type { FilmResume } from '@/types/film-resume';
+
+interface FilmPageProps { siteKey: string }
+
+export const getServerSideProps: GetServerSideProps<FilmPageProps> = async () => ({
+  props: { siteKey: process.env.TURNSTILE_SITE_KEY?.trim() ?? '' },
+});
+
+const gateClassNames: GateClassNames = {
+  access: styles.access,
+  status: styles.status,
+  turnstileHost: styles.turnstileHost,
+  accessButton: styles.accessButton,
+};
 
 const YOUTUBE_IFRAME_API_SRC = 'https://www.youtube.com/iframe_api';
 
@@ -62,26 +78,14 @@ function loadYouTubeIframeApi(): Promise<YouTubeApi> {
 
 const rightAligned = `${styles.textRight} ${styles.right}`;
 
-const EDITING_SOFTWARE_ROWS = [
-  ['Adobe CC Suite (After Effects, Premiere Pro, Illustrator, Photoshop, Audition)', 'Sony Vegas Pro 12'],
-];
-
-const PERSONAL_EQUIPMENT_ROWS = [
-  ['Canon C100 Cinema', 'Sony x70 Camcorder', '2x Canon 60D DSLRs', '7 professional lenses'],
-  ['Livestreaming kit', 'MoVi M10 Gimbal', 'Fully mobile Sound Mixer kit', '12 ft camera crane'],
-];
-
-const PRO_CAMERA_ROWS = [
-  ['RED Cinema cameras', 'BlackMagic Cinema cameras', 'Sony A7s/A7r/x70 series', 'Canon DSLRs'],
-];
-
 interface BulletTableProps {
+  id: string;
   rows: string[][];
 }
 
-function BulletTable({ rows }: BulletTableProps) {
+function BulletTable({ id, rows }: BulletTableProps) {
   return (
-    <table>
+    <table id={id}>
       <tbody>
         {rows.map((cells) => (
           <tr key={cells[0]}>
@@ -115,13 +119,74 @@ function VideoButton({ videoId, label, onOpen }: VideoButtonProps) {
   );
 }
 
-export default function FilmPage() {
+/** Restores the word gap that trimmed continuation text lost, except before punctuation or existing whitespace. */
+function experienceSeparator(text: string): string {
+  return /^[\s,.;:!?)\]]/.test(text) ? '' : ' ';
+}
+
+interface FilmDetailsProps {
+  film: FilmResume;
+  experienceHeadingRef: RefObject<HTMLHeadingElement | null>;
+  onOpenVideo: (videoId: string, trigger: HTMLButtonElement) => void;
+}
+
+function FilmDetails({ film, experienceHeadingRef, onOpenVideo }: FilmDetailsProps) {
+  return <>
+    <h3 id="film-experience-heading" ref={experienceHeadingRef} tabIndex={-1}>Video Production Experience</h3>
+    <ul id="film-experience-list">
+      {film.experience.map((entry) => (
+        <li key={entry.lead}>
+          <h4><span className={`${styles.bold} ${styles.italic}`}>{entry.lead}</span>{experienceSeparator(entry.text)}{entry.text}</h4>
+        </li>
+      ))}
+    </ul>
+
+    <h3>Editing Software Expertise</h3>
+    <BulletTable id="film-editing-software" rows={film.editingSoftware} />
+
+    <h3>Personal Equipment</h3>
+    <BulletTable id="film-personal-equipment" rows={film.personalEquipment} />
+
+    <h3>ProCamera Experience</h3>
+    <BulletTable id="film-professional-cameras" rows={film.professionalCameras} />
+
+    <div id="divider" className={styles.divider} />
+
+    <h2>
+      Film Portfolio – Selected Works <span className={`${rightAligned} ${styles.printNote}`} style={{ paddingRight: 0 }}>(Titles are hyperlinked to each respective project)</span>
+    </h2>
+
+    {film.projectGroups.map((group) => (
+      <div key={group.id} id={group.id}>
+        <h3>
+          {group.url
+            ? <a style={{ fontSize: 'inherit' }} href={group.url} target="_blank" rel="noopener noreferrer">{group.title}</a>
+            : group.title}
+        </h3>
+        {group.projects.map((project) => (
+          <Fragment key={project.videoId}>
+            <p className={styles.projectDescription}><VideoButton videoId={project.videoId} label={project.title} onOpen={onOpenVideo} /> {project.role}<span className={rightAligned}>{project.date}</span></p>
+            {project.note && <p className={styles.small}>{project.note}</p>}
+          </Fragment>
+        ))}
+      </div>
+    ))}
+  </>;
+}
+
+export default function FilmPage({ siteKey }: FilmPageProps) {
+  const [details, setDetails] = useState<FilmResume | null>(null);
+  const experienceHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [playerError, setPlayerError] = useState(false);
   const isOpen = activeVideoId !== null;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const playerSlotRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (details) experienceHeadingRef.current?.focus();
+  }, [details]);
 
   const openVideo = useCallback((videoId: string, trigger: HTMLButtonElement) => {
     triggerRef.current = trigger;
@@ -212,72 +277,26 @@ export default function FilmPage() {
           <div className={styles.center}>
             <h1>Film Resume — Matthew P. Visnovsky</h1>
             <h2>
-              <a href="mailto:matt%40visnovsky.us?subject=Film%20Resume" target="_blank" rel="noopener noreferrer">matt⟬at⟭visnovsky.us</a> | <a href="https://visnovsky.us">https://visnovsky.us</a>
+              {details && <><a href={`mailto:${encodeURIComponent(details.contactEmail).replace('%40', '@')}?subject=Film%20Resume`} target="_blank" rel="noopener noreferrer">{details.contactEmail}</a> | </>}
+              <a href="https://www.visnovsky.us">https://www.visnovsky.us</a>
             </h2>
             <h2>
               <a href="https://www.linkedin.com/in/mattvisnovsky" target="_blank" rel="noopener noreferrer">https://www.linkedin.com/in/mattvisnovsky</a>
             </h2>
           </div>
-          <div className={styles.right} />
+          <div className={styles.right}>
+            {details && <button className={styles.printButton} type="button" onClick={() => window.print()}>Print / PDF</button>}
+          </div>
         </div>
 
-        <h3>Video Production Experience</h3>
-        <ul>
-          <li>
-            <h4><span className={`${styles.bold} ${styles.italic}`}>Oversee coordination and scheduling</span> of celebrity interviews for Salt Lake FanX marketing videos.</h4>
-          </li>
-          <li>
-            <h4><span className={`${styles.bold} ${styles.italic}`}>Production experience in all phases of video production</span>, including: writing, directing, editing, SFX, gaffing, etc.</h4>
-          </li>
-          <li>
-            <h4><span className={`${styles.bold} ${styles.italic}`}>Played key role in three award winning films</span> made for the Salt Lake 48 Hour Film Project.</h4>
-          </li>
-        </ul>
+        <section id="film-summary" aria-labelledby="film-summary-heading">
+          <h3 id="film-summary-heading">Summary</h3>
+          <p>I&apos;ve worked on film and video projects in most of the roles, including writing, directing, camera, editing and sound. I coordinated celebrity interviews for Salt Lake FanX, and several short films I worked on won awards at the Salt Lake 48 Hour Film Project.</p>
+        </section>
 
-        <h3>Editing Software Expertise</h3>
-        <BulletTable rows={EDITING_SOFTWARE_ROWS} />
-
-        <h3>Personal Equipment</h3>
-        <BulletTable rows={PERSONAL_EQUIPMENT_ROWS} />
-
-        <h3>ProCamera Experience</h3>
-        <BulletTable rows={PRO_CAMERA_ROWS} />
-
-        <div id="divider" className={styles.divider} />
-
-        <h2>
-          Film Portfolio – Selected Works <span className={rightAligned} style={{ paddingRight: 0 }}>(Titles are hyperlinked to each respective project)</span>
-        </h2>
-
-        <h3>FanX (Formerly Salt Lake Comic Con) Media Team</h3>
-        <p className={styles.projectDescription}><VideoButton videoId="Oy8YZKSneH0" label="FanX TV" onOpen={openVideo} /> Creator, Director, Livestream Technologist<span className={rightAligned}>Sep 2021 (3 days of live broadcasts)</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="p-_2k1WGwX8" label="Misc. Celebrity Interviews" onOpen={openVideo} /> Director, Camera A, Editor, Sound Mixer <span className={rightAligned}>Sep 2018</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="nKGkWedlFfI" label="PlayStation Booth Promo Video" onOpen={openVideo} /> Director, Camera, Editor, Sound Mixer <span className={rightAligned}>Sep 2018</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="4AjFg09xkpQ" label="Back StageTour" onOpen={openVideo} /> Director, Camera, Editor, Sound Mixer <span className={rightAligned}>Sep 2017</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="X-1Tl6a5oTM" label="Celebrity Interview - ElijahWood" onOpen={openVideo} /> Director, Camera A, Editor, Sound Mixer <span className={rightAligned}>Sep 2017</span></p>
-
-        <h3>Award Winning - 48 Hour Film Festivals (Films were written, filmed and edited within a 48-hour timeframe)</h3>
-        <p className={styles.projectDescription}><VideoButton videoId="l9GNPfLrXcI" label="This Is Not a Test" onOpen={openVideo} /> Producer, Writer, Sound Mixer, VFX Lead <span className={rightAligned}>Jun 2018</span></p>
-        <p className={styles.small}>Winner: Best Editing, Salt Lake City</p>
-        <p className={styles.projectDescription}><VideoButton videoId="NUAljXljsqk" label="How to Tell if You Are in a Cult" onOpen={openVideo} /> Writer, Editor, Sound Mixer, Post Production Supervisor (uncredited) <span className={rightAligned}>Jun 2018</span></p>
-        <p className={styles.small}>Winner: Best Writing &amp; Audience Choice, Salt Lake City</p>
-        <p className={styles.projectDescription}><VideoButton videoId="f7pznag24yc" label="Rock your Sax Off" onOpen={openVideo} /> Editor, Sound Mixer <span className={rightAligned}>Jun 2017</span></p>
-        <p className={styles.small}>Winner: Best Use of Character, Salt Lake City</p>
-        <p className={styles.projectDescription}><VideoButton videoId="szaH8YHdlq8" label="Claves" onOpen={openVideo} /> Director, Editor, Special Effects <span className={rightAligned}>Jun 2013</span></p>
-        <p className={styles.small}>Winner: Best Directing, Salt Lake City</p>
-
-        <h3><a style={{ fontSize: 'inherit' }} href="https://bounty.sonic-server.net/" target="_blank" rel="noopener noreferrer">Bounty – A Western Television Project</a></h3>
-        <p className={styles.projectDescription}><VideoButton videoId="Sd4aT3uFVhM" label="Bounty - Ep 1 (Work in progress)" onOpen={openVideo} /> Co-Executive Producer, Assistant Director, Editor <span className={rightAligned}>Mar 2016</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="GtR9ga4UDOo" label="Bounty - Cold Open" onOpen={openVideo} /> Co-Executive Producer, Assistant Director, SHOT ON RED <span className={rightAligned}>Mar 2016</span></p>
-        <p className={styles.small}>Uncredited: Post Production Supervisor, Editor, Sound Design, Website Design and hosting.</p>
-        <p className={styles.projectDescription}><VideoButton videoId="EQirPnQhOSI" label="Bounty IndieGoGo Presentation Video" onOpen={openVideo} /> Co-Executive Producer <span className={rightAligned}>Feb 2016</span></p>
-        <p className={styles.small}>Uncredited: Editor, Color correction, VFX (Lower Thirds), Co-writer.</p>
-
-        <h3>Selected Client Projects</h3>
-        <p className={styles.projectDescription}><VideoButton videoId="KVlcLL_dktQ" label="Jazz Vespers 25th Anniversary - The Thrill Is Gone" onOpen={openVideo} /> Camera, Editor <span className={rightAligned}>Jan 2014</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="KXYDb8Tby_E" label="Escaping Darkness: A Journey Into the Light (Act 1)" onOpen={openVideo} /> Producer, Director, Camera, Editor <span className={rightAligned}>Nov 2013</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="LFKdSNt_qDE" label="Kristen and Jose's Wedding" onOpen={openVideo} /> Producer, Camera, Editor <span className={rightAligned}>June 2014</span></p>
-        <p className={styles.projectDescription}><VideoButton videoId="a80MI0UfYQQ" label="Paris2Rome - Kickstarter Video" onOpen={openVideo} /> Producer, Camera, Editor <span className={rightAligned}>Mar 2014</span></p>
+        {details
+          ? <FilmDetails film={details} experienceHeadingRef={experienceHeadingRef} onOpenVideo={openVideo} />
+          : <ResumeGate<FilmResume> document="film" siteKey={siteKey} onUnlock={setDetails} classNames={gateClassNames} />}
       </div>
 
       <div id="video-modal" className={modalClassName} role="dialog" aria-modal="true" aria-label="Video player" onClick={handleBackdropClick}>
