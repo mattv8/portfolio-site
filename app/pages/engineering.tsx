@@ -9,7 +9,7 @@ import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import styles from '@/styles/Engineering.module.css';
 
 const settings = { hexWidth: 230, radius: 5, margin: 10 };
-const colors = ['#176b69', '#304c73', '#87502e', '#623e68', '#506633'];
+const colors = ['#176b69', '#304c73', '#7a3a45', '#623e68', '#4a5560', '#87502e', '#506633'];
 const items = projects.map(({ slug }) => ({ id: slug }));
 
 export default function EngineeringPage() {
@@ -22,10 +22,10 @@ export default function EngineeringPage() {
     <div id="engineering-content" className={styles.content}>
       <header id="engineering-intro" className={styles.intro}>
         <h1>Engineering projects</h1>
-        <p>Camera tally lights, machine vision and custom hardware</p>
+        <p>Medical instruments, machine vision and custom hardware</p>
       </header>
       <div id="engineering-grid-wrapper" ref={gridRef} className={styles.gridWrapper}>
-        <HexGrid id="engineering-grid" desktopWidth={960} settings={settings} className={styles.grid}
+        <HexGrid id="engineering-grid" desktopWidth={778} settings={settings} className={styles.grid}
           items={items} squaredId={selectedId}
           renderTile={({ id, slot, spawnPoint, spawnReady, isMobile }) => {
             const index = projects.findIndex((project) => project.slug === id);
@@ -35,9 +35,10 @@ export default function EngineeringPage() {
             return <HexTile key={id} id={`project-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
               roundedRadius={5} title={project.title} backContent={project.summary} wrapBackText
               backgroundImage={project.images[0]?.src} backgroundColor={color} flipColor={color}
+              href={project.page} linkLabel={project.page ? `${project.title}, full project page` : undefined}
               isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)}
               squaredMode="metric-morph" squaredBackgroundColor="#fff"
-              squaredDimensions={{ width: isMobile ? '100%' : '94%', height: 'min(84dvh, 100dvh - 76px, 860px)', top: squaredTop }}
+              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: squaredTop }}
               onActivate={() => {
                 const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
                 setSquaredTop(Math.max(64, window.innerHeight * 0.08) - gridTop);

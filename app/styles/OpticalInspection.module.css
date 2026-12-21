@@ -1,0 +1,65 @@
+.page {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 72px 12px 80px;
+  font-family: system-ui, sans-serif;
+}
+
+.page .back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-shadow: 0 1px 4px #000;
+}
+
+.page .back:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.sheet {
+  background: #fff;
+  color: #161616;
+  line-height: 1.6;
+}
+
+.header {
+  padding: 24px 32px;
+  background: #304c73;
+}
+
+.page .header h1 {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-montserrat), sans-serif;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 700;
+}
+
+.body { padding: 32px; }
+.page .body h2 { margin: 48px 0 12px; font-size: 1.25rem; font-weight: 600; }
+.page .body p { max-width: 68ch; margin: 0 0 16px; }
+.page .body a { color: #075d62; }
+.page .body a:focus-visible { outline: 2px solid #075d62; outline-offset: 3px; }
+.page .figure { min-width: 0; margin: 24px 0; }
+.page .figure[data-figure='inspection-finished'] { max-width: 532px; }
+.imageBox { display: flex; align-items: center; justify-content: center; min-height: 180px; background: #e9efee; }
+.page .imageBox img { display: block; width: 100%; max-height: 620px; height: auto; object-fit: contain; }
+.page .figure figcaption { padding-top: 8px; color: #193034; font-size: 0.9375rem; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
+.diagram { display: block; width: 100%; height: auto; }
+.page .columns ul { padding-left: 1.5em; }
+.page .columns li { margin-bottom: 12px; }
+.page .prototypes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; padding: 0; list-style: none; }
+.page .prototypes .figure { margin: 0; }
+.page .prototypes .imageBox { aspect-ratio: 16 / 9; min-height: 0; }
+.page .prototypes .imageBox img { height: 100%; max-height: none; }
+
+@media (max-width: 699px) {
+  .page { padding: 64px 8px 80px; }
+  .header, .body { padding: 16px; }
+  .columns, .page .prototypes { grid-template-columns: 1fr; }
+}

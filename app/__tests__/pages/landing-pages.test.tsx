@@ -29,7 +29,7 @@ jest.mock('@/components/hex/HexGrid', () => ({
 jest.mock('@/components/hex/HexTile', () => ({
   HexTile: (props: HexTileProps) => <div data-testid={props.id} data-image={props.backgroundImage}
     data-x={props.offsetOverride?.x} data-y={props.offsetOverride?.y} data-duration={props.transitionDurationMs}
-    data-height={props.squaredDimensions?.height}>
+    data-height={props.squaredDimensions?.height} data-href={props.href} data-link-label={props.linkLabel}>
     <button title={props.buttonTitle} onClick={props.onActivate} onMouseEnter={props.onMidpointForward}>{props.buttonTitle ?? props.title ?? props.id}</button>
     {props.isSquared && props.squaredContent}
   </div>,
@@ -122,6 +122,16 @@ test('engineering project selection binds its description and gallery and closes
   expect(screen.getByRole('img', { name: projects[0].images[0].alt })).toHaveAttribute('src', projects[0].images[0].src);
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog', { name: projects[0].title })).not.toBeInTheDocument();
+});
+
+test('engineering projects route optical inspection to its full page', () => {
+  render(<EngineeringPage />);
+  expect(projects.map(({ slug }) => slug)).toEqual([
+    'open-tally', 'optical-inspection', 'augment-assembly-tool', 'gap-balancing-sizer',
+    'porous-structure-tools', 'garage-controller', 'other-builds',
+  ]);
+  expect(screen.getByTestId('project-optical-inspection')).toHaveAttribute('data-href', '/engineering/optical-inspection');
+  expect(screen.getByTestId('project-optical-inspection')).toHaveAttribute('data-link-label', 'Optical inspection, full project page');
 });
 
 test('the gallery tab loop skips unselected thumbnails', () => {
