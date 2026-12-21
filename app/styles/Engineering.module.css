@@ -16,7 +16,7 @@
 }
 :where(.engineeringRoot) .intro p { margin: 0; font-size: 1rem; line-height: 1.5; }
 :where(.engineeringRoot) .gridWrapper { position: relative; }
-:where(.engineeringRoot) .grid { margin: 0 auto; text-align: center; }
+:where(.engineeringRoot) .grid { position: relative; margin: 0 auto; text-align: center; }
 :where(.engineeringRoot) :global(.hex_inner) { background-position: center; }
 :where(.engineeringRoot) :global(.inner-title span) {
   color: #fff; background: rgba(0, 0, 0, .78); padding: 5px 8px; text-shadow: none;

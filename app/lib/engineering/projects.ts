@@ -5,6 +5,7 @@ export type EngineeringProject = {
   description: string;
   images: { src: string; alt: string; caption: string }[];
   links?: { label: string; href: string }[];
+  page?: string;
 };
 
 export const projects: EngineeringProject[] = [
@@ -41,29 +42,72 @@ export const projects: EngineeringProject[] = [
   {
     slug: "optical-inspection",
     title: "Optical inspection",
-    summary: "Automated inspection of porous titanium parts.",
+    summary: "Automated inspection of porous titanium parts. Full write-up.",
     description:
-      "I built a fixture to measure porous titanium samples that inspectors used to check by eye under a microscope. I paired a Cognex camera with custom infrared lighting and an Arduino Mega. Three appraisers measured six parts to check how consistently the system performed.",
+      "I designed and built a fixture that inspects 3D-printed porous titanium with a camera.",
+    page: "/engineering/optical-inspection",
     images: [
       {
-        src: "/assets/images/engineering/inspection-result.webp",
-        alt: "The inspection screen shows PASS over a magnified grid of openings in the sample",
-        caption: "The camera measures strut diameters and the area of each opening.",
+        src: "/assets/images/engineering/inspection-finished.webp",
+        alt: "Finished inspection fixture with a touchscreen, a sample door and one button",
+        caption: "The finished fixture, November 2018",
+      },
+    ],
+  },
+  {
+    slug: "augment-assembly-tool",
+    title: "Augment Assembly Tool",
+    summary: "A hand clamp for assembling knee implants.",
+    description:
+      "I designed this tool to help surgeons attach augments (metal spacers) to a revision knee implant. It works like a clamp, and it applies even pressure until the augment snaps into place. I 3D printed the first one to check the design, and the final version is stainless steel.",
+    images: [
+      {
+        src: "/assets/images/engineering/augment-finished.webp",
+        alt: "Stainless steel hand clamp with a purple and red cup on one jaw",
+        caption: "Finished tool, May 2017",
       },
       {
-        src: "/assets/images/engineering/inspection-sample.webp",
-        alt: "Square titanium sample in the recessed tray below the screen",
-        caption: "Porous titanium sample",
+        src: "/assets/images/engineering/augment-prototype.webp",
+        alt: "Blue 3D-printed prototype of the hand clamp",
+        caption: "3D-printed prototype, January 2017",
+      },
+    ],
+  },
+  {
+    slug: "gap-balancing-sizer",
+    title: "Gap Balancing Sizer",
+    summary: "An instrument for sizing a knee replacement.",
+    description:
+      "I designed this instrument to measure the size of the femur and the gap between the bones during a knee replacement. This is a 3D-printed prototype on a model femur.",
+    images: [
+      {
+        src: "/assets/images/engineering/gap-balancing-sizer-side.webp",
+        alt: "Side view of the blue Gap Balancing Sizer on a femoral bone model",
+        caption: "Sizer on the bone model, side view",
       },
       {
-        src: "/assets/images/engineering/inspection-cad.webp",
-        alt: "Blue printed housing held beside the CAD assembly on screen",
-        caption: "Comparing a printed prototype with the Creo model",
+        src: "/assets/images/engineering/gap-balancing-sizer-front.webp",
+        alt: "Front view of the blue Gap Balancing Sizer on a femoral bone model",
+        caption: "Sizer on the bone model, front view",
+      },
+    ],
+  },
+  {
+    slug: "porous-structure-tools",
+    title: "Porous structure tools",
+    summary: "Software for 3D-printed porous titanium.",
+    description:
+      "Porous titanium gives bone something to grow into. My colleague Anthony Sanders wrote the code that generates the structure, and I wrote a MATLAB tool that runs it on a whole folder of parts and skips any that are already converted. I also wrote image analysis scripts to check how consistently the structure printed.",
+    images: [
+      {
+        src: "/assets/images/engineering/porous-print.webp",
+        alt: "Hand holding a blue plastic model of a porous structure made of many small open cells",
+        caption: "Enlarged plastic model of the structure",
       },
       {
-        src: "/assets/images/engineering/inspection-unit.webp",
-        alt: "Enclosed inspection fixture with its touchscreen and sample tray",
-        caption: "Inspection unit",
+        src: "/assets/images/engineering/porous-batch-tool.webp",
+        alt: "Diagram of the batch tool: pick a folder, find the parts, skip finished ones, convert the rest",
+        caption: "Simplified diagram of the batch tool",
       },
     ],
   },
@@ -92,30 +136,11 @@ export const projects: EngineeringProject[] = [
     ],
   },
   {
-    slug: "femoral-hammer-plate",
-    title: "Femoral hammer plate",
-    summary: "A printed plate shown on a bone model.",
-    description:
-      "This 3D-printed prototype shows how the femoral hammer plate sits on the end of a model femur. The side view shows the clearance around the curved surface.",
-    images: [
-      {
-        src: "/assets/images/engineering/plate-side.webp",
-        alt: "Side view of the blue femoral hammer plate on a bone model",
-        caption: "Plate on the bone model, side view",
-      },
-      {
-        src: "/assets/images/engineering/plate-front.webp",
-        alt: "Front view of the blue femoral hammer plate on a bone model",
-        caption: "Plate on the bone model, front view",
-      },
-    ],
-  },
-  {
     slug: "other-builds",
     title: "Other builds",
-    summary: "A reader mount and a printed knob.",
+    summary: "An angled mount for a UniFi reader.",
     description:
-      "I printed a wedge to change the angle of a UniFi reader. A second project compares a printed knob with its metal counterpart, both loose and fitted to the instruments.",
+      "I designed and printed a wedge that changes the angle of a UniFi reader.",
     images: [
       {
         src: "/assets/images/engineering/reader-mount.webp",
@@ -126,16 +151,6 @@ export const projects: EngineeringProject[] = [
         src: "/assets/images/engineering/reader-rear.webp",
         alt: "Rear of the UniFi reader mount",
         caption: "Rear of the reader mount",
-      },
-      {
-        src: "/assets/images/engineering/knob-comparison.webp",
-        alt: "Printed knob next to its metal counterpart",
-        caption: "Printed knob and metal counterpart",
-      },
-      {
-        src: "/assets/images/engineering/knob-fit.webp",
-        alt: "Printed knob fitted in place",
-        caption: "Knob fitted in place",
       },
     ],
   },
