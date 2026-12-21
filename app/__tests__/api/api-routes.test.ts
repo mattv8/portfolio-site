@@ -57,7 +57,7 @@ const originalEnv = { ...process.env };
 afterEach(() => { process.env = { ...originalEnv }; });
 
 describe('legacy proxy', () => {
-  test.each(Object.entries({ landing: '/', server: '/server', running: '/running', film: '/film', resume: '/resume', programming: '/programming' }))(
+  test.each(Object.entries({ landing: '/', server: '/server', running: '/running', film: '/film', resume: '/resume', programming: '/programming', engineering: '/engineering' }))(
     'redirects %s and strips every parameter', (page, destination) => {
       for (const root of ['/', '/index.php']) {
         expect(proxy(request(`http://example.test${root}?page=${page}&extra=secret`))).toMatchObject({ status: 308, destination: `http://example.test${destination}` });

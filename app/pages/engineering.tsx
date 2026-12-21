@@ -1,0 +1,57 @@
+import Head from 'next/head';
+import { useRef, useState } from 'react';
+import { HexGrid } from '@/components/hex/HexGrid';
+import { HexTile } from '@/components/hex/HexTile';
+import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
+import { ProjectGallery } from '@/components/engineering/ProjectGallery';
+import { projects } from '@/lib/engineering/projects';
+import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
+import styles from '@/styles/Engineering.module.css';
+
+const settings = { hexWidth: 230, radius: 5, margin: 10 };
+const colors = ['#176b69', '#304c73', '#87502e', '#623e68', '#506633'];
+const items = projects.map(({ slug }) => ({ id: slug }));
+
+export default function EngineeringPage() {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [squaredTop, setSquaredTop] = useState(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  return <main id="engineering-page" className={styles.engineeringRoot}>
+    <Head><title>Engineering | Portfolio</title></Head>
+    <div id="engineering-content" className={styles.content}>
+      <header id="engineering-intro" className={styles.intro}>
+        <h1>Engineering projects</h1>
+        <p>Camera tally lights, machine vision and custom hardware</p>
+      </header>
+      <div id="engineering-grid-wrapper" ref={gridRef} className={styles.gridWrapper}>
+        <HexGrid id="engineering-grid" desktopWidth={960} settings={settings} className={styles.grid}
+          items={items} squaredId={selectedId}
+          renderTile={({ id, slot, spawnPoint, spawnReady, isMobile }) => {
+            const index = projects.findIndex((project) => project.slug === id);
+            const project = projects[index];
+            const color = colors[index % colors.length];
+            const textColor = getReadableTextColorForRgb(hexToRgbTuple(color) ?? [0, 0, 0]);
+            return <HexTile key={id} id={`project-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
+              roundedRadius={5} title={project.title} backContent={project.summary} wrapBackText
+              backgroundImage={project.images[0]?.src} backgroundColor={color} flipColor={color}
+              isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)}
+              squaredMode="metric-morph" squaredBackgroundColor="#fff"
+              squaredDimensions={{ width: isMobile ? '100%' : '94%', height: 'min(84dvh, 100dvh - 76px, 860px)', top: squaredTop }}
+              onActivate={() => {
+                const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
+                setSquaredTop(Math.max(64, window.innerHeight * 0.08) - gridTop);
+                setSelectedId(id);
+              }}
+              squaredContent={selectedId === id ? <SquaredModalPanel id="project-details" title={project.title}
+                headerBackground={color} headerTextColor={textColor} onClose={() => setSelectedId(null)}>
+                <div id="project-content" className={styles.projectContent}>
+                  <p>{project.description}</p>
+                  <ProjectGallery project={project} />
+                </div>
+              </SquaredModalPanel> : undefined} />;
+          }} />
+      </div>
+    </div>
+  </main>;
+}
