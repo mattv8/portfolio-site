@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const destinations: Record<string, string> = {
   landing: '/', server: '/server', running: '/running', film: '/film',
-  resume: '/resume', programming: '/programming',
+  resume: '/resume', programming: '/programming', engineering: '/engineering',
 };
 
 export function proxy(request: NextRequest) {

@@ -113,7 +113,7 @@ test('titled and untitled dialogs have upper-right icon controls and close on ou
   await expect(page.locator('#server-details')).toHaveCount(0);
 });
 
-for (const [id, name] of [['programming', 'Programming'], ['engineering', 'Engineering']] as const) {
+for (const [id, name] of [['programming', 'Programming']] as const) {
   test(`${name} dialog has accessible spacing and an inset close control`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -155,6 +155,28 @@ for (const [id, name] of [['programming', 'Programming'], ['engineering', 'Engin
     }
   });
 }
+
+test('engineering tile routes to projects and keyboard opens and closes a project', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await flipAndActivate(page, '#engineering');
+  await expect(page).toHaveURL(/\/engineering$/);
+  const project = page.locator('#project-open-tally .hex_button');
+  await project.focus();
+  await expect(page.locator('#project-open-tally')).toHaveClass(/flipped/);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'OpenTally' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close panel' })).toBeFocused();
+  const thumbnails = dialog.getByRole('group', { name: 'Choose an image' }).getByRole('button');
+  await thumbnails.nth(1).click();
+  await expect(dialog.getByRole('link', { name: 'View full size' })).toHaveAttribute('href', /tally-meter\.webp$/);
+  await page.keyboard.press('ArrowRight');
+  await expect(thumbnails.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(project).toBeFocused();
+});
 
 test('spread-to-dialog morph starts with compensation and settles at identity', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
