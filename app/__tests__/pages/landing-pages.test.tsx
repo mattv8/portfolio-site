@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import fs from 'fs';
 import path from 'path';
@@ -41,23 +41,39 @@ beforeEach(() => {
   global.fetch = jest.fn().mockResolvedValue({});
 });
 
-test('renders legacy order, randomizes after hydration, shuffles without API calls and displays footer', () => {
+async function renderLanding() {
+  const NativeImage = window.Image;
+  jest.spyOn(window, 'Image').mockImplementation(() => {
+    const image = new NativeImage();
+    image.decode = async () => {};
+    queueMicrotask(() => image.dispatchEvent(new Event('load')));
+    return image;
+  });
+  const result = render(<LandingPage rng={() => 0} />);
+  await screen.findByTitle('Shuffle images!!');
+  return result;
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+test('reserves the server-rendered grid and reveals one shuffled set after hydration', async () => {
   const initial = renderToString(<LandingPage rng={() => 0} />);
-  expect(initial).toContain(LANDING_MANIFEST.categories.server![0].src);
-  const { container } = render(<LandingPage rng={() => 0} />);
+  expect(initial).toContain('id="landing-grid"');
+  expect(initial).not.toContain('Shuffle images!!');
+  const { container } = await renderLanding();
   expect([...container.querySelector('#landing-grid')!.children].map((element) => element.getAttribute('data-testid')))
     .toEqual(['server', 'resume', 'programming', 'film', 'logo', 'livestreaming', 'engineering']);
   const first = screen.getByTestId('server').getAttribute('data-image');
   expect(first).toBe(LANDING_MANIFEST.categories.server![1].src);
-  fireEvent.click(screen.getByTitle('Shuffle images!!'));
+  await act(async () => { fireEvent.click(screen.getByTitle('Shuffle images!!')); });
   expect(screen.getByTestId('server').getAttribute('data-image')).not.toBe(first);
   expect(global.fetch).not.toHaveBeenCalled();
   expect(screen.getByText(LANDING_MANIFEST.updatedAt)).toBeInTheDocument();
   expect(screen.getByRole('img', { name: 'love' }).querySelector('svg')).toBeInTheDocument();
 });
 
-test('spreads absolute coordinates and prefetches at the callback', () => {
-  render(<LandingPage rng={() => 0} />);
+test('spreads absolute coordinates and prefetches at the callback', async () => {
+  await renderLanding();
   const grid = document.getElementById('landing-grid')!;
   const layout = computeHexGridLayout([
     { id: 'server' }, { id: 'resume' }, { id: 'programming' }, { id: 'film' },
@@ -82,15 +98,15 @@ test('spreads absolute coordinates and prefetches at the callback', () => {
   expect(global.fetch).toHaveBeenCalledWith('/api/running?limit=18');
 });
 
-test('About Me navigates to the resume without opening a dialog', () => {
-  render(<LandingPage rng={() => 0} />);
+test('About Me navigates to the resume without opening a dialog', async () => {
+  await renderLanding();
   fireEvent.click(screen.getByText('About Me'));
   expect(push).toHaveBeenCalledWith('/resume');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-test('engineering tile navigates to the engineering gallery', () => {
-  render(<LandingPage rng={() => 0} />);
+test('engineering tile navigates to the engineering gallery', async () => {
+  await renderLanding();
   fireEvent.mouseEnter(screen.getByText('Engineering'));
   expect(prefetch).toHaveBeenCalledWith('/engineering');
   fireEvent.click(screen.getByText('Engineering'));
@@ -118,8 +134,8 @@ test('the gallery tab loop skips unselected thumbnails', () => {
   expect(close).toHaveFocus();
 });
 
-test('programming tile routes to the gallery without opening a dialog', () => {
-  render(<LandingPage rng={() => 0} />);
+test('programming tile routes to the gallery without opening a dialog', async () => {
+  await renderLanding();
   fireEvent.click(screen.getByText('Programming'));
   expect(push).toHaveBeenCalledWith('/programming');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
