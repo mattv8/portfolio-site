@@ -3,6 +3,8 @@ import { renderToString } from 'react-dom/server';
 import fs from 'fs';
 import path from 'path';
 import LandingPage from '@/pages/index';
+import EngineeringPage from '@/pages/engineering';
+import { projects } from '@/lib/engineering/projects';
 import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
@@ -93,9 +95,35 @@ test('squared tiles forward accessible names and desktop heights', () => {
   expect(screen.getByRole('dialog', { name: 'Programming' })).toBeInTheDocument();
   expect(screen.getByTestId('programming').dataset.height).toBe('420px');
   fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+});
+
+test('engineering tile navigates to the engineering gallery', () => {
+  render(<LandingPage rng={() => 0} />);
+  fireEvent.mouseEnter(screen.getByText('Engineering'));
+  expect(prefetch).toHaveBeenCalledWith('/engineering');
   fireEvent.click(screen.getByText('Engineering'));
-  expect(screen.getByRole('dialog', { name: 'Engineering' })).toBeInTheDocument();
-  expect(screen.getByTestId('engineering').dataset.height).toBe('275px');
+  expect(push).toHaveBeenCalledWith('/engineering');
+  expect(screen.queryByRole('dialog', { name: 'Engineering' })).not.toBeInTheDocument();
+});
+
+test('engineering project selection binds its description and gallery and closes on Escape', () => {
+  render(<EngineeringPage />);
+  fireEvent.click(screen.getByText(projects[0].title));
+  expect(screen.getByRole('dialog', { name: projects[0].title })).toBeInTheDocument();
+  expect(screen.getByText(projects[0].description)).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: projects[0].images[0].alt })).toHaveAttribute('src', projects[0].images[0].src);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: projects[0].title })).not.toBeInTheDocument();
+});
+
+test('the gallery tab loop skips unselected thumbnails', () => {
+  render(<EngineeringPage />);
+  fireEvent.click(screen.getByText('Garage door controller'));
+  const close = screen.getByRole('button', { name: 'Close panel' });
+  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+  expect(screen.getByRole('button', { pressed: true })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+  expect(close).toHaveFocus();
 });
 
 test('programming panel keeps link labels unstyled and marks experimental heading for black text', () => {
@@ -112,11 +140,8 @@ test('panels preserve contrast, links, typography and standalone styling boundar
   expect(screen.getAllByRole('link')).toHaveLength(4);
   expect(container.querySelector('a button')).toBeNull();
   expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', 'https://github.com/mattv8');
-  rerender(<PlaceholderPanel variant="standalone" />);
+  rerender(<PlaceholderPanel />);
   expect(container.querySelector('#placeholder-panel')).toHaveClass('placeholderRoot');
-  rerender(<PlaceholderPanel variant="squared" textColor="black" />);
-  expect(container.querySelector('#placeholder-panel')).not.toHaveClass('placeholderRoot');
-  expect((container.querySelector('#placeholder-panel') as HTMLElement).style.color).toBe('black');
 });
 
 test('route CSS scopes ordinary selectors', () => {

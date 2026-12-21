@@ -6,7 +6,6 @@ import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
 import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
-import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
 import { computeHexGridLayout, computeRadialSpread, getReadableTextColorForRgb, rgbToCss } from '@/lib/hex-math';
 import type { LandingCategory, RGBTuple } from '@/types/hex';
@@ -21,7 +20,7 @@ const tiles = [
   { id: 'logo', isLogo: true },
   { id: 'livestreaming', title: 'Running', text: 'View my running stats.', route: '/running' },
   { id: 'inv-1', isInvisible: true },
-  { id: 'engineering', title: 'Engineering', text: 'Showcase of engineering projects.' },
+  { id: 'engineering', title: 'Engineering', text: 'Circuit boards, machine vision and 3D prints.', route: '/engineering' },
   { id: 'inv-2', isInvisible: true },
 ] as const;
 const categories: LandingCategory[] = ['server', 'resume', 'programming', 'film', 'livestreaming', 'engineering'];
@@ -105,8 +104,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
         const flipRgb = asset?.palette[selected.palette] ?? fallbackColor;
         const textColor = getReadableTextColorForRgb(flipRgb);
         const isSquared = squaredId === id;
-        const panel = id === 'programming' ? <ProgrammingPanel textColor={textColor} />
-          : <PlaceholderPanel variant="squared" textColor={textColor} />;
+        const panel = id === 'programming' ? <ProgrammingPanel textColor={textColor} /> : null;
         const route = 'route' in tile ? tile.route : undefined;
         return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
           offsetOverride={spread && !isMobile && !squaredId ? computeRadialSpread(slot, logoSlot, 25) : undefined}
@@ -115,7 +113,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
           squaredBackgroundColor={rgbToCss(flipRgb)}
           squaredDimensions={isMobile
             ? { height: window.innerHeight - 20, width: '100%', top: `${squaredScrollY}px` }
-            : { height: id === 'programming' ? '420px' : '275px', width: '80%', top: '10%' }}
+            : { height: '420px', width: '80%', top: '10%' }}
           squaredContent={isSquared ? <SquaredModalPanel id={`${id}-panel`} ariaLabel={tile.title}
             headerTextColor={textColor} onClose={() => setSquaredId(null)}>{panel}</SquaredModalPanel> : undefined}
           onActivate={() => { if (route) void router.push(route); else { setSquaredScrollY(window.scrollY); setSpread(false); setSquaredId(id); } }}
