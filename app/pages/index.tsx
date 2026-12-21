@@ -5,7 +5,6 @@ import { Heart } from 'lucide-react';
 import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
-import { ResumePanel } from '@/components/landing/ResumePanel';
 import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
@@ -16,7 +15,7 @@ import styles from '@/styles/Landing.module.css';
 const settings = { hexWidth: 275, radius: 10, margin: 10 };
 const tiles = [
   { id: 'server', title: 'Homelab', text: 'Live dashboard of my homelab.', route: '/server' },
-  { id: 'resume', title: 'About Me', text: 'Read a bit about me.' },
+  { id: 'resume', title: 'About Me', text: 'View my resume.', route: '/resume' },
   { id: 'programming', title: 'Programming', text: 'Git Repositories and other open source code.' },
   { id: 'film', title: 'Film Portfolio', text: 'View my film resume.', route: '/film' },
   { id: 'logo', isLogo: true },
@@ -106,8 +105,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
         const flipRgb = asset?.palette[selected.palette] ?? fallbackColor;
         const textColor = getReadableTextColorForRgb(flipRgb);
         const isSquared = squaredId === id;
-        const panel = id === 'resume' ? <ResumePanel textColor={textColor} />
-          : id === 'programming' ? <ProgrammingPanel textColor={textColor} />
+        const panel = id === 'programming' ? <ProgrammingPanel textColor={textColor} />
           : <PlaceholderPanel variant="squared" textColor={textColor} />;
         const route = 'route' in tile ? tile.route : undefined;
         return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
@@ -117,7 +115,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
           squaredBackgroundColor={rgbToCss(flipRgb)}
           squaredDimensions={isMobile
             ? { height: window.innerHeight - 20, width: '100%', top: `${squaredScrollY}px` }
-            : { height: id === 'resume' ? '600px' : id === 'programming' ? '420px' : '275px', width: id === 'resume' ? '100%' : '80%', top: '10%' }}
+            : { height: id === 'programming' ? '420px' : '275px', width: '80%', top: '10%' }}
           squaredContent={isSquared ? <SquaredModalPanel id={`${id}-panel`} ariaLabel={tile.title}
             headerTextColor={textColor} onClose={() => setSquaredId(null)}>{panel}</SquaredModalPanel> : undefined}
           onActivate={() => { if (route) void router.push(route); else { setSquaredScrollY(window.scrollY); setSpread(false); setSquaredId(id); } }}

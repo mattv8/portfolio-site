@@ -3,7 +3,6 @@ import { renderToString } from 'react-dom/server';
 import fs from 'fs';
 import path from 'path';
 import LandingPage from '@/pages/index';
-import { ResumePanel } from '@/components/landing/ResumePanel';
 import { ProgrammingPanel } from '@/components/landing/ProgrammingPanel';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
@@ -37,6 +36,7 @@ jest.mock('@/components/hex/HexTile', () => ({
 
 beforeEach(() => {
   prefetch.mockClear();
+  push.mockClear();
   global.fetch = jest.fn().mockResolvedValue({});
 });
 
@@ -74,17 +74,21 @@ test('spreads absolute coordinates and prefetches at the callback', () => {
   fireEvent.mouseEnter(screen.getByText('Homelab'));
   fireEvent.mouseEnter(screen.getByText('Running'));
   fireEvent.mouseEnter(screen.getByText('Film Portfolio'));
-  expect(prefetch.mock.calls.map(([route]) => route)).toEqual(['/server', '/running', '/film']);
+  fireEvent.mouseEnter(screen.getByText('About Me'));
+  expect(prefetch.mock.calls.map(([route]) => route)).toEqual(['/server', '/running', '/film', '/resume']);
   expect(global.fetch).toHaveBeenCalledWith('/api/servers');
   expect(global.fetch).toHaveBeenCalledWith('/api/running?limit=18');
 });
 
-test('squared tiles forward accessible names and desktop heights', () => {
+test('About Me navigates to the resume without opening a dialog', () => {
   render(<LandingPage rng={() => 0} />);
   fireEvent.click(screen.getByText('About Me'));
-  expect(screen.getByRole('dialog', { name: 'About Me' })).toBeInTheDocument();
-  expect(screen.getByTestId('resume').dataset.height).toBe('600px');
-  fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+  expect(push).toHaveBeenCalledWith('/resume');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('squared tiles forward accessible names and desktop heights', () => {
+  render(<LandingPage rng={() => 0} />);
   fireEvent.click(screen.getByText('Programming'));
   expect(screen.getByRole('dialog', { name: 'Programming' })).toBeInTheDocument();
   expect(screen.getByTestId('programming').dataset.height).toBe('420px');
@@ -103,11 +107,7 @@ test('programming panel keeps link labels unstyled and marks experimental headin
 
 test('panels preserve contrast, links, typography and standalone styling boundary', () => {
   const color = getReadableTextColorForRgb([255, 255, 255]);
-  const { container, rerender } = render(<ResumePanel textColor={color} />);
-  expect(screen.getByRole('heading', { name: 'Matthew P. Visnovsky' })).not.toHaveStyle({ fontFamily: 'Calibri' });
-  expect((container.querySelector('#resume-content') as HTMLElement).style.color).toBe(color);
-  expect((container.querySelector('[data-divider]') as HTMLElement).style.borderColor).toBe(color);
-  rerender(<ProgrammingPanel textColor={color} />);
+  const { container, rerender } = render(<ProgrammingPanel textColor={color} />);
   expect(container.querySelector('#programming-links')).toBeInTheDocument();
   expect(screen.getAllByRole('link')).toHaveLength(4);
   expect(container.querySelector('a button')).toBeNull();
