@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { unlockFilmResume } from './support/film-resume';
 
 test('running styles do not resize server status tiles', async ({ page }) => {
   await page.route('**/api/servers**', async route => {
@@ -24,7 +25,7 @@ test('running styles do not resize server status tiles', async ({ page }) => {
 });
 
 test('film and landing typography remain isolated', async ({ page }) => {
-  await page.goto('/film');
+  await unlockFilmResume(page);
   const sizes = await page.locator('#film').evaluate(root => ({ small: getComputedStyle(root.querySelector('[class*="small"]')!).fontSize, normal: getComputedStyle(root.querySelector('p')!).fontSize }));
   expect(sizes).toEqual({ small: '12px', normal: '14px' });
   await page.getByRole('link', { name: 'Back to Home' }).click();

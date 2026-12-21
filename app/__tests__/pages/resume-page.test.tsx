@@ -10,7 +10,7 @@ jest.mock('next/head', () => ({ __esModule: true, default: ({ children }: { chil
 const resume = fixture as FullResume;
 const siteKey = 'test-site-key';
 const widgetScript = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-const unavailableText = "The full résumé isn't available right now. The summary and links above still work.";
+const unavailableText = "The full resume isn't available right now.";
 const originalFetch = global.fetch;
 const fetchMock = jest.fn();
 
@@ -41,7 +41,7 @@ function status() {
 
 async function startCheck() {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'View full résumé' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View full resume' }));
   });
 }
 
@@ -90,13 +90,16 @@ describe('locked page', () => {
   test('shows the public summary, contact links, and the access gate only', async () => {
     const { container } = render(<ResumePage siteKey={siteKey} />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Summary', 'Full résumé']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Summary']);
     expect(screen.getByRole('link', { name: 'github.com/mattv8' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'linkedin.com/in/mattvisnovsky' })).toBeInTheDocument();
     expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Print / PDF' })).toBeNull();
     expect(container.querySelector('#resume-experience')).toBeNull();
-    expect(screen.getByRole('button', { name: 'View full résumé' })).toBeInTheDocument();
+    const gate = screen.getByRole('region', { name: 'Full resume' });
+    expect(within(gate).getByRole('button', { name: 'View full resume' })).toBeVisible();
+    expect(within(gate).queryByRole('status')).toBeNull();
+    expect(gate).not.toHaveTextContent('quick automated check');
   });
 
   test('does not contain any fixture résumé detail', async () => {
@@ -138,7 +141,7 @@ describe('unlocked page', () => {
     const print = jest.spyOn(window, 'print').mockImplementation(() => {});
     await unlockPage();
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('experience-heading')));
-    expect(screen.queryByRole('button', { name: 'View full résumé' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'View full resume' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Print / PDF' }));
     expect(print).toHaveBeenCalledTimes(1);
   });
@@ -154,7 +157,7 @@ describe('ResumeGate', () => {
   test('stays idle until the visitor asks, without loading the widget', async () => {
     const turnstile = makeTurnstile();
     render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
-    expect(screen.getByRole('button', { name: 'View full résumé' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View full resume' })).toBeInTheDocument();
     expect(scriptElement()).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(turnstile.render).not.toHaveBeenCalled();
@@ -348,10 +351,10 @@ describe('ResumeGate', () => {
 
   test('server-renders a noscript fallback that hides the dead control', async () => {
     const html = renderToStaticMarkup(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
-    expect(html).toContain('View full résumé');
+    expect(html).toContain('View full resume');
     expect(html).toContain('<noscript>');
     expect(html).toContain('#resume-access-button { display: none; }');
-    expect(html).toContain('needs JavaScript');
+    expect(html).toMatch(/You(?:&#x27;|')ll need JavaScript turned on to view the full resume\./);
   });
 
   test('removes the widget and cancels a pending script on unmount, ignoring late callbacks', async () => {

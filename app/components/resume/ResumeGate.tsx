@@ -1,19 +1,78 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import styles from '@/styles/Resume.module.css';
+import { RESUME_ACCESS } from '@/lib/resume-access';
+import personalStyles from '@/styles/Resume.module.css';
 import type { FullResume } from '@/types/resume';
 
 const WIDGET_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const SCRIPT_TIMEOUT_MS = 10000;
 const VERIFY_TIMEOUT_MS = 10000;
-const VERIFY_ENDPOINT = '/api/resume';
 const COMPACT_MIN_WIDTH_PX = 300;
 const LOADING_TEXT = 'Complete the check below.';
 const VERIFYING_TEXT = 'Verifying…';
 const DENIED_TEXT = "Verification didn't go through. Try again.";
 const EXPIRED_TEXT = 'The check expired. Try again.';
 const TIMED_OUT_TEXT = 'The check timed out. Try again.';
-const UNAVAILABLE_TEXT = "The full résumé isn't available right now. The summary and links above still work.";
-const NOSCRIPT_TEXT = 'The full résumé needs JavaScript for an automated check. The summary and links above still work.';
+
+export type ResumeDocument = keyof typeof RESUME_ACCESS;
+
+export interface GateClassNames {
+  access: string;
+  status: string;
+  turnstileHost: string;
+  accessButton: string;
+}
+
+const RESUME_CLASS_NAMES: GateClassNames = {
+  access: personalStyles.access,
+  status: personalStyles.status,
+  turnstileHost: personalStyles.turnstileHost,
+  accessButton: personalStyles.accessButton,
+};
+
+interface GateCopy {
+  name: string;
+  idleButton: string;
+  unavailable: string;
+  noscript: string;
+}
+
+interface GateIds {
+  section: string;
+  status: string;
+  host: string;
+  button: string;
+}
+
+const GATE_CONFIG: Record<ResumeDocument, { copy: GateCopy; ids: GateIds }> = {
+  personal: {
+    copy: {
+      name: 'Full resume',
+      idleButton: 'View full resume',
+      unavailable: "The full resume isn't available right now.",
+      noscript: "You'll need JavaScript turned on to view the full resume.",
+    },
+    ids: {
+      section: 'resume-access',
+      status: 'resume-access-status',
+      host: 'resume-turnstile',
+      button: 'resume-access-button',
+    },
+  },
+  film: {
+    copy: {
+      name: 'Full film resume',
+      idleButton: 'View full film resume',
+      unavailable: "The full film resume isn't available right now.",
+      noscript: "You'll need JavaScript turned on to view the full film resume.",
+    },
+    ids: {
+      section: 'film-access',
+      status: 'film-access-status',
+      host: 'film-turnstile',
+      button: 'film-access-button',
+    },
+  },
+};
 
 type Phase = 'idle' | 'loading' | 'verifying' | 'denied' | 'unavailable';
 interface Notice { phase: Phase; message: string }
@@ -88,15 +147,24 @@ function loadWidgetScript(): WidgetScriptLoad {
   return { ready, cancel: () => stop() };
 }
 
-interface ResumeGateProps {
+interface ResumeGateProps<T> {
   siteKey: string;
-  onUnlock: (details: FullResume) => void;
+  document?: ResumeDocument;
+  onUnlock: (details: T) => void;
+  classNames?: GateClassNames;
 }
 
-export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
+export default function ResumeGate<T = FullResume>({
+  siteKey,
+  document: kind = 'personal',
+  onUnlock,
+  classNames = RESUME_CLASS_NAMES,
+}: ResumeGateProps<T>) {
+  const { endpoint, action } = RESUME_ACCESS[kind];
+  const { copy, ids } = GATE_CONFIG[kind];
   const [notice, setNotice] = useState<Notice>(() => (siteKey
     ? { phase: 'idle', message: '' }
-    : { phase: 'unavailable', message: UNAVAILABLE_TEXT }));
+    : { phase: 'unavailable', message: copy.unavailable }));
   const [attempt, setAttempt] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -138,7 +206,7 @@ export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
     abortRef.current = controller;
     const timer = window.setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS);
     try {
-      const result = await fetch(VERIFY_ENDPOINT, {
+      const result = await fetch(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ token }),
@@ -151,27 +219,27 @@ export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
         fail('denied', DENIED_TEXT);
         return;
       }
-      const body = result.ok ? (await result.json()) as { data?: FullResume } | null : null;
+      const body = result.ok ? (await result.json()) as { data?: T } | null : null;
       if (!mountedRef.current) return;
       if (!body?.data) {
-        fail('unavailable', UNAVAILABLE_TEXT);
+        fail('unavailable', copy.unavailable);
         return;
       }
       onUnlock(body.data);
     } catch {
-      fail('unavailable', UNAVAILABLE_TEXT);
+      fail('unavailable', copy.unavailable);
     } finally {
       window.clearTimeout(timer);
       abortRef.current = null;
       busyRef.current = false;
     }
-  }, [announce, fail, onUnlock]);
+  }, [announce, copy.unavailable, endpoint, fail, onUnlock]);
 
   const mountWidget = useCallback(() => {
     const host = hostRef.current;
     const turnstile = window.turnstile;
     if (!host || !turnstile) {
-      fail('unavailable', UNAVAILABLE_TEXT);
+      fail('unavailable', copy.unavailable);
       return;
     }
     widgetGenerationRef.current += 1;
@@ -183,7 +251,7 @@ export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
     try {
       widgetIdRef.current = turnstile.render(host, {
         sitekey: siteKey,
-        action: 'view_resume',
+        action,
         theme: 'light',
         appearance: 'always',
         size,
@@ -204,9 +272,9 @@ export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
         },
       });
     } catch {
-      fail('unavailable', UNAVAILABLE_TEXT);
+      fail('unavailable', copy.unavailable);
     }
-  }, [fail, siteKey, verify]);
+  }, [action, copy.unavailable, fail, siteKey, verify]);
 
   useEffect(() => {
     if (attempt === 0) return undefined;
@@ -217,14 +285,14 @@ export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
         if (active) mountWidget();
       },
       () => {
-        if (active) fail('unavailable', UNAVAILABLE_TEXT);
+        if (active) fail('unavailable', copy.unavailable);
       },
     );
     return () => {
       active = false;
       load.cancel();
     };
-  }, [attempt, fail, mountWidget]);
+  }, [attempt, copy.unavailable, fail, mountWidget]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -246,23 +314,21 @@ export default function ResumeGate({ siteKey, onUnlock }: ResumeGateProps) {
 
   return (
     <section
-      id="resume-access"
-      className={styles.access}
-      aria-labelledby="access-heading"
+      id={ids.section}
+      className={classNames.access}
+      aria-label={copy.name}
       data-state={phase}
     >
-      <h2 id="access-heading" className={styles.sectionHeading}>Full résumé</h2>
-      <p>Experience, skills, education and projects open after a quick automated check. No sign-in needed.</p>
-      <p id="resume-access-status" ref={statusRef} role="status" tabIndex={-1} className={styles.status}>{message}</p>
-      {showHost && <div id="resume-turnstile" ref={hostRef} className={styles.turnstileHost} />}
+      <p id={ids.status} ref={statusRef} role="status" tabIndex={-1} className={classNames.status} hidden={!message}>{message}</p>
+      {showHost && <div id={ids.host} ref={hostRef} className={classNames.turnstileHost} />}
       {showButton && (
-        <button id="resume-access-button" className={styles.accessButton} type="button" onClick={handleAction}>
-          {phase === 'idle' ? 'View full résumé' : 'Try again'}
+        <button id={ids.button} className={classNames.accessButton} type="button" onClick={handleAction}>
+          {phase === 'idle' ? copy.idleButton : 'Try again'}
         </button>
       )}
       <noscript>
-        <style>{'#resume-access-button { display: none; }'}</style>
-        <p className={styles.status}>{NOSCRIPT_TEXT}</p>
+        <style>{`#${ids.button} { display: none; }`}</style>
+        <p className={classNames.status}>{copy.noscript}</p>
       </noscript>
     </section>
   );

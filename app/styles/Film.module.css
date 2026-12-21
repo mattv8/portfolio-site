@@ -227,6 +227,38 @@
     color: white;
 }
 
+/* Access gate, styled to match the film page (shared ResumeGate class map) */
+:where(.filmRoot) .status {
+    min-height: 1.5em;
+}
+
+:where(.filmRoot) .turnstileHost {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 65px;
+    max-width: 100%;
+    margin: 8pt 0;
+}
+
+:where(.filmRoot) .turnstileHost[data-size="compact"] {
+    min-height: 140px;
+}
+
+/* Visible focus for links and buttons; programmatic focus targets stay quiet. */
+:where(.filmRoot) a:focus-visible,
+:where(.filmRoot) button:focus-visible {
+    outline: 2px solid black;
+    outline-offset: 2px;
+}
+
+:where(.filmRoot) .projectDescription button:focus-visible {
+    outline-offset: -2px;
+}
+
+:where(.filmRoot) [tabindex="-1"]:focus {
+    outline: none;
+}
+
 /* Responsive */
 @media only screen and (max-width: 1000px) {
 
@@ -279,6 +311,9 @@
         display: flex;
         justify-content: space-between;
         flex-direction: column;
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
     }
 
     :where(.filmRoot) .projectDescription::after {
@@ -303,5 +338,80 @@
 
     :where(.filmRoot) button {
         padding: 6pt 4pt;
+    }
+
+    :where(.filmRoot) .container {
+        flex-wrap: wrap;
+    }
+
+    :where(.filmRoot) .container h2 {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    :where(.filmRoot) .container .right {
+        flex-basis: 100%;
+        text-align: center;
+    }
+
+    :where(.filmRoot) .status {
+        text-align: center;
+    }
+
+    :where(.filmRoot) .turnstileHost {
+        justify-content: center;
+    }
+
+    :where(.filmRoot) .accessButton {
+        display: block;
+        width: fit-content;
+        margin-inline: auto;
+        padding: 6pt;
+    }
+}
+
+@media print {
+    :where(.filmRoot) .film {
+        box-sizing: border-box;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border-radius: 0;
+        background: white;
+        filter: none;
+    }
+
+    :where(.filmRoot) .modal,
+    :where(.filmRoot) .printButton,
+    :where(.filmRoot) .printNote,
+    :where(.filmRoot) .access {
+        display: none;
+    }
+
+    :where(.filmRoot) a {
+        color: black;
+    }
+
+    :where(.filmRoot) button {
+        background: none;
+        padding: 0;
+        color: black;
+        font-weight: bold;
+    }
+
+    :where(.filmRoot) h1,
+    :where(.filmRoot) h2,
+    :where(.filmRoot) h3,
+    :where(.filmRoot) h4 {
+        break-after: avoid;
+    }
+
+    :where(.filmRoot) .projectDescription,
+    :where(.filmRoot) .projectDescription + .small {
+        break-inside: avoid;
+    }
+
+    :where(.filmRoot) .projectDescription:has(+ .small) {
+        break-after: avoid;
     }
 }
