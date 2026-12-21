@@ -47,3 +47,18 @@ button {
     -ms-filter: none;
     filter: none;
 }
+
+@media print {
+    @page {
+        margin: 0.5in;
+    }
+
+    html, body {
+        background: white;
+        margin: 0;
+    }
+
+    #bgvideo, #home-hex-link {
+        display: none !important;
+    }
+}

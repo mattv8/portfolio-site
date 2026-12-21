@@ -33,22 +33,22 @@ test('film and landing typography remain isolated', async ({ page }) => {
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).marginTop)).toBe('8px');
   expect(await page.locator('#resume .inner-title').evaluate(el => getComputedStyle(el).fontWeight)).toBe('700');
   expect(await page.locator('#resume .inner-text-flipped p').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
-  await page.locator('#resume .hex_button').hover();
-  await expect(page.locator('#resume')).toHaveClass(/flipped/);
-  await page.locator('#resume .hex_button').click();
-  const heading = page.locator('#resume-panel h1').first();
+  await page.locator('#engineering .hex_button').hover();
+  await expect(page.locator('#engineering')).toHaveClass(/flipped/);
+  await page.locator('#engineering .hex_button').click();
+  const heading = page.locator('#engineering-panel h1').first();
   await expect(heading).toBeVisible();
   expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/Calibri/i);
 });
 
-test('landing typography and squared resume defaults', async ({ page }) => {
+test('landing typography and squared engineering defaults', async ({ page }) => {
   await page.goto('/');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).marginTop)).toBe('8px');
   expect(await page.locator('#resume .inner-text-flipped p').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
-  await page.locator('#resume .hex_button').hover();
-  await expect(page.locator('#resume')).toHaveClass(/flipped/);
-  await page.locator('#resume .hex_button').click();
-  const heading = page.locator('#resume-panel #resume-content h1').first();
+  await page.locator('#engineering .hex_button').hover();
+  await expect(page.locator('#engineering')).toHaveClass(/flipped/);
+  await page.locator('#engineering .hex_button').click();
+  const heading = page.locator('#engineering-panel h1').first();
   await expect(heading).toBeVisible();
   expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/Calibri/i);
 });

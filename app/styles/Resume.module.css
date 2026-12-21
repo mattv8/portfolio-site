@@ -1,0 +1,304 @@
+:where(.resumeRoot) {
+    color: black;
+    font-family: Calibri, sans-serif;
+    font-size: 11pt;
+}
+
+:where(.resumeRoot) .card {
+    box-sizing: content-box;
+    width: 60%;
+    margin: max(72px, 5%) 15% 5%;
+    padding: 5%;
+    border-radius: 25px;
+    background-color: rgba(230, 230, 230, 0.897);
+}
+
+:where(.resumeRoot) .header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+}
+
+:where(.resumeRoot) .header img {
+    justify-self: start;
+}
+
+:where(.resumeRoot) .header .printButton {
+    justify-self: end;
+}
+
+:where(.resumeRoot) .contact {
+    text-align: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+:where(.resumeRoot) h1 {
+    font-size: 18pt;
+    margin: 10px 0 5px;
+}
+
+:where(.resumeRoot) p {
+    margin: 4pt 0;
+}
+
+:where(.resumeRoot) .contact p {
+    font-size: 13pt;
+    font-weight: bold;
+    margin: 0;
+}
+
+:where(.resumeRoot) .contact a {
+    font-size: 12pt;
+    font-weight: normal;
+}
+
+:where(.resumeRoot) .sectionHeading,
+:where(.resumeRoot) .groupHeading {
+    font-size: 12pt;
+    text-decoration: underline;
+    margin: 20pt 0 8pt;
+}
+
+:where(.resumeRoot) .jobRow,
+:where(.resumeRoot) .projectRow,
+:where(.resumeRoot) .portfolioHeading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+:where(.resumeRoot) .jobTitle,
+:where(.resumeRoot) .projectTitle {
+    font-size: 11pt;
+    margin: 0;
+}
+
+:where(.resumeRoot) .jobTitle {
+    font-size: 11.5pt;
+    font-weight: bold;
+}
+
+:where(.resumeRoot) .date {
+    font-size: 10.5pt;
+    font-style: italic;
+    white-space: nowrap;
+}
+
+:where(.resumeRoot) .entry + .entry {
+    margin-top: 8pt;
+}
+
+:where(.resumeRoot) ul {
+    margin: 1pt 0 2pt;
+    padding-left: 24px;
+}
+
+:where(.resumeRoot) li {
+    font-size: 11pt;
+}
+
+:where(.resumeRoot) li + li {
+    margin-top: 4px;
+}
+
+:where(.resumeRoot) .lead {
+    font-style: italic;
+}
+
+:where(.resumeRoot) .divider {
+    border: 1.5px solid black;
+    margin: 10pt 0;
+}
+
+:where(.resumeRoot) .portfolioHeading h2 {
+    font-size: 13pt;
+    margin: 0;
+}
+
+:where(.resumeRoot) .printNote {
+    font-size: 10pt;
+    text-align: right;
+}
+
+:where(.resumeRoot) .projectRow {
+    flex-wrap: wrap;
+    margin: 0 14pt;
+}
+
+:where(.resumeRoot) .projectTitle a,
+:where(.resumeRoot) .printButton {
+    display: inline-block;
+    background: rgb(89 0 255 / 50%);
+    border: 0;
+    border-radius: 5px;
+    padding: 2pt 4pt;
+    color: black;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10pt;
+    font-weight: normal;
+    text-decoration: none;
+    transition: background-color 0.5s ease-in-out, color 0.5s ease-in-out;
+}
+
+:where(.resumeRoot) .projectTitle a:hover,
+:where(.resumeRoot) .printButton:hover {
+    background: rgb(67, 0, 192);
+    color: white;
+}
+
+:where(.resumeRoot) a:focus-visible,
+:where(.resumeRoot) button:focus-visible {
+    outline: 2px solid black;
+    outline-offset: 2px;
+}
+
+:where(.resumeRoot) .technologies {
+    font-style: italic;
+    font-size: 10.5pt;
+}
+
+:where(.resumeRoot) .leader {
+    flex: 1 1 20px;
+    border-bottom: 1px dotted black;
+}
+
+:where(.resumeRoot) .description {
+    font-style: italic;
+    font-size: 9.75pt;
+    margin: 2pt 28pt 4pt;
+}
+
+:where(.resumeRoot) .printUrl {
+    display: none;
+}
+
+@media screen and (max-width: 1000px) {
+    :where(.resumeRoot) .card {
+        box-sizing: border-box;
+        width: 90%;
+        margin: 72px 3% 3%;
+        padding: 4%;
+    }
+
+    :where(.resumeRoot) .jobRow,
+    :where(.resumeRoot) .portfolioHeading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    :where(.resumeRoot) .header {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+    }
+
+    :where(.resumeRoot) .header img,
+    :where(.resumeRoot) .header .printButton {
+        justify-self: center;
+    }
+
+    :where(.resumeRoot) .contact p {
+        line-height: 1.9;
+    }
+
+    :where(.resumeRoot) .projectTitle a,
+    :where(.resumeRoot) .printButton {
+        padding: 6pt;
+    }
+
+    :where(.resumeRoot) .projectRow {
+        justify-content: flex-start;
+        column-gap: 8px;
+        margin: 0;
+    }
+
+    :where(.resumeRoot) .projectTitle {
+        flex-basis: 100%;
+    }
+
+    :where(.resumeRoot) .description {
+        margin: 2pt 0 4pt 12pt;
+    }
+
+    :where(.resumeRoot) .leader {
+        display: none;
+    }
+}
+
+@media print {
+    :where(.resumeRoot) .card {
+        box-sizing: border-box;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border-radius: 0;
+        background: white;
+    }
+
+    :where(.resumeRoot) .printButton,
+    :where(.resumeRoot) .printNote {
+        display: none;
+    }
+
+    :where(.resumeRoot) .contact a,
+    :where(.resumeRoot) .projectTitle a {
+        color: black;
+        text-decoration: none;
+        background: none;
+    }
+
+    :where(.resumeRoot) .projectTitle a {
+        padding: 0;
+        font-weight: bold;
+    }
+
+    :where(.resumeRoot) .divider {
+        break-before: page;
+        margin-top: 0;
+    }
+
+    :where(.resumeRoot) .projectRow {
+        margin: 0;
+    }
+
+    :where(.resumeRoot) .date {
+        padding-right: 2pt;
+    }
+
+    :where(.resumeRoot) .entry + .entry {
+        margin-top: 6pt;
+    }
+
+    :where(.resumeRoot) li + li {
+        margin-top: 1pt;
+    }
+
+    :where(.resumeRoot) .printUrl {
+        display: block;
+        font-size: 9pt;
+        margin: 0 20pt 3pt;
+        overflow-wrap: anywhere;
+    }
+
+    :where(.resumeRoot) .entry {
+        break-inside: avoid;
+    }
+
+    :where(.resumeRoot) h1,
+    :where(.resumeRoot) h2,
+    :where(.resumeRoot) h3,
+    :where(.resumeRoot) h4 {
+        break-after: avoid;
+    }
+
+    :where(.resumeRoot) .sectionHeading,
+    :where(.resumeRoot) .groupHeading {
+        margin: 8pt 0 3pt;
+    }
+
+    :where(.resumeRoot) .description {
+        margin: 1pt 20pt;
+    }
+}

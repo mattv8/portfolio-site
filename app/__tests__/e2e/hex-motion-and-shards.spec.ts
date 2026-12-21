@@ -113,7 +113,7 @@ test('titled and untitled dialogs have upper-right icon controls and close on ou
   await expect(page.locator('#server-details')).toHaveCount(0);
 });
 
-for (const [id, name] of [['resume', 'About Me'], ['programming', 'Programming'], ['engineering', 'Engineering']] as const) {
+for (const [id, name] of [['programming', 'Programming'], ['engineering', 'Engineering']] as const) {
   test(`${name} dialog has accessible spacing and an inset close control`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -138,10 +138,8 @@ for (const [id, name] of [['resume', 'About Me'], ['programming', 'Programming']
     expect(shellBox).not.toBeNull();
     expect(closeBox!.y - shellBox!.y).toBeGreaterThanOrEqual(8);
     expect(shellBox!.x + shellBox!.width - closeBox!.x - closeBox!.width).toBeGreaterThanOrEqual(8);
-    if (id !== 'resume') {
-      const dimensions = await dialog.evaluate(element => ({ scroll: element.scrollHeight, client: element.clientHeight }));
-      expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client);
-    }
+    const dimensions = await dialog.evaluate(element => ({ scroll: element.scrollHeight, client: element.clientHeight }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client);
     if (id === 'programming') {
       await expect(dialog).toHaveCSS('height', '420px');
       const linkBox = (await dialog.getByRole('link', { name: /GitLab/ }).boundingBox())!;
@@ -267,14 +265,21 @@ test('rapid hover settles unflipped, squared tile survives resize, logo shuffles
   await page.locator('#logo button').click();
   expect(await images()).not.toEqual(before);
   expect(requests).toBe(0);
-  await flipAndActivate(page, '#resume');
-  await expect(page.locator('#resume-panel')).toBeVisible();
+  await flipAndActivate(page, '#engineering');
+  await expect(page.locator('#engineering-panel')).toBeVisible();
   await page.setViewportSize({ width: 1000, height: 900 });
-  await expect(page.locator('#resume-panel')).toBeVisible();
+  await expect(page.locator('#engineering-panel')).toBeVisible();
   await expect.poll(async () => {
-    const [grid, tile] = await Promise.all([page.locator('#landing-grid').boundingBox(), page.locator('#landing-grid > #resume').boundingBox()]);
+    const [grid, tile] = await Promise.all([page.locator('#landing-grid').boundingBox(), page.locator('#landing-grid > #engineering').boundingBox()]);
     return Math.abs((tile!.x + tile!.width / 2) - (grid!.x + grid!.width / 2));
   }, { timeout: 3000 }).toBeLessThan(2);
+});
+
+test('About Me navigates to the resume page', async ({ page }) => {
+  await page.goto('/');
+  await flipAndActivate(page, '#resume');
+  await expect(page).toHaveURL(/\/resume$/);
+  await expect(page.locator('#resume-content')).toBeVisible();
 });
 
 test('server availability appears on flip and chart renders when squared', async ({ page }) => {
@@ -333,18 +338,18 @@ test('landing tiles are half the grid width plus gutter at 390px', async ({ page
 test('keyboard focus shows the outline, Enter opens the panel, Escape restores focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const resumeButton = page.locator('#resume .hex_button');
-  for (let i = 0; i < 30 && !(await resumeButton.evaluate(el => el === document.activeElement)); i++) {
+  const programmingButton = page.locator('#programming .hex_button');
+  for (let i = 0; i < 30 && !(await programmingButton.evaluate(el => el === document.activeElement)); i++) {
     await page.keyboard.press('Tab');
   }
-  await expect(resumeButton).toBeFocused();
-  await expect(resumeButton).toHaveCSS('filter', /outline/);
-  await expect(page.locator('#resume')).toHaveClass(/flipped/);
+  await expect(programmingButton).toBeFocused();
+  await expect(programmingButton).toHaveCSS('filter', /outline/);
+  await expect(page.locator('#programming')).toHaveClass(/flipped/);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#resume-panel')).toBeVisible();
-  await expect(page.locator('#resume-panel button[aria-label="Close panel"]')).toBeFocused();
+  await expect(page.locator('#programming-panel')).toBeVisible();
+  await expect(page.locator('#programming-panel button[aria-label="Close panel"]')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(resumeButton).toBeFocused();
+  await expect(programmingButton).toBeFocused();
 });
 
 test('squared server panel header uses the solid tile color, not a gradient', async ({ page }) => {
