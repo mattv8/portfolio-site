@@ -1,0 +1,85 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
+import ProgrammingPage from '@/pages/programming';
+import type { HexGridProps } from '@/components/hex/HexGrid';
+import type { HexTileProps } from '@/components/hex/HexTile';
+import { computeHexGridLayout } from '@/lib/hex-math';
+
+const router = { isReady: true, query: {} as Record<string, string>, replace: jest.fn() };
+jest.mock('next/router', () => ({ useRouter: () => router }));
+jest.mock('next/head', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+jest.mock('@/components/hex/HexGrid', () => ({
+  HexGrid: (props: HexGridProps) => {
+    const layout = computeHexGridLayout(props.items, 708, false, props.settings);
+    return <div id={props.id}>{props.items.map(({ id }) => props.renderTile({
+      id, slot: layout.slots[id], isMobile: false, hexWidth: 275, hexHeight: 238,
+      spawnPoint: layout.spawnPoint, spawnReady: true,
+    }))}</div>;
+  },
+}));
+jest.mock('@/components/hex/HexTile', () => ({
+  HexTile: (props: HexTileProps) => <div id={props.id}>
+    {!props.isSquared && <button className="hex_button" title={props.buttonTitle} onClick={props.onActivate}>{props.title}</button>}
+    {props.isSquared && props.squaredContent}
+  </div>,
+}));
+
+beforeEach(() => { router.isReady = true; router.query = {}; router.replace.mockReset(); });
+
+test('renders projects in order and opens with a shallow URL', () => {
+  render(<ProgrammingPage />);
+  expect([...document.querySelector('#programming-grid')!.children].map((element) => element.id))
+    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal']);
+  fireEvent.click(screen.getByTitle(/RAGtime:/));
+  expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/programming', query: { project: 'ragtime' } }, undefined, { shallow: true, scroll: false });
+});
+
+test('honours ready deep links and ignores unknown projects', () => {
+  router.isReady = false; router.query = { project: 'peppy' };
+  const { rerender } = render(<ProgrammingPage />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  router.isReady = true; rerender(<ProgrammingPage />);
+  expect(screen.getByRole('dialog', { name: 'Peppy' })).toBeInTheDocument();
+  router.query = { project: 'unknown' }; rerender(<ProgrammingPage />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('navigation wraps, respects thumbnails, and restores focus to the displayed tile', async () => {
+  render(<ProgrammingPage />);
+  fireEvent.click(screen.getByTitle(/RAGtime:/));
+  fireEvent.click(screen.getByRole('button', { name: /next.*peppy/i }));
+  const thumbnail = screen.getAllByRole('button', { pressed: true })[0];
+  thumbnail.focus();
+  fireEvent.keyDown(thumbnail, { key: 'ArrowRight' });
+  expect(screen.getByRole('dialog', { name: 'Peppy' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  expect(screen.getByRole('dialog', { name: 'Post Portal' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(router.replace).toHaveBeenLastCalledWith({ pathname: '/programming', query: {} }, undefined, { shallow: true, scroll: false });
+  await waitFor(() => expect(document.querySelector('#project-peppy .hex_button')).toHaveFocus());
+});
+
+test.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])('modified arrows with %s do not navigate or prevent browser shortcuts', (modifier) => {
+  render(<ProgrammingPage />);
+  fireEvent.click(screen.getByTitle(/RAGtime:/));
+  router.replace.mockClear();
+  for (const key of ['ArrowLeft', 'ArrowRight']) {
+    const event = new KeyboardEvent('keydown', { key, [modifier]: true, bubbles: true, cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
+  }
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
+test('styles are scoped to the programming root', () => {
+  const css = fs.readFileSync(path.join(process.cwd(), 'styles', 'Programming.module.css'), 'utf8');
+  const selectors = css.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('@') && !line.startsWith('}'));
+  expect(selectors.every((selector) => selector.startsWith(':where(.programmingRoot)'))).toBe(true);
+});
