@@ -31,7 +31,7 @@ async function unlock(page: Page) {
     await route.fulfill({ json: { data: resume } });
   });
   await page.goto('/resume');
-  await page.getByRole('button', { name: 'View full résumé' }).click();
+  await page.getByRole('button', { name: 'View full resume' }).click();
   await page.getByRole('button', { name: 'Complete test challenge' }).click();
   await expect(page.getByRole('heading', { name: 'Professional Experience' })).toBeFocused();
 }
@@ -41,13 +41,13 @@ for (const width of [1440, 1000, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await mockTurnstile(page);
     await page.goto('/resume');
-    await page.getByRole('button', { name: 'View full résumé' }).click();
+    await page.getByRole('button', { name: 'View full resume' }).click();
     await expect(page.getByRole('button', { name: 'Complete test challenge' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
 
-test('the unverified page keeps the full résumé out of HTML and browser navigation data', async ({ page, request }) => {
+test('the unverified page keeps the full resume out of HTML and browser navigation data', async ({ page, request }) => {
   const response = await page.goto('/resume');
   expect(await response!.text()).not.toContain('resume-experience');
   await expect(page.getByRole('heading', { name: 'Summary' })).toBeVisible();
@@ -65,7 +65,7 @@ test('a rejected challenge leaves the résumé locked', async ({ page }) => {
   await mockTurnstile(page);
   await page.route('**/api/resume', (route) => route.fulfill({ status: 403, json: { error: 'Verification rejected' } }));
   await page.goto('/resume');
-  await page.getByRole('button', { name: 'View full résumé' }).click();
+  await page.getByRole('button', { name: 'View full resume' }).click();
   await page.getByRole('button', { name: 'Complete test challenge' }).click();
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Professional Experience' })).toHaveCount(0);
@@ -109,7 +109,7 @@ test('printing the locked page includes the summary and omits the gate', async (
   await page.goto('/resume');
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('heading', { name: 'Summary' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Full résumé' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Full resume' })).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Professional Experience' })).toHaveCount(0);
 });
 
@@ -133,7 +133,7 @@ test('print layout hides navigation and exposes project URLs', async ({ page }) 
 test('mobile project links and print button provide tall targets', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto('/resume');
-  const lockedButton = await page.getByRole('button', { name: 'View full résumé' }).boundingBox();
+  const lockedButton = await page.getByRole('button', { name: 'View full resume' }).boundingBox();
   expect(lockedButton?.height).toBeGreaterThanOrEqual(24);
   await unlock(page);
   const targets = page.locator('#resume-portfolio h4 a, #resume-header button');
@@ -154,7 +154,7 @@ test('the unlocked résumé fits narrow phones', async ({ page }) => {
 test('reloading the page returns to the public summary', async ({ page }) => {
   await unlock(page);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'View full résumé' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View full resume' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'person@example.test' })).toHaveCount(0);
 });
 
@@ -163,7 +163,7 @@ test('a subsequent visit can verify again without reloading the site', async ({ 
   await page.getByRole('link', { name: 'Back to Home' }).click();
   await expect(page.locator('#landing-page')).toBeVisible();
   await page.goBack();
-  await page.getByRole('button', { name: 'View full résumé' }).click();
+  await page.getByRole('button', { name: 'View full resume' }).click();
   const challenge = page.getByRole('button', { name: 'Complete test challenge' });
   await expect(challenge).toBeVisible();
   await challenge.click();
@@ -174,7 +174,7 @@ test('a failed widget download can be retried', async ({ page }) => {
   await mockTurnstile(page);
   await page.route(widgetUrl, (route) => route.abort(), { times: 1 });
   await page.goto('/resume');
-  await page.getByRole('button', { name: 'View full résumé' }).click();
+  await page.getByRole('button', { name: 'View full resume' }).click();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Complete test challenge' })).toBeVisible();
 });

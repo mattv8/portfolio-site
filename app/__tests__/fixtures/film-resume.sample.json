@@ -1,0 +1,13 @@
+{
+  "contactEmail": "filmmaker@example.test",
+  "experience": [{ "lead": "Director", "text": "Synthetic experience." }],
+  "editingSoftware": [["Editor", "Example"]],
+  "personalEquipment": [["Camera", "Example"]],
+  "professionalCameras": [["Cinema", "Example"]],
+  "projectGroups": [{
+    "id": "film-group-example",
+    "title": "Example projects",
+    "url": "https://example.test/projects",
+    "projects": [{ "videoId": "abcDEF_123-", "title": "Example film", "role": "Editor", "date": "2024", "note": "Synthetic credit" }]
+  }]
+}

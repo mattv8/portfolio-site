@@ -12,6 +12,7 @@ export default defineConfig({
       HOSTNAME: '127.0.0.1',
       RUNNING_ARCHIVE_PATH: path.resolve(__dirname, '__tests__/fixtures/running-archive.sample.json'),
       RESUME_DATA_PATH: path.resolve(__dirname, '__tests__/fixtures/resume.sample.json'),
+      FILM_RESUME_DATA_PATH: path.resolve(__dirname, '__tests__/fixtures/film-resume.sample.json'),
       RELEASE_SHA: 'playwright-test',
       TURNSTILE_SITE_KEY: 'resume-playwright-widget',
     },
