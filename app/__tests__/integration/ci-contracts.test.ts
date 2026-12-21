@@ -43,18 +43,19 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(workflow.on.push.branches).toEqual(['master']);
   expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch']);
   for (const job of Object.values(workflow.jobs) as Array<{
-    'runs-on': string[];
     if: string;
     environment: string;
     steps: Array<{ if?: string }>;
   }>) {
-    expect(job['runs-on']).toEqual(['self-hosted', 'Linux', 'X64', 'buildserver']);
     expect(job.if).toContain("github.ref == 'refs/heads/master'");
     expect(job.environment).toBe('production');
     expect(job.steps.some((step) => step.if === 'always()')).toBe(true);
   }
   const buildJob = workflow.jobs['build-and-push'];
   const deployJob = workflow.jobs['deploy-docker2'];
+  expect(buildJob['runs-on']).toEqual(['self-hosted', 'Linux', 'X64', 'buildserver']);
+  expect(deployJob['runs-on']).toEqual(['self-hosted', 'Linux', 'X64', 'portfolio-prod']);
+  expect(deployJob.needs).toBe('build-and-push');
   const build = buildJob.steps.find((step: { id?: string }) => step.id === 'image').run;
   expect(build).toContain('docker/dockerfiles/Dockerfile.prod');
   expect(build).toMatch(/(?:^|\s)\.\/app(?:\s|$)/);
@@ -67,8 +68,12 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   });
   expect(source).toContain('NEW_IMAGE="${REGISTRY}/private-library/portfolio@${IMAGE_DIGEST}"');
   expect(source).toContain('[[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]');
-  for (const [job, variable] of [[buildJob, 'JOB_DOCKER_CONFIG'], [deployJob, 'JOB_SSH_DIR']] as const) {
+  for (const job of [buildJob, deployJob]) {
+    const variable = 'JOB_DOCKER_CONFIG';
     expect(job.env[variable]).toBe('');
+    const isolate = job.steps.find((step: { name?: string }) => step.name === 'Isolate Docker credentials');
+    expect(isolate.run).toContain('test -n "$TMP_DOCKER_CFG" && test -d "$TMP_DOCKER_CFG"');
+    expect(isolate.run).toContain('echo "JOB_DOCKER_CONFIG=$TMP_DOCKER_CFG" >> "$GITHUB_ENV"');
     const cleanup = job.steps.filter((step: { if?: string }) => step.if === 'always()');
     expect(cleanup).toHaveLength(1);
     expect(cleanup[0].run).toContain(`if [ -n "\${${variable}:-}" ]; then`);
@@ -83,11 +88,9 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(source).toContain('release');
   expect(source).toContain('GITHUB_SHA');
   expect(source).toContain('b.status==="ready" && b.release===process.env.EXPECTED_SHA');
-  expect(source).toContain('StrictHostKeyChecking=yes');
-  expect(source).toContain('BatchMode=yes');
+  expect(source).not.toMatch(/SSH|DOCKER2_/i);
   expect(source).not.toContain('%q');
   expect(source).toContain('test -n "$TMP_DOCKER_CFG" && test -d "$TMP_DOCKER_CFG"');
-  expect(source).toContain('test -n "$TMP_SSH_DIR" && test -d "$TMP_SSH_DIR"');
   expect(source).toContain('PORTFOLIO_IMAGE="$NEW_IMAGE" docker compose -f compose.yaml.next config --quiet');
   expect(source.indexOf('config --quiet')).toBeLessThan(source.indexOf('mv compose.yaml.next compose.yaml'));
   expect(source).toContain('docker ps -a --filter');
@@ -98,26 +101,24 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(source).toContain('export PORTFOLIO_IMAGE="$PREV_IMAGE"');
   expect(source.slice(source.indexOf('mv compose.yaml.bak compose.yaml'))).toContain('curl --silent --output /dev/null');
   expect(source).toContain('[ "$recovered" = true ]');
-  expect(source).toContain("IFS= read -r HARBOR_PASSWORD");
-  const remoteCommand = source.match(/"\$DEPLOY_USER@\$DEPLOY_HOST" ('[^']+')/)?.[1];
-  expect(remoteCommand).toBe("'bash -s'");
-  expect(spawnSync('sh', ['-n', '-c', remoteCommand!.slice(1, -1)]).status).toBe(0);
 });
 
-test('failed credential isolation never reaches docker login', () => {
+test.each(['build-and-push', 'deploy-docker2'])('failed credential isolation never reaches docker login in %s', (jobName) => {
   const workflow = yaml('.github/workflows/deploy-production.yml');
-  const steps = workflow.jobs['build-and-push'].steps;
+  const steps = workflow.jobs[jobName].steps;
   const isolate = steps.find((step: { name?: string }) => step.name === 'Isolate Docker credentials').run;
-  const build = steps.find((step: { name?: string }) => step.name === 'Build and push').run;
+  const operation = steps.find((step: { name?: string }) =>
+    step.name === (jobName === 'build-and-push' ? 'Build and push' : 'Deploy immutable image')).run;
   const dir = mkdtempSync(join(tmpdir(), 'ci-contract-'));
   try {
     writeFileSync(join(dir, 'mktemp'), '#!/bin/sh\nexit 1\n');
     writeFileSync(join(dir, 'docker'), `#!/bin/sh\ntouch "${join(dir, 'docker-called')}"\n`);
     chmodSync(join(dir, 'mktemp'), 0o755);
     chmodSync(join(dir, 'docker'), 0o755);
-    const result = spawnSync('bash', ['-c', `${isolate}\n${build}`], {
+    const result = spawnSync('bash', ['-c', `${isolate}\n${operation}`], {
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, GITHUB_ENV: join(dir, 'env'),
-        GITHUB_SHA: 'test', REGISTRY: 'registry', HARBOR_USERNAME: 'user', HARBOR_PASSWORD: 'password' },
+        GITHUB_SHA: 'test', REGISTRY: 'registry', HARBOR_USERNAME: 'user', HARBOR_PASSWORD: 'password',
+        IMAGE_DIGEST: `sha256:${'a'.repeat(64)}` },
     });
     expect(result.status).not.toBe(0);
     expect(existsSync(join(dir, 'docker-called'))).toBe(false);

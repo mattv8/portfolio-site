@@ -62,33 +62,25 @@ jobs:
   deploy-docker2:
     if: github.ref == 'refs/heads/master'
     needs: build-and-push
-    runs-on: [self-hosted, Linux, X64, buildserver]
+    runs-on: [self-hosted, Linux, X64, portfolio-prod]
     environment: production
     timeout-minutes: 10
     env:
-      JOB_SSH_DIR: ''
+      JOB_DOCKER_CONFIG: ''
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Prepare SSH credentials
-        env:
-          SSH_KEY: ${{ secrets.DOCKER2_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DOCKER2_KNOWN_HOSTS }}
+      - name: Isolate Docker credentials
         run: |
           set -euo pipefail
-          TMP_SSH_DIR="$(mktemp -d "${RUNNER_TEMP}/ssh.XXXXXX")"
-          test -n "$TMP_SSH_DIR" && test -d "$TMP_SSH_DIR"
-          SSH_DIR="$TMP_SSH_DIR"
-          echo "SSH_DIR=$SSH_DIR" >> "$GITHUB_ENV"
-          echo "JOB_SSH_DIR=$TMP_SSH_DIR" >> "$GITHUB_ENV"
-          printf '%s\n' "$SSH_KEY" > "$SSH_DIR/key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$SSH_DIR/known_hosts"
-          chmod 600 "$SSH_DIR/key" "$SSH_DIR/known_hosts"
+          TMP_DOCKER_CFG="$(mktemp -d "${RUNNER_TEMP}/docker.XXXXXX")"
+          test -n "$TMP_DOCKER_CFG" && test -d "$TMP_DOCKER_CFG"
+          export DOCKER_CONFIG="$TMP_DOCKER_CFG"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          echo "JOB_DOCKER_CONFIG=$TMP_DOCKER_CFG" >> "$GITHUB_ENV"
       - name: Deploy immutable image
         env:
-          DEPLOY_HOST: ${{ secrets.DOCKER2_DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DOCKER2_DEPLOY_USER }}
           REGISTRY: ${{ secrets.HARBOR_REGISTRY }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
@@ -96,29 +88,11 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          SSH_OPTS=(-i "$SSH_DIR/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_DIR/known_hosts")
-          scp "${SSH_OPTS[@]}" docker/docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/opt/stacks/portfolio/compose.yaml.next"
-          {
-          for name in REGISTRY HARBOR_USERNAME HARBOR_PASSWORD IMAGE_DIGEST GITHUB_SHA; do
-            encoded="$(printf '%s' "${!name}" | base64 | tr -d '\n')"
-            printf '%s_B64=%s\n' "$name" "$encoded"
-          done
-          cat <<'REMOTE_EOF'
-          set -euo pipefail
-          REGISTRY="$(printf '%s' "$REGISTRY_B64" | base64 -d)"
-          HARBOR_USERNAME="$(printf '%s' "$HARBOR_USERNAME_B64" | base64 -d)"
-          IFS= read -r HARBOR_PASSWORD < <(printf '%s\n' "$HARBOR_PASSWORD_B64" | base64 -d; printf '\n')
-          IMAGE_DIGEST="$(printf '%s' "$IMAGE_DIGEST_B64" | base64 -d)"
-          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           NEW_IMAGE="${REGISTRY}/private-library/portfolio@${IMAGE_DIGEST}"
-          EXPECTED_SHA="$(printf '%s' "$GITHUB_SHA_B64" | base64 -d)"
-          cd /opt/stacks/portfolio
-          TMP_DOCKER_CFG="$(mktemp -d)"
-          test -n "$TMP_DOCKER_CFG" && test -d "$TMP_DOCKER_CFG"
-          export DOCKER_CONFIG="$TMP_DOCKER_CFG"
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$HARBOR_PASSWORD" | docker login "$REGISTRY" --username "$HARBOR_USERNAME" --password-stdin
-          unset HARBOR_PASSWORD HARBOR_PASSWORD_B64
+          unset HARBOR_PASSWORD
+          cp docker/docker-compose.prod.yml /opt/stacks/portfolio/compose.yaml.next
+          cd /opt/stacks/portfolio
           PORTFOLIO_IMAGE="$NEW_IMAGE" docker compose -f compose.yaml.next config --quiet
           CONTAINER_ID="$(docker ps -a --filter 'name=^portfolio$' --format '{{.ID}}')"
           first_deploy=true
@@ -144,7 +118,7 @@ jobs:
               if RESPONSE="$(curl --silent --max-time 1 --write-out '\n%{http_code}' "http://127.0.0.1:${PORTFOLIO_HOST_PORT:-3080}/api/health/ready")" &&
                 [ "${RESPONSE##*$'\n'}" = 200 ] &&
                 BODY="${RESPONSE%$'\n'*}" &&
-                printf '%s' "$BODY" | docker exec -i -e EXPECTED_SHA="$EXPECTED_SHA" portfolio node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try {const b=JSON.parse(s);process.exit(b.status==="ready" && b.release===process.env.EXPECTED_SHA ? 0 : 1)} catch {process.exit(1)}})'; then
+                printf '%s' "$BODY" | docker exec -i -e EXPECTED_SHA="$GITHUB_SHA" portfolio node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try {const b=JSON.parse(s);process.exit(b.status==="ready" && b.release===process.env.EXPECTED_SHA ? 0 : 1)} catch {process.exit(1)}})'; then
                 exit 0
               fi
               sleep 1
@@ -169,13 +143,11 @@ jobs:
             fi
           fi
           exit 1
-          REMOTE_EOF
-          } | ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s'
-      - name: Remove SSH credentials
+      - name: Remove Docker credentials
         if: always()
         run: |
-          if [ -n "${JOB_SSH_DIR:-}" ]; then
-            case "$JOB_SSH_DIR" in
-              "${RUNNER_TEMP}/"*) rm -rf -- "$JOB_SSH_DIR" ;;
+          if [ -n "${JOB_DOCKER_CONFIG:-}" ]; then
+            case "$JOB_DOCKER_CONFIG" in
+              "${RUNNER_TEMP}/"*) rm -rf -- "$JOB_DOCKER_CONFIG" ;;
             esac
           fi
