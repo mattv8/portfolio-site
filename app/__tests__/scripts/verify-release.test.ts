@@ -60,8 +60,8 @@ test('rejects symlinks in public outputs rather than skipping their contents', (
   expect(verify().status).not.toBe(0);
 });
 
-test('rejects runtime secret image env names without printing values', () => {
-  const result = verify(JSON.stringify(['INFLUX_TOKEN=private-value']));
+test.each(['INFLUX_TOKEN', 'GOOGLE_HEALTH_CLIENT_SECRET', 'GOOGLE_HEALTH_REFRESH_TOKEN'])('rejects runtime secret image env %s without printing values', (name) => {
+  const result = verify(JSON.stringify([`${name}=private-value`]));
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain('runtime-secret');
   expect(result.stdout + result.stderr).not.toContain('private-value');

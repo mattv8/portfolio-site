@@ -6,6 +6,8 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      RUNNING_ARCHIVE_PATH: /app/data/running/running-archive.json
     ports:
       - "${PORTFOLIO_HOST_PORT:-3080}:3000"
     volumes:
