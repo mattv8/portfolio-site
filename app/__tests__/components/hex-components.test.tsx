@@ -110,6 +110,7 @@ test('tile exposes text for fitting and supports radius and dialog', () => {
   expect(container.querySelector('.rounded-5')).toBeInTheDocument();
   rerender(<HexTile id="tile" slot={slot} isSquared squaredContent={<SquaredModalPanel title="Details" onClose={() => {}}>Content</SquaredModalPanel>} />);
   expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(container.querySelector('.hex')).toHaveStyle({ transform: 'scaleX(-1)' });
 });
 
 test('tile preserves externally fitted text styles on rerender', () => {
@@ -159,6 +160,14 @@ test('panel labels dialog, focuses close button and keeps it outside the heading
   expect(dialog).toHaveAttribute('aria-modal', 'true');
   expect(dialog).not.toHaveAttribute('aria-label');
   expect(dialog.querySelector('[data-dialog-body]')).not.toBeInTheDocument();
+  const header = dialog.querySelector('[data-dialog-header]') as HTMLElement;
+  const scroll = dialog.querySelector('[data-dialog-scroll]') as HTMLElement;
+  expect(dialog).toHaveStyle({ overflow: 'hidden' });
+  expect(header).toHaveStyle({ flex: 'none' });
+  expect(header.nextElementSibling).toBe(scroll);
+  expect(scroll).toHaveClass('hex_dialog_scroll');
+  expect(scroll).toHaveAttribute('tabindex', '0');
+  expect(scroll).toHaveTextContent('Content');
   expect(heading).toHaveStyle({ background: 'red' });
   expect(heading).not.toContainElement(button);
   expect(button).toHaveFocus();
@@ -214,6 +223,8 @@ test('untitled panel closes outside but not for inside drag or home navigation',
     <div className="hex_dialog_shell"><SquaredModalPanel ariaLabel="Programming" headerTextColor="white" onClose={close}>Content</SquaredModalPanel></div></div>);
   const dialog = screen.getByRole('dialog', { name: 'Programming' });
   expect(dialog.querySelector('.hex_dialog_body[data-dialog-body]')).toHaveTextContent('Content');
+  expect(dialog).toHaveStyle({ overflow: 'auto' });
+  expect(dialog.querySelector('[data-dialog-scroll]')).not.toBeInTheDocument();
   const button = screen.getByRole('button', { name: 'Close panel' });
   expect(button.parentElement).toHaveClass('hex_dialog_close_rail');
   expect(button.querySelector('svg')).toBeInTheDocument();
@@ -270,6 +281,9 @@ test('tab and shift-tab wrap focus inside the panel', () => {
   render(<SquaredModalPanel title="Title" onClose={() => {}}><button>Middle action</button><button>Last action</button></SquaredModalPanel>);
   const close = screen.getByRole('button', { name: 'Close panel' });
   const last = screen.getByRole('button', { name: 'Last action' });
+  const scroll = screen.getByRole('dialog').querySelector<HTMLElement>('[data-dialog-scroll]')!;
+  expect(close.compareDocumentPosition(scroll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(scroll.compareDocumentPosition(screen.getByRole('button', { name: 'Middle action' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   last.focus();
   fireEvent.keyDown(window, { key: 'Tab' });
   expect(close).toHaveFocus();

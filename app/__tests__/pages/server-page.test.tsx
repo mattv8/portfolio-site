@@ -98,6 +98,8 @@ test('destroys all charts and aborts the chart request on unmount', async () => 
   (['cpu', 'mempercent', 'diskpercent'] as const).forEach((key, index) => {
     const [canvas, config] = chart.mock.calls[index];
     expect(canvas.id).toBe(`dash-chart-${key}`);
+    expect(canvas.parentElement).toHaveAttribute('data-server-chart', key);
+    expect(config.options.maintainAspectRatio).toBe(false);
     expect(config.data.labels).toEqual(['2000-01-01 10:00:00 AM', '2000-01-02 03:30:45 PM']);
     expect(config.data.datasets).toEqual([expect.objectContaining({ label: key, data: data[key].map((point) => point.value) })]);
     const expected = key === 'cpu' ? '12' : key === 'mempercent' ? '21.00%' : '67.00%';
@@ -235,10 +237,17 @@ test('resizing while a modal is open re-measures its dimensions', async () => {
   expect(squaredDimensions('server-alpha').height).toBe(Math.max(320, 600 - 48));
 });
 
-test('server modal CSS keeps the header sticky and contains overscroll', () => {
+test('server modal CSS uses the light dialog background without sticky or overscroll rules', () => {
   const css = readFileSync(join(process.cwd(), 'styles/Server.module.css'), 'utf8');
-  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) \{[^}]*overscroll-behavior: contain;/);
-  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) > div:first-child \{[^}]*position: sticky;/);
+  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) \{[^}]*background: #f8f9fa;/);
+  expect(css).not.toMatch(/overscroll-behavior/);
+  expect(css).not.toMatch(/position: sticky/);
+});
+
+test('server chart canvases sit in sized wrappers at desktop and narrow widths', () => {
+  const css = readFileSync(join(process.cwd(), 'styles/Server.module.css'), 'utf8');
+  expect(css).toMatch(/:where\(\.serverRoot\) \.chartCanvasWrap \{[^}]*position: relative;[^}]*flex: none;[^}]*width: 100%;[^}]*height: 400px;/);
+  expect(css).toMatch(/@media \(max-width: 1000px\) \{[\s\S]*:where\(\.serverRoot\) \.chartCanvasWrap \{ height: 220px; \}/);
 });
 
 test('server selectors are scoped and do not define a running class', () => {

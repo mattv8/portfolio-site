@@ -82,11 +82,11 @@ export function SquaredModalPanel({ id, title, ariaLabel, headerBackground, head
     <X size={20} strokeWidth={2.25} aria-hidden="true" focusable="false"
       style={!title && headerTextColor === 'white' ? { filter: 'drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.6))' } : undefined} />
   </button>;
-  return <div ref={dialogRef} id={id} className={className} role="dialog" aria-modal="true" aria-labelledby={title ? headingId : undefined} aria-label={title ? undefined : ariaLabel} style={{ transform: 'scaleX(-1)', position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'auto', color: title ? undefined : headerTextColor }}>
-    {title ? <><div data-dialog-header style={{ display: 'flex', alignItems: 'center', background: headerBackground, color: headerTextColor }}>
+  return <div ref={dialogRef} id={id} className={className} role="dialog" aria-modal="true" aria-labelledby={title ? headingId : undefined} aria-label={title ? undefined : ariaLabel} style={{ transform: 'scaleX(-1)', position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', overflow: title ? 'hidden' : 'auto', color: title ? undefined : headerTextColor }}>
+    {title ? <><div data-dialog-header style={{ display: 'flex', flex: 'none', alignItems: 'center', background: headerBackground, color: headerTextColor }}>
       <h1 id={headingId} style={{ background: headerBackground, color: headerTextColor, flex: 1 }}>{title}</h1>
       {closeButton}
-    </div>{children}</> : <><div data-dialog-close-rail className="hex_dialog_close_rail" style={{ color: headerTextColor }}>{closeButton}</div>
+    </div><div className="hex_dialog_scroll" data-dialog-scroll tabIndex={0}>{children}</div></> : <><div data-dialog-close-rail className="hex_dialog_close_rail" style={{ color: headerTextColor }}>{closeButton}</div>
       <div className="hex_dialog_body" data-dialog-body>{children}</div></>}
   </div>;
 }

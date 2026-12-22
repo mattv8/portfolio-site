@@ -18,8 +18,7 @@
 :where(.engineeringRoot) .gridWrapper { position: relative; }
 :where(.engineeringRoot) .grid { position: relative; margin: 0 auto; text-align: center; }
 :where(.engineeringRoot) :global(.hex_inner) { background-position: center; }
-:where(.engineeringRoot) :global(#project-details) { background: #fff; text-align: left; overscroll-behavior: contain; }
-:where(.engineeringRoot) :global(#project-details) > div:first-child { position: sticky; top: 0; z-index: 1; }
+:where(.engineeringRoot) :global(#project-details) { background: #fff; text-align: left; }
 :where(.engineeringRoot) :global(#project-details) h1 { margin: 0; padding: 20px 24px; font-size: 1.25rem; }
 :where(.engineeringRoot) .projectContent { padding: 24px; color: #161616; }
 :where(.engineeringRoot) .projectContent > p { margin: 0 0 24px; line-height: 1.6; }
