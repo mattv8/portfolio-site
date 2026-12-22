@@ -203,6 +203,18 @@ describe('server metrics', () => {
 });
 
 describe('archive repository', () => {
+  test('loads legacy entries without a schema version or optional fields', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-legacy-'));
+    try {
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      process.env.RUNNING_ARCHIVE_PATH = path.join(dir, 'archive.json');
+      await writeFile(process.env.RUNNING_ARCHIVE_PATH, JSON.stringify({ lastCacheDate: archive.lastCacheDate, activities: [archive.activities[2]] }));
+      expect(await invoke(running)).toMatchObject({ status: 200, body: { data: [{ id: 'sample-03', chartData: null }] } });
+      expect((await invoke(detail, { id: 'sample-03' })).status).toBe(200);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
   test('paginates 18 + 6 with stable cursor and rejects malformed cursor', async () => {
     delete process.env.RUNNING_ARCHIVE_PATH;
     const first = await runningArchiveRepository.list(18);
@@ -237,6 +249,38 @@ describe('archive repository', () => {
 });
 
 describe('API routes', () => {
+  test('rejects malformed optional archive fields', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-optional-'));
+    try {
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      const mutations: Array<(entry: typeof archive) => void> = [
+        (a) => { a.schemaVersion = 1.5; },
+        (a) => { a.schemaVersion = Number.MAX_SAFE_INTEGER + 1; },
+        (a) => { a.activities[0].summary.averageHeartRate = 154.5; },
+        (a) => { a.activities[0].summary.averageHeartRate = 301; },
+        (a) => { a.activities[0].summary.steps = -1; },
+        (a) => { a.activities[0].summary.cadenceSpm = 401; },
+        (a) => { a.activities[0].summary.elevationGainFeet = -1; },
+        (a) => { a.activities[0].chartData.elapsedLabels = []; },
+        (a) => { a.activities[0].chartData.labels = ['a', 'b']; a.activities[0].chartData.elapsedLabels = ['0:00', '1:00']; a.activities[0].chartData.heartRate = [150]; },
+        (a) => { a.activities[0].chartData.pace.labels = []; },
+        (a) => { a.activities[0].chartData.pace.paceMinPerMile[0] = 0; },
+        (a) => { a.activities[0].heartRateZones.lightSeconds = -1; },
+        (a) => { a.activities[0].splits[0].mile = 0; },
+        (a) => { a.activities[0].splits[0].isPartial = 'yes'; },
+      ];
+      for (const [index, mutate] of mutations.entries()) {
+        const invalid = JSON.parse(JSON.stringify(archive));
+        mutate(invalid);
+        process.env.RUNNING_ARCHIVE_PATH = path.join(dir, `${index}.json`);
+        await writeFile(process.env.RUNNING_ARCHIVE_PATH, JSON.stringify(invalid));
+        expect((await invoke(running)).status).toBe(503);
+        expect((await invoke(detail, { id: 'sample-01' })).status).toBe(503);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
   const handlers = [live, ready, servers, availability, chart, running, detail];
   test.each(handlers)('rejects non-GET without wildcard CORS', async (handler) => {
     const response = await invoke(handler, {}, 'POST');
@@ -320,7 +364,10 @@ describe('API routes', () => {
       archive.lastCacheDate = 'snapshot-date';
       archive.activities[0].secret = 'private-record';
       archive.activities[0].summary.secret = 'private-summary';
-      archive.activities[0].chartData = { labels: ['one'], heartRate: [100], spo2: [98], temperature: [37], secret: 'private-chart' };
+      archive.activities[0].chartData.secret = 'private-chart';
+      archive.activities[0].chartData.pace.secret = 'private-pace';
+      archive.activities[0].heartRateZones.secret = 'private-zones';
+      archive.activities[0].splits[0].secret = 'private-split';
       process.env.RUNNING_ARCHIVE_PATH = path.join(dir, 'archive.json');
       await writeFile(process.env.RUNNING_ARCHIVE_PATH, JSON.stringify(archive));
       expect(await listActivitiesSnapshot(1)).toMatchObject({ lastCacheDate: 'snapshot-date', activities: [{ id: archive.activities[0].id, chartData: null }] });
@@ -329,7 +376,10 @@ describe('API routes', () => {
       expect(stat).toHaveBeenCalledTimes(1);
       const listResponse = await invoke(running, { limit: '1' });
       const detailResponse = await invoke(detail, { id: archive.activities[0].id });
-      expect(detailResponse).toMatchObject({ body: { data: { chartData: { labels: ['one'], heartRate: [100], spo2: [98], temperature: [37] } } } });
+      expect(listResponse).toMatchObject({ body: { data: [{ summary: { averageHeartRate: 154, steps: 4536, cadenceSpm: 168, elevationGainFeet: 184 }, chartData: null }] } });
+      expect(listResponse.body!.data[0]).not.toHaveProperty('heartRateZones');
+      expect(listResponse.body!.data[0]).not.toHaveProperty('splits');
+      expect(detailResponse).toMatchObject({ body: { data: { summary: { averageHeartRate: 154 }, chartData: { elapsedLabels: ['0:00', '10:00', '20:00'], pace: { paceMinPerMile: [9.2, 8.9, 8.6, null, 8.8, 9.1, 9] } }, heartRateZones: { lightSeconds: 180 }, splits: [{ mile: 1 }, { mile: 2 }, { mile: 3 }] } } });
       expect(JSON.stringify(listResponse.body)).not.toContain('private-');
       expect(JSON.stringify(detailResponse.body)).not.toContain('private-');
     } finally {
