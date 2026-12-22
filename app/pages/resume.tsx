@@ -83,7 +83,8 @@ export default function ResumePage({ siteKey }: ResumePageProps) {
       </header>
       <section id="resume-summary" aria-labelledby="summary-heading">
         <h2 id="summary-heading" className={styles.sectionHeading}>Summary</h2>
-        <p>I&apos;m a full-stack developer who builds software for day-to-day operations. My background in mechanical engineering and IT informs how I work with users, from the first conversation through deployment and support.</p>
+        <p>I&apos;m a full-stack developer, and I build software for the people running day-to-day operations. At Hammerton, I modernize shop-floor workflows and automate billing with Python, TypeScript and SQL. I also manage a junior developer and mentor three engineers.</p>
+        <p>I came to software through mechanical engineering (I designed surgical instruments and an optical inspection system for 3D-printed titanium) and five years as an IT manager, so I&apos;m used to taking work from the first conversation with users through deployment and production support. I often watch people work before I choose a fix.</p>
       </section>
       {resume
         ? <ResumeDetails resume={resume} experienceHeadingRef={experienceHeadingRef} />

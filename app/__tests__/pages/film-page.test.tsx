@@ -159,7 +159,7 @@ describe('locked film page', () => {
     const { container } = render(<FilmPage siteKey={siteKey} />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(container.querySelector('#film-summary')).not.toBeNull();
-    expect(container.querySelector('#film-summary p')).toHaveTextContent("I've worked on film and video projects in most of the roles, including writing, directing, camera, editing and sound. I coordinated celebrity interviews for Salt Lake FanX, and several short films I worked on won awards at the Salt Lake 48 Hour Film Project.");
+    expect(container.querySelector('#film-summary p')).toHaveTextContent("I've worked on film and video projects in most of the roles, including writing, directing, camera, editing and sound. I coordinated celebrity interviews for Salt Lake FanX, and multiple short films I worked on won awards at the Salt Lake 48 Hour Film Project.");
     expect(screen.getByRole('region', { name: /film resume/i })).toBeInTheDocument();
     expect(container.querySelector('#film-access h2, #film-access h3')).toBeNull();
     expect(screen.getByRole('link', { name: 'https://www.visnovsky.us' })).toHaveAttribute('href', 'https://www.visnovsky.us');

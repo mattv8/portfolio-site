@@ -291,7 +291,7 @@ export default function FilmPage({ siteKey }: FilmPageProps) {
 
         <section id="film-summary" aria-labelledby="film-summary-heading">
           <h3 id="film-summary-heading">Summary</h3>
-          <p>I&apos;ve worked on film and video projects in most of the roles, including writing, directing, camera, editing and sound. I coordinated celebrity interviews for Salt Lake FanX, and several short films I worked on won awards at the Salt Lake 48 Hour Film Project.</p>
+          <p>I&apos;ve worked on film and video projects in most of the roles, including writing, directing, camera, editing and sound. I coordinated celebrity interviews for Salt Lake FanX, and multiple short films I worked on won awards at the Salt Lake 48 Hour Film Project.</p>
         </section>
 
         {details
