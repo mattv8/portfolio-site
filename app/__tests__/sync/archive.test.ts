@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mergeActivities, readArchive, writeArchive } from '@/sync/archive.ts';
 import { runningArchiveRepository } from '@/lib/running/archive-provider';
-import type { RunningActivityDetail } from '@/types/running';
+import type { RunningActivityDetail, RunningArchiveFile } from '@/types/running';
 
 jest.mock('node:fs/promises', () => {
   const actual = jest.requireActual<typeof import('node:fs/promises')>('node:fs/promises');
@@ -30,6 +30,40 @@ test('replaces closest legacy match, keeps chart and deletes only recent missing
   const result = mergeActivities({ existing, fetched: [activity('gh-1', '2026-01-02T00:00:00Z')], removableSince: '2026-01-01T00:00:00Z' });
   expect(result.map((a) => a.id)).toEqual(['legacy-other', 'gh-1', 'gh-old']);
   expect(result[1].chartData).toEqual(chart);
+});
+
+test('preserves primary telemetry when a pace-only refresh arrives', () => {
+  const base = activity('gh-1', '2026-01-01T00:00:00Z');
+  const chart = { labels: ['start'], elapsedLabels: ['0:00'], heartRate: [120], spo2: [null], temperature: [null] };
+  const pace = { labels: ['0:00'], paceMinPerMile: [10] };
+  const refreshed = { labels: [], elapsedLabels: [], heartRate: [], spo2: [], temperature: [], pace };
+  const result = mergeActivities({ existing: [{ ...base, chartData: chart }], fetched: [{ ...base, chartData: refreshed }], removableSince: null });
+  expect(result[0].chartData).toEqual({ ...chart, pace });
+});
+
+test('preserves pace when a heart-rate-only refresh arrives', () => {
+  const base = activity('gh-1', '2026-01-01T00:00:00Z');
+  const pace = { labels: ['0:00'], paceMinPerMile: [10] };
+  const chart = { labels: ['new'], elapsedLabels: ['0:30'], heartRate: [140], spo2: [null], temperature: [null] };
+  const old = { labels: ['old'], elapsedLabels: ['0:00'], heartRate: [120], spo2: [null], temperature: [null], pace };
+  const result = mergeActivities({ existing: [{ ...base, chartData: old }], fetched: [{ ...base, chartData: chart }], removableSince: null });
+  expect(result[0].chartData).toEqual({ ...chart, pace });
+});
+
+test('preserves stored spo2 and temperature when a heart-rate-only refresh has matching labels', () => {
+  const base = activity('gh-1', '2026-01-01T00:00:00Z');
+  const old = { labels: ['0:00'], elapsedLabels: ['0:00'], heartRate: [120], spo2: [97], temperature: [36.5] };
+  const refreshed = { labels: ['0:00'], elapsedLabels: ['0:00'], heartRate: [125], spo2: [null], temperature: [null] };
+  const result = mergeActivities({ existing: [{ ...base, chartData: old }], fetched: [{ ...base, chartData: refreshed }], removableSince: null });
+  expect(result[0].chartData).toEqual({ ...refreshed, spo2: [97], temperature: [36.5] });
+});
+
+test('does not graft spo2 or temperature when a heart-rate-only refresh has different labels', () => {
+  const base = activity('gh-1', '2026-01-01T00:00:00Z');
+  const old = { labels: ['0:00'], elapsedLabels: ['0:00'], heartRate: [120], spo2: [97], temperature: [36.5] };
+  const refreshed = { labels: ['1:00'], elapsedLabels: ['1:00'], heartRate: [125], spo2: [null], temperature: [null] };
+  const result = mergeActivities({ existing: [{ ...base, chartData: old }], fetched: [{ ...base, chartData: refreshed }], removableSince: null });
+  expect(result[0].chartData).toEqual(refreshed);
 });
 
 test('matches each legacy run once, prefers ids, and deduplicates fetched ids', () => {
@@ -155,6 +189,71 @@ test('reads safely and writes archives compatible with the real provider', async
   } finally {
     if (originalEnv === undefined) delete process.env.RUNNING_ARCHIVE_PATH;
     else process.env.RUNNING_ARCHIVE_PATH = originalEnv;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+function enrichedArchive(): RunningArchiveFile {
+  const base = activity('gh-enriched', '2026-01-01T00:00:00Z');
+  return {
+    schemaVersion: 2, lastCacheDate: '2026-01-01', activities: [{
+      ...base,
+      summary: { ...base.summary, averageHeartRate: 150, steps: 1000, cadenceSpm: 170, elevationGainFeet: 40 },
+      chartData: {
+        labels: ['start', 'end'], elapsedLabels: ['0:00', '1:00'], heartRate: [100, 150],
+        spo2: [null, null], temperature: [null, null],
+        pace: { labels: ['0:00', '1:00'], paceMinPerMile: [null, 10] },
+      },
+      heartRateZones: { lightSeconds: 0, moderateSeconds: 10, vigorousSeconds: 20, peakSeconds: 30 },
+      splits: [{ mile: 1, distanceMeters: 1609.344, durationSeconds: 600, paceMinPerMile: 10, paceFormatted: '10:00', isPartial: false }],
+    }],
+  };
+}
+
+test('round-trips enriched archives through sync and the repository', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'running-archive-'));
+  const file = path.join(dir, 'archive.json');
+  const originalEnv = process.env.RUNNING_ARCHIVE_PATH;
+  try {
+    const archive = enrichedArchive();
+    await writeArchive(file, archive);
+    expect(await readArchive(file)).toEqual(archive);
+    process.env.RUNNING_ARCHIVE_PATH = file;
+    expect(await runningArchiveRepository.get('gh-enriched')).toEqual(archive.activities[0]);
+    const merged = mergeActivities({
+      existing: archive.activities, fetched: [{ ...archive.activities[0], chartData: null }], removableSince: null,
+    });
+    expect(merged[0].chartData).toEqual(archive.activities[0].chartData);
+  } finally {
+    if (originalEnv === undefined) delete process.env.RUNNING_ARCHIVE_PATH;
+    else process.env.RUNNING_ARCHIVE_PATH = originalEnv;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  ['schemaVersion', (a: RunningArchiveFile) => { a.schemaVersion = 0; }],
+  ['unsafe schemaVersion', (a: RunningArchiveFile) => { a.schemaVersion = 9007199254740992; }],
+  ['averageHeartRate', (a: RunningArchiveFile) => { a.activities[0].summary.averageHeartRate = 301; }],
+  ['steps', (a: RunningArchiveFile) => { a.activities[0].summary.steps = -1; }],
+  ['cadenceSpm', (a: RunningArchiveFile) => { a.activities[0].summary.cadenceSpm = 401; }],
+  ['elevationGainFeet', (a: RunningArchiveFile) => { a.activities[0].summary.elevationGainFeet = -1; }],
+  ['elapsedLabels', (a: RunningArchiveFile) => { a.activities[0].chartData!.elapsedLabels = []; }],
+  ['elapsedLabels and heartRate lengths', (a: RunningArchiveFile) => { a.activities[0].chartData!.heartRate = [100]; }],
+  ['pace lengths', (a: RunningArchiveFile) => { a.activities[0].chartData!.pace!.labels = []; }],
+  ['pace value', (a: RunningArchiveFile) => { a.activities[0].chartData!.pace!.paceMinPerMile = [null, 0]; }],
+  ['zone duration', (a: RunningArchiveFile) => { a.activities[0].heartRateZones!.peakSeconds = -1; }],
+  ['split', (a: RunningArchiveFile) => { a.activities[0].splits![0].paceFormatted = '  '; }],
+])('rejects malformed %s on read and write', async (_name, mutate) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'running-archive-'));
+  const file = path.join(dir, 'archive.json');
+  try {
+    const archive = enrichedArchive();
+    mutate(archive);
+    await expect(writeArchive(file, archive)).rejects.toThrow('Invalid running archive');
+    await writeFile(file, JSON.stringify(archive));
+    await expect(readArchive(file)).rejects.toThrow('Invalid running archive');
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

@@ -1,5 +1,5 @@
 import { open, readFile, rename, unlink } from 'node:fs/promises';
-import type { RunningActivityDetail, RunningArchiveFile } from '@/types/running';
+import type { RunningActivityDetail, RunningArchiveFile, RunningChartData } from '@/types/running';
 
 const MAX_MATCH_DIFFERENCE_MS = 60_000;
 
@@ -12,20 +12,61 @@ function hasFields(value: Record<string, unknown>, strings: string[], numbers: s
     numbers.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]));
 }
 
+function isIntegerInRange(value: unknown, min: number, max = Infinity): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+function isPositiveNumber(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isPace(value: unknown): boolean {
+  return value === null || (isRecord(value) && isStringArray(value.labels) &&
+    Array.isArray(value.paceMinPerMile) && value.labels.length === value.paceMinPerMile.length &&
+    value.paceMinPerMile.every((point) => point === null || isPositiveNumber(point)));
+}
+
+function isZones(value: unknown): boolean {
+  return value === null || (isRecord(value) &&
+    ['lightSeconds', 'moderateSeconds', 'vigorousSeconds', 'peakSeconds'].every((key) =>
+      typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0));
+}
+
+function isSplit(value: unknown): boolean {
+  return isRecord(value) && isIntegerInRange(value.mile, 1) &&
+    isPositiveNumber(value.distanceMeters) && isPositiveNumber(value.durationSeconds) &&
+    isPositiveNumber(value.paceMinPerMile) && typeof value.paceFormatted === 'string' &&
+    value.paceFormatted.trim().length > 0 && (value.isPartial === undefined || typeof value.isPartial === 'boolean');
+}
+
 function isActivity(value: unknown): value is RunningActivityDetail {
   if (!isRecord(value) || typeof value.id !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(value.id) ||
       !hasFields(value, ['date', 'time', 'timestamp', 'paceFormatted', 'activityName', 'type'], ['distance', 'duration', 'pace', 'calories']) ||
       !isRecord(value.summary) || !hasFields(value.summary, ['startTime', 'activityDate', 'durationFormatted', 'paceFormatted'],
         ['durationSeconds', 'distanceMeters', 'distanceMiles', 'calories', 'paceMinPerMile'])) return false;
+  const summary = value.summary;
+  if ((summary.averageHeartRate !== undefined && !isIntegerInRange(summary.averageHeartRate, 1, 300)) ||
+      (summary.steps !== undefined && !isIntegerInRange(summary.steps, 0)) ||
+      (summary.cadenceSpm !== undefined && !isIntegerInRange(summary.cadenceSpm, 1, 400)) ||
+      (summary.elevationGainFeet !== undefined && !isIntegerInRange(summary.elevationGainFeet, 0)) ||
+      (value.heartRateZones !== undefined && !isZones(value.heartRateZones)) ||
+      (value.splits !== undefined && (!Array.isArray(value.splits) || !value.splits.every(isSplit)))) return false;
   const chart = value.chartData;
-  return chart === null || (isRecord(chart) && Array.isArray(chart.labels) &&
-    chart.labels.every((label: unknown) => typeof label === 'string') &&
+  return chart === null || (isRecord(chart) && isStringArray(chart.labels) &&
+    (chart.elapsedLabels === undefined || (isStringArray(chart.elapsedLabels) && chart.elapsedLabels.length === chart.labels.length &&
+      Array.isArray(chart.heartRate) && chart.elapsedLabels.length === chart.heartRate.length)) &&
+    (chart.pace === undefined || isPace(chart.pace)) &&
     ['heartRate', 'spo2', 'temperature'].every((key) => Array.isArray(chart[key]) &&
       chart[key].every((point: unknown) => point === null || (typeof point === 'number' && Number.isFinite(point)))));
 }
 
 function validateArchive(value: unknown, requireActivity = false): asserts value is RunningArchiveFile {
   if (!isRecord(value) || typeof value.lastCacheDate !== 'string' || !Array.isArray(value.activities) ||
+      (value.schemaVersion !== undefined && !isIntegerInRange(value.schemaVersion, 1)) ||
       (requireActivity && value.activities.length === 0) || !value.activities.every(isActivity) ||
       new Set(value.activities.map((activity: RunningActivityDetail) => activity.id)).size !== value.activities.length) {
     throw new Error('Invalid running archive');
@@ -82,6 +123,25 @@ function deduplicateFetched(fetched: RunningActivityDetail[]): RunningActivityDe
   return [...byId.values()];
 }
 
+function hasSeries(series: (number | null)[]): boolean {
+  return series.some((value) => value !== null);
+}
+
+function mergeChartData(existingChart: RunningChartData | null, fetchedChart: RunningChartData | null): RunningChartData | null {
+  if (fetchedChart === null) return existingChart;
+  if (existingChart === null) return fetchedChart;
+  const hasPrimarySeries = (chart: RunningChartData) => [chart.heartRate, chart.spo2, chart.temperature].some(hasSeries);
+  const primary = hasPrimarySeries(fetchedChart) || !hasPrimarySeries(existingChart) ? fetchedChart : existingChart;
+  const sameLabels = deepEqual(existingChart.labels, fetchedChart.labels);
+  const keepStored = (key: 'spo2' | 'temperature') =>
+    primary === fetchedChart && sameLabels && !hasSeries(fetchedChart[key]) && hasSeries(existingChart[key])
+      ? existingChart[key] : primary[key];
+  const { labels, heartRate, elapsedLabels } = primary;
+  const pace = fetchedChart.pace != null ? fetchedChart.pace : existingChart.pace;
+  return { labels, heartRate, spo2: keepStored('spo2'), temperature: keepStored('temperature'),
+    ...(elapsedLabels !== undefined && { elapsedLabels }), ...(pace !== undefined && { pace }) };
+}
+
 export function mergeActivities({ existing, fetched, removableSince }: {
   existing: RunningActivityDetail[]; fetched: RunningActivityDetail[]; removableSince: string | null;
 }): RunningActivityDetail[] {
@@ -115,8 +175,8 @@ export function mergeActivities({ existing, fetched, removableSince }: {
   }
   const merged = uniqueFetched.map((activity, index) => {
     const matched = matches.get(index);
-    return matched !== undefined && activity.chartData === null
-      ? { ...activity, chartData: existing[matched].chartData } : activity;
+    return matched !== undefined
+      ? { ...activity, chartData: mergeChartData(existing[matched].chartData, activity.chartData) } : activity;
   });
   existing.forEach((activity, i) => {
     if (used.has(i) || fetchedIds.has(activity.id)) return;

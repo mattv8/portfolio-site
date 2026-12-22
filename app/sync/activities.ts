@@ -1,5 +1,5 @@
-import type { RunningActivityDetail, RunningChartData } from '@/types/running';
-import type { ExercisePoint, HeartRatePoint } from './google-health.ts';
+import type { RunningActivityDetail, RunningChartData, RunningHeartRateZones, RunningPaceSeries, RunningSplit } from '@/types/running';
+import type { DistancePoint, ExercisePoint, HeartRatePoint } from './google-health.ts';
 
 const METERS_PER_MILE = 1609.344;
 const MAX_CHART_POINTS = 600;
@@ -60,6 +60,30 @@ function formattedDuration(seconds: number): string {
   return [Math.floor(rounded / 3600), Math.floor(rounded / 60) % 60, rounded % 60].map((part) => String(part).padStart(2, '0')).join(':');
 }
 
+function parseNonNegInt(value: unknown): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) return undefined;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+function parseNonNegDuration(value: unknown): number | undefined {
+  if (!validDuration(value)) return undefined;
+  const seconds = Number(value.slice(0, -1));
+  return seconds >= 0 ? seconds : undefined;
+}
+
+function formatPace(pace: number): string {
+  const seconds = Math.round(pace * 60);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function formatElapsed(seconds: number): string {
+  const rounded = Math.round(Math.max(0, seconds));
+  const minutes = Math.floor(rounded / 60);
+  const rest = String(rounded % 60).padStart(2, '0');
+  return rounded >= 3600 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
+
 function parseSamples(points: HeartRatePoint[]): { time: number; offset: string; bpm: number }[] {
   return points.flatMap((point) => {
     const sample = point?.heartRate;
@@ -75,18 +99,83 @@ function parseSamples(points: HeartRatePoint[]): { time: number; offset: string;
   }).sort((a, b) => a.time - b.time);
 }
 
-function chartData(points: HeartRatePoint[]): RunningChartData | null {
-  const samples = parseSamples(points);
-  if (!samples.length) return null;
+function paceSeries(points: DistancePoint[], start: number, end: number): RunningPaceSeries | null {
+  const clipped = points.flatMap((point) => {
+    const distance = point?.distance;
+    const startMs = validTime(distance?.interval?.startTime) ? Date.parse(distance.interval.startTime) : NaN;
+    const endMs = validTime(distance?.interval?.endTime) ? Date.parse(distance.interval.endTime) : NaN;
+    const raw = distance?.millimeters;
+    if ((typeof raw !== 'number' && (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw))) ||
+        !Number.isFinite(Number(raw)) || Number(raw) < 0 || !Number.isFinite(startMs) || !Number.isFinite(endMs) ||
+        endMs <= startMs || endMs <= start || startMs >= end) return [];
+    const bucketSeconds = (endMs - startMs) / 1000;
+    const effectiveStart = Math.max(startMs, start);
+    const effectiveSeconds = (Math.min(endMs, end) - effectiveStart) / 1000;
+    if (effectiveSeconds < 1) return [];
+    const distanceMeters = (Number(raw) / 1000) * (effectiveSeconds / bucketSeconds);
+    const pace = effectiveSeconds / 60 / (distanceMeters / METERS_PER_MILE);
+    const rounded = Math.round(pace * 100) / 100;
+    return [{ startMs, effectiveStart, effectiveSeconds, distanceMeters,
+      pause: distanceMeters * 60 / effectiveSeconds < 40 || !Number.isFinite(pace) || pace > 40 || rounded <= 0 }];
+  }).sort((a, b) => a.startMs - b.startMs);
   const labels: string[] = [];
+  const paceMinPerMile: (number | null)[] = [];
+  const bucketSize = Math.ceil(clipped.length / MAX_CHART_POINTS);
+  for (let i = 0; i < clipped.length; i += bucketSize) {
+    const group = clipped.slice(i, i + bucketSize);
+    const moving = group.filter((item) => !item.pause);
+    const seconds = moving.reduce((sum, item) => sum + item.effectiveSeconds, 0);
+    const meters = moving.reduce((sum, item) => sum + item.distanceMeters, 0);
+    const pace = seconds / 60 / (meters / METERS_PER_MILE);
+    const rounded = Math.round(pace * 100) / 100;
+    labels.push(formatElapsed((group[0].effectiveStart - start) / 1000));
+    paceMinPerMile.push(Number.isFinite(pace) && pace <= 40 && rounded > 0 ? rounded : null);
+  }
+  return paceMinPerMile.some((value) => value !== null) ? { labels, paceMinPerMile } : null;
+}
+
+function chartData(samples: ReturnType<typeof parseSamples>, pace: RunningPaceSeries | null, start: number): RunningChartData | null {
+  if (!samples.length && !pace) return null;
+  const labels: string[] = [];
+  const elapsedLabels: string[] = [];
   const heartRate: number[] = [];
   const bucketSize = Math.ceil(samples.length / MAX_CHART_POINTS);
   for (let i = 0; i < samples.length; i += bucketSize) {
     const bucket = samples.slice(i, i + bucketSize);
     labels.push(localParts(new Date(bucket[0].time).toISOString(), bucket[0].offset).time);
+    elapsedLabels.push(formatElapsed((bucket[0].time - start) / 1000));
     heartRate.push(Math.round(bucket.reduce((sum, sample) => sum + sample.bpm, 0) / bucket.length));
   }
-  return { labels, heartRate, spo2: labels.map(() => null), temperature: labels.map(() => null) };
+  return { labels, heartRate, spo2: labels.map(() => null), temperature: labels.map(() => null), elapsedLabels, ...(pace && { pace }) };
+}
+
+function parseZones(value: unknown): RunningHeartRateZones | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const zones = value as Record<string, unknown>;
+  const values = ['lightTime', 'moderateTime', 'vigorousTime', 'peakTime'].map((key) =>
+    Object.hasOwn(zones, key) ? parseNonNegDuration(zones[key]) : 0);
+  if (values.some((item) => item === undefined)) return undefined;
+  const [lightSeconds, moderateSeconds, vigorousSeconds, peakSeconds] = values as number[];
+  return lightSeconds + moderateSeconds + vigorousSeconds + peakSeconds > 0
+    ? { lightSeconds, moderateSeconds, vigorousSeconds, peakSeconds } : undefined;
+}
+
+function parseSplits(value: unknown): RunningSplit[] {
+  if (!Array.isArray(value)) return [];
+  const splits: RunningSplit[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item) || (item.splitType !== undefined && item.splitType !== 'DISTANCE') || !isPlainObject(item.metricsSummary)) continue;
+    const millimeters = item.metricsSummary.distanceMillimeters;
+    if (typeof millimeters !== 'number' || !Number.isFinite(millimeters) || millimeters <= 0) continue;
+    const distanceMeters = millimeters / 1000;
+    const durationSeconds = parseNonNegDuration(item.activeDuration) ??
+      (validTime(item.startTime) && validTime(item.endTime) ? (Date.parse(item.endTime) - Date.parse(item.startTime)) / 1000 : NaN);
+    const paceMinPerMile = durationSeconds / 60 / (distanceMeters / METERS_PER_MILE);
+    if (!(durationSeconds > 0) || !Number.isFinite(paceMinPerMile) || paceMinPerMile <= 0) continue;
+    splits.push({ mile: splits.length + 1, distanceMeters, durationSeconds, paceMinPerMile,
+      paceFormatted: formatPace(paceMinPerMile), ...(distanceMeters < 0.98 * METERS_PER_MILE && { isPartial: true }) });
+  }
+  return splits;
 }
 
 export function isPublishableRun(point: ExercisePoint): boolean {
@@ -98,7 +187,7 @@ export function isPublishableRun(point: ExercisePoint): boolean {
     distance > 0 && duration > 0 && duration / 60 / (distance / METERS_PER_MILE) <= MAX_PACE_MINUTES_PER_MILE;
 }
 
-export function toRunningActivity(point: ExercisePoint, heartRate: HeartRatePoint[]): RunningActivityDetail {
+export function toRunningActivity(point: ExercisePoint, heartRate: HeartRatePoint[], distancePoints: DistancePoint[] = []): RunningActivityDetail {
   validateExercise(point);
   const id = point.dataPointName.match(/(\d+)$/)?.[1];
   if (!id) throw new Error('Exercise point has no numeric id');
@@ -110,14 +199,28 @@ export function toRunningActivity(point: ExercisePoint, heartRate: HeartRatePoin
   const miles = distanceMeters / METERS_PER_MILE;
   const distance = Math.round(miles * 100) / 100;
   const pace = duration / 60 / miles;
-  const paceSeconds = Math.round(pace * 60);
-  const paceFormatted = `${Math.floor(paceSeconds / 60)}:${String(paceSeconds % 60).padStart(2, '0')}`;
+  const paceFormatted = formatPace(pace);
   const calories = Math.round(metricsSummary?.caloriesKcal ?? 0);
   const activityName = exerciseType === 'TREADMILL' ? 'Treadmill run' : 'Run';
+  const samples = parseSamples(heartRate);
+  const specifiedHeartRate = parseNonNegInt(metricsSummary?.averageHeartRateBeatsPerMinute);
+  const averageHeartRate = specifiedHeartRate && specifiedHeartRate <= 300 ? specifiedHeartRate
+    : samples.length ? Math.round(samples.reduce((sum, sample) => sum + sample.bpm, 0) / samples.length) : undefined;
+  const steps = parseNonNegInt(metricsSummary?.steps);
+  const cadence = steps && duration > 0 ? Math.round(steps / (duration / 60)) : 0;
+  const elevation = metricsSummary?.elevationGainMillimeters;
+  const elevationGainFeet = typeof elevation === 'number' && Number.isFinite(elevation) && elevation > 0 ? Math.round(elevation / 304.8) : 0;
+  const heartRateZones = parseZones(metricsSummary?.heartRateZoneDurations);
+  const splits = parseSplits(point.exercise.splits);
+  const start = Date.parse(interval.startTime);
+  const series = paceSeries(distancePoints, start, Date.parse(interval.endTime));
   return {
     id: `gh-${id}`, date, time, timestamp, distance, duration, pace, paceFormatted, activityName, type: activityName, calories,
     summary: { startTime: timestamp, activityDate: date, durationSeconds: duration, durationFormatted: formattedDuration(duration),
-      distanceMeters, distanceMiles: distance, calories, paceMinPerMile: pace, paceFormatted },
-    chartData: chartData(heartRate),
+      distanceMeters, distanceMiles: distance, calories, paceMinPerMile: pace, paceFormatted,
+      ...(averageHeartRate !== undefined && { averageHeartRate }), ...(steps !== undefined && { steps }),
+      ...(cadence >= 1 && cadence <= 400 && { cadenceSpm: cadence }), ...(elevationGainFeet > 0 && { elevationGainFeet }) },
+    chartData: chartData(samples, series, start),
+    ...(heartRateZones && { heartRateZones }), ...(splits.length > 0 && { splits }),
   };
 }

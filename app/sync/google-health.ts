@@ -3,21 +3,55 @@ export interface GoogleHealthCredentials {
   clientSecret: string;
   refreshToken: string;
 }
+export interface ExerciseSplitPoint {
+  startTime?: string;
+  startUtcOffset?: string;
+  endTime?: string;
+  endUtcOffset?: string;
+  activeDuration?: string; // duration string e.g. "520s"
+  metricsSummary?: {
+    distanceMillimeters?: number;
+    averagePaceSecondsPerMeter?: number;
+  };
+  splitType?: string; // e.g. "DISTANCE"
+}
+export interface HeartRateZoneDurationsPoint {
+  lightTime?: string; // duration-s e.g. "300s"
+  moderateTime?: string;
+  vigorousTime?: string;
+  peakTime?: string;
+}
 export interface ExercisePoint {
   dataPointName: string;
   exercise: {
     interval: { startTime: string; startUtcOffset: string; endTime: string; endUtcOffset: string };
     exerciseType: string;
-    metricsSummary?: { caloriesKcal?: number; distanceMillimeters?: number };
+    metricsSummary?: {
+      caloriesKcal?: number;
+      distanceMillimeters?: number;
+      steps?: string | number; // live wire is int-string e.g. "7468"
+      averageHeartRateBeatsPerMinute?: string | number; // live wire is int-string e.g. "150"
+      elevationGainMillimeters?: number; // number (double)
+      activeZoneMinutes?: string | number; // int-string
+      heartRateZoneDurations?: HeartRateZoneDurationsPoint;
+    };
+    splits?: ExerciseSplitPoint[];
     activeDuration?: string;
   };
 }
 export interface HeartRatePoint {
   heartRate: { sampleTime: { physicalTime: string; utcOffset: string }; beatsPerMinute: string };
 }
+export interface DistancePoint {
+  distance: {
+    interval: { startTime: string; startUtcOffset?: string; endTime: string; endUtcOffset?: string };
+    millimeters: string | number; // live wire is int-string e.g. "175000"
+  };
+}
 export interface GoogleHealthClient {
   listExercises(sinceDate?: string): Promise<ExercisePoint[]>;
   listHeartRate(startTime: string, endTime: string): Promise<HeartRatePoint[]>;
+  listDistance(startTime: string, endTime: string): Promise<DistancePoint[]>;
 }
 
 const MAX_ATTEMPTS = 5;
@@ -26,7 +60,13 @@ const EXPIRY_MARGIN_MS = 60_000;
 const MAX_RETRY_AFTER_SECONDS = 60;
 const EXERCISE_PAGE_SIZE = 25;
 const HEART_RATE_PAGE_SIZE = 10000;
+const DISTANCE_PAGE_SIZE = 1000;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function floorToMinuteIso(timestamp: string): string {
+  const ms = Date.parse(timestamp);
+  return Number.isFinite(ms) ? new Date(Math.floor(ms / 60_000) * 60_000).toISOString() : timestamp;
+}
 
 export class GoogleHealthError extends Error {}
 
@@ -150,6 +190,10 @@ export function createGoogleHealthClient(
     listHeartRate: (startTime, endTime) => pages<HeartRatePoint>(
       'heart-rate', HEART_RATE_PAGE_SIZE,
       `heart_rate.sample_time.physical_time >= "${startTime}" AND heart_rate.sample_time.physical_time < "${endTime}"`,
+    ),
+    listDistance: (startTime, endTime) => pages<DistancePoint>(
+      'distance', DISTANCE_PAGE_SIZE,
+      `distance.interval.start_time >= "${floorToMinuteIso(startTime)}" AND distance.interval.start_time < "${endTime}"`,
     ),
   };
 }

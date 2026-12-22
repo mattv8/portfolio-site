@@ -5,6 +5,17 @@ const credentials = { clientId: 'client', clientSecret: 'secret', refreshToken: 
 const json = (body: unknown, status = 200, headers?: HeadersInit) => new Response(JSON.stringify(body), { status, headers });
 
 describe('Google Health client', () => {
+  it('includes the clock-minute bucket containing the start', async () => {
+    const fake = jest.fn()
+      .mockResolvedValueOnce(json({ access_token: 'access', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({ dataPoints: [] }));
+    await createGoogleHealthClient(credentials, { fetch: fake })
+      .listDistance('2026-01-01T02:00:35.500Z', '2026-01-01T02:10:15.000Z');
+    expect(new URL(fake.mock.calls[1][0]).searchParams.get('filter')).toBe(
+      'distance.interval.start_time >= "2026-01-01T02:00:00.000Z" AND distance.interval.start_time < "2026-01-01T02:10:15.000Z"',
+    );
+  });
+
   it('refreshes once and follows pages with the exercise filter', async () => {
     const fake = jest.fn()
       .mockResolvedValueOnce(json({ access_token: 'access', expires_in: 3600 }))
@@ -107,6 +118,50 @@ describe('Google Health client', () => {
     const fake = jest.fn().mockResolvedValueOnce(json({ access_token: 'a', expires_in: 3600 }))
       .mockResolvedValueOnce(json({ dataPoints: points }));
     await expect(createGoogleHealthClient(credentials, { fetch: fake }).listHeartRate('start', 'end')).resolves.toEqual(points);
+  });
+
+  it('lists distance with the page size, exact filter, and page token', async () => {
+    const fake = jest.fn()
+      .mockResolvedValueOnce(json({ access_token: 'a', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({ dataPoints: [{ distance: {} }], nextPageToken: 'next' }))
+      .mockResolvedValueOnce(json({ dataPoints: [{ distance: {} }] }));
+    await expect(createGoogleHealthClient(credentials, { fetch: fake }).listDistance('start', 'end')).resolves.toHaveLength(2);
+    const first = new URL(fake.mock.calls[1][0]);
+    expect(first.searchParams.get('pageSize')).toBe('1000');
+    expect(first.searchParams.get('filter')).toBe('distance.interval.start_time >= "start" AND distance.interval.start_time < "end"');
+    expect(new URL(fake.mock.calls[2][0]).searchParams.get('pageToken')).toBe('next');
+  });
+
+  it('refreshes and retries distance once after unauthorized', async () => {
+    const fake = jest.fn()
+      .mockResolvedValueOnce(json({ access_token: 'first', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({}, 401))
+      .mockResolvedValueOnce(json({ access_token: 'second', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({ dataPoints: [] }));
+    await createGoogleHealthClient(credentials, { fetch: fake }).listDistance('start', 'end');
+    expect(fake).toHaveBeenCalledTimes(4);
+    expect(fake.mock.calls[3][1].headers.Authorization).toBe('Bearer second');
+  });
+
+  it.each([{ error: { status: 'PRIVATE' } }, { dataPoints: 'bad' }, { dataPoints: [], nextPageToken: 5 }])(
+    'rejects malformed distance body %p', async (body) => {
+      const fake = jest.fn().mockResolvedValueOnce(json({ access_token: 'a', expires_in: 3600 }))
+        .mockResolvedValueOnce(json(body));
+      await expect(createGoogleHealthClient(credentials, { fetch: fake }).listDistance('start', 'end')).rejects.toThrow('distance response invalid');
+    },
+  );
+
+  it('rejects a repeated distance page token', async () => {
+    const fake = jest.fn().mockResolvedValueOnce(json({ access_token: 'a', expires_in: 3600 }))
+      .mockImplementation(async () => json({ nextPageToken: 'same' }));
+    await expect(createGoogleHealthClient(credentials, { fetch: fake }).listDistance('start', 'end')).rejects.toThrow('distance repeated page token');
+  });
+
+  it('retains malformed distance points for conversion to skip', async () => {
+    const points = [{ distance: null }, { distance: 'bad' }, { distance: { interval: null } }];
+    const fake = jest.fn().mockResolvedValueOnce(json({ access_token: 'a', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({ dataPoints: points }));
+    await expect(createGoogleHealthClient(credentials, { fetch: fake }).listDistance('start', 'end')).resolves.toEqual(points);
   });
 
   it.each([
