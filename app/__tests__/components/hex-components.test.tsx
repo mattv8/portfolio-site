@@ -243,7 +243,7 @@ test.each(['#FFA533', '#FF5733'])('uses black unshadowed back text on %s', (flip
   const { container } = render(<HexTile id="tile" slot={slot} backContent="Back" flipColor={flipColor} />);
   const back = container.querySelector('.inner-text-flipped') as HTMLElement;
   expect(back.style.color).toBe('black');
-  expect(back.style.textShadow).toBe('none');
+  expect((back.querySelector('[data-hex-text="back"]') as HTMLElement).style.textShadow).toBe('none');
 });
 
 test('animates a spread tile into its landing dialog and cancels pending frames', () => {

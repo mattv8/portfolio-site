@@ -142,8 +142,8 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
   </div>;
   const back = !isLogo && !isSquared && <div className="hex_back" style={{ backgroundColor: flipColor ? rgbToCss(flipColor) : backgroundColor }}>
         <div className="inner-text-flipped"
-          style={{ visibility: showBack ? 'visible' : 'hidden', color: backTextColor, textShadow: backTextColor === 'black' ? 'none' : undefined }}>
-          <div data-hex-text="back">{backContent}</div>
+          style={{ visibility: showBack ? 'visible' : 'hidden', color: backTextColor }}>
+          <div data-hex-text="back" style={{ textShadow: backTextColor === 'black' ? 'none' : undefined }}>{backContent}</div>
         </div>
   </div>;
   const hitArea = <span className="hex_hit_area" aria-hidden="true" style={isInertBackground ? { pointerEvents: 'none' } : undefined} />;

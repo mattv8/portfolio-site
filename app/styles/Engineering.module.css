@@ -18,9 +18,6 @@
 :where(.engineeringRoot) .gridWrapper { position: relative; }
 :where(.engineeringRoot) .grid { position: relative; margin: 0 auto; text-align: center; }
 :where(.engineeringRoot) :global(.hex_inner) { background-position: center; }
-:where(.engineeringRoot) :global(.inner-title span) {
-  color: #fff; background: rgba(0, 0, 0, .78); padding: 5px 8px; text-shadow: none;
-}
 :where(.engineeringRoot) :global(#project-details) { background: #fff; text-align: left; overscroll-behavior: contain; }
 :where(.engineeringRoot) :global(#project-details) > div:first-child { position: sticky; top: 0; z-index: 1; }
 :where(.engineeringRoot) :global(#project-details) h1 { margin: 0; padding: 20px 24px; font-size: 1.25rem; }

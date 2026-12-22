@@ -1,5 +1,6 @@
 /* ****** HEXAGONS ****** */
 .hex {
+	--hex-text-shadow: 0 0 .08em rgb(0 0 0 / .95), 0 .05em .15em rgb(0 0 0 / .9), 0 0 .35em rgb(0 0 0 / .8), 0 0 .7em rgb(0 0 0 / .6);
 	position: absolute;
 	pointer-events: none;
 	display: inline-block;
@@ -37,7 +38,6 @@
 .inner-title {
 	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
 	font-weight: 700;
-	text-shadow: 2px 2px 5px black;
 	text-align: center;
 	color: white;
 	position: absolute;
@@ -54,6 +54,7 @@
 
 .inner-title [data-hex-text],
 .inner-text-flipped [data-hex-text] {
+	text-shadow: var(--hex-text-shadow);
 	text-wrap: balance;
 	text-align: center;
 }
@@ -105,7 +106,6 @@
 	height: 100%;
 	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
 	font-weight: 700;
-	text-shadow: 2px 2px 5px black;
 	text-align: center;
 	color: white;
 	line-height: 1.3;
