@@ -145,7 +145,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
         const route = tile.route;
         return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
           offsetOverride={spread && !isMobile ? computeRadialSpread(slot, logoSlot, 25) : undefined}
-          transitionDurationMs={spreadEngaged ? 1000 : 400} roundedRadius={10} wrapBackText title={tile.title} backContent={tile.text}
+          transitionDurationMs={spreadEngaged ? 1000 : 400} roundedRadius={10} title={tile.title} backContent={tile.text}
           backgroundImage={asset && displayed.ready.has(asset.src) ? asset.src : undefined} backgroundColor={fallbackBackground} flipColor={flipRgb}
           onActivate={() => { void router.push(route); }}
           onMidpointForward={() => prefetch(id, route)} />;

@@ -245,7 +245,7 @@ test('running orange activity uses black text on its back and dialog', async ({ 
   await expect(tile).toHaveClass(/flipped/);
   const back = tile.locator('.inner-text-flipped');
   await expect(back).toHaveCSS('color', 'rgb(0, 0, 0)');
-  await expect(back).toHaveCSS('text-shadow', 'none');
+  await expect(back.locator('[data-hex-text="back"]')).toHaveCSS('text-shadow', 'none');
   await tile.locator('.hex_button').click();
   const dialog = page.locator('#activity-details');
   await expect(dialog).toBeVisible();

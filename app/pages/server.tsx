@@ -80,10 +80,10 @@ export default function ServerPage() {
         return <HexTile key={id} id={`server-${id}`} dataAttributes={{ 'data-server-name': server.host }} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
           roundedRadius={5} title={server.host} backgroundColor={color} flipColor={color}
           extraClassName={server.status === 'running' ? styles.statusRunning : styles.statusStopped}
-          loadState={index < loadedCount ? 'loaded' : 'loading'} wrapBackText={false}
-          backContent={<div>Type: qemu<br />Name: {server.host}<br />Status: {server.status}<br />
+          loadState={index < loadedCount ? 'loaded' : 'loading'}
+          backContent={<>Type: qemu<br />Name: {server.host}<br />Status: {server.status}<br />
             {entry && <>Availability: {(entry.availability * 100).toFixed(2)}%<br /></>}
-            Uptime: {server.uptimeHR}<br />Mem Use: {memPct.toFixed(2)}%<br />Disk Use: {diskPct.toFixed(2)}%</div>}
+            Uptime: {server.uptimeHR}<br />Mem Use: {memPct.toFixed(2)}%<br />Disk Use: {diskPct.toFixed(2)}%</>}
           onActivate={() => { setSquaredTop(window.innerHeight <= layout.containerHeight || layout.isMobile ? `${window.scrollY}px` : '0px'); setSquaredId(id); }} isSquared={squaredId === id} isInertBackground={Boolean(squaredId && squaredId !== id)} squaredMode="metric-morph"
           squaredDimensions={{ width: layout.isMobile ? '100%' : '80%', height: layout.isMobile ? '98vh' : layout.containerHeight, top: squaredTop }}
           squaredContent={<SquaredModalPanel id="server-details" headerBackground={color} headerTextColor="white" title={server.host} onClose={() => setSquaredId(null)}>

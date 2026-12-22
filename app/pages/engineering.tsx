@@ -54,7 +54,7 @@ export default function EngineeringPage() {
             const color = colors[index % colors.length];
             const textColor = getReadableTextColorForRgb(hexToRgbTuple(color) ?? [0, 0, 0]);
             return <HexTile key={id} id={`project-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
-              roundedRadius={5} title={project.title} backContent={project.summary} wrapBackText
+              roundedRadius={5} title={project.title} backContent={project.summary}
               backgroundImage={project.images[0]?.src} backgroundColor={color} flipColor={color}
               href={project.page} linkLabel={project.page ? `${project.title}, full project page` : undefined}
               isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)}

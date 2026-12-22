@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useHexGrid } from '@/hooks/useHexGrid';
+import { useHexTextFit } from '@/hooks/useHexTextFit';
 import type { HexItemDescriptor } from '@/lib/hex-math';
 import type { HexGridSettings, HexLayoutSlot } from '@/types/hex';
 
@@ -27,6 +28,7 @@ export function HexGrid({ id, className, desktopWidth, desktopHeight, settings, 
   const containerRef = useRef<HTMLDivElement>(null);
   const { layout, isMobile, maxCols, spawnReady } = useHexGrid({ items, containerRef, desktopWidth, settings, squaredId, spawnEnabled });
   const { containerHeight, hexWidth, hexHeight, spawnPoint, orderedVisibleIds, slots } = layout;
+  useHexTextFit(containerRef, hexWidth, hexHeight);
   useEffect(() => {
     onLayoutChange?.({ maxCols, containerHeight, isMobile });
   }, [maxCols, containerHeight, isMobile, onLayoutChange]);

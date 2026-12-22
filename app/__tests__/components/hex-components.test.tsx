@@ -94,27 +94,34 @@ test('focus flips; logo activates directly; retry does not activate', () => {
   expect(activate).toHaveBeenCalledTimes(1);
 });
 
-test('tile supports wrapped and centered backs, radius, title scaling and dialog', () => {
-  const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
-  const { container, rerender } = render(<HexTile id="tile" slot={slot} title="Tile" backContent="Back" roundedRadius={10} wrapBackText />);
+test('tile exposes text for fitting and supports radius and dialog', () => {
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} title="Tile" backContent="Back" roundedRadius={10} />);
   expect(container.querySelector('.rounded-10')).toBeInTheDocument();
-  expect(container.querySelector('.hex-wrap-before')).toHaveStyle({ height: '100px' });
-  expect(container.querySelector('.inner-title span')).toHaveStyle({ fontSize: '6.9px' });
+  const title = container.querySelector<HTMLElement>('.inner-title span[data-hex-text="title"]')!;
+  const back = container.querySelector<HTMLElement>('.inner-text-flipped > div[data-hex-text="back"]')!;
+  expect(title).toHaveTextContent('Tile');
+  expect(back).toHaveTextContent('Back');
+  for (const element of [title, back]) {
+    expect(element.style.fontSize).toBe('');
+    expect(element.style.width).toBe('');
+    expect(element).not.toHaveAttribute('data-hex-text-fitted');
+  }
   rerender(<HexTile id="tile" slot={slot} backContent="Back" roundedRadius={5} />);
   expect(container.querySelector('.rounded-5')).toBeInTheDocument();
-  expect(container.querySelector('.no-wrap')).toBeInTheDocument();
   rerender(<HexTile id="tile" slot={slot} isSquared squaredContent={<SquaredModalPanel title="Details" onClose={() => {}}>Content</SquaredModalPanel>} />);
   expect(screen.getByRole('dialog')).toBeInTheDocument();
-  width.mockRestore();
 });
 
-test('title remains shrunk when a fresh title element rerenders', () => {
-  const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+test('tile preserves externally fitted text styles on rerender', () => {
   const { container, rerender } = render(<HexTile id="tile" slot={slot} title={<b>Tile</b>} />);
-  expect(container.querySelector('.inner-title span')).toHaveStyle({ fontSize: '6.9px' });
+  const title = container.querySelector<HTMLElement>('[data-hex-text="title"]')!;
+  title.style.fontSize = '12px';
+  title.style.width = '100px';
+  title.setAttribute('data-hex-text-fitted', '');
   rerender(<HexTile id="tile" slot={slot} title={<b>Tile</b>} />);
-  expect(container.querySelector('.inner-title span')).toHaveStyle({ fontSize: '6.9px' });
-  width.mockRestore();
+  expect(title.style.fontSize).toBe('12px');
+  expect(title.style.width).toBe('100px');
+  expect(title).toHaveAttribute('data-hex-text-fitted');
 });
 
 test('logo hover and focus do not flip and button does not override pointer events', () => {
@@ -128,15 +135,12 @@ test('logo hover and focus do not flip and button does not override pointer even
   expect(container.querySelector('.hex')).not.toHaveClass('flipped');
 });
 
-test('wrapped text uses measured padding and landing transitions omit height', () => {
-  const height = jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
-  const { container, rerender } = render(<HexTile id="tile" slot={slot} wrapBackText backContent="Back" />);
-  expect(container.querySelector('.inner-text-flipped p')).toHaveStyle({ paddingBlock: '30px' });
+test('landing transitions omit height', () => {
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} backContent="Back" />);
   rerender(<HexTile id="tile" slot={slot} isSquared squaredMode="landing-instant" />);
   expect((container.querySelector('.hex') as HTMLElement).style.transition).toBe(
     'left 500ms ease-in-out, top 500ms ease-in-out, width 500ms ease-in-out, translate 500ms ease-in-out',
   );
-  height.mockRestore();
 });
 
 test('untitled panel forces header text color onto dialog root, titled panel does not', () => {
@@ -239,7 +243,7 @@ test.each(['#FFA533', '#FF5733'])('uses black unshadowed back text on %s', (flip
   const { container } = render(<HexTile id="tile" slot={slot} backContent="Back" flipColor={flipColor} />);
   const back = container.querySelector('.inner-text-flipped') as HTMLElement;
   expect(back.style.color).toBe('black');
-  expect(back.style.textShadow).toBe('none');
+  expect((back.querySelector('[data-hex-text="back"]') as HTMLElement).style.textShadow).toBe('none');
 });
 
 test('animates a spread tile into its landing dialog and cancels pending frames', () => {
