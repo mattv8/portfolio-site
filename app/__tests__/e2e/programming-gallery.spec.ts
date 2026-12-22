@@ -10,7 +10,7 @@ async function openProject(page: Page, slug: string) {
 }
 
 for (const { width, height, columns } of [
-  { width: 1440, height: 900, columns: 3 },
+  { width: 1440, height: 900, columns: 4 },
   { width: 768, height: 1024, columns: 2 },
   { width: 375, height: 812, columns: 2 },
 ]) {
@@ -18,7 +18,7 @@ for (const { width, height, columns } of [
     await page.setViewportSize({ width, height });
     await page.goto('/programming');
     const tiles = page.locator('#programming-grid .hex');
-    await expect(tiles).toHaveCount(6);
+    await expect(tiles).toHaveCount(7);
     await expect.poll(() => tiles.evaluateAll(elements =>
       new Set(elements.map(element => (element as HTMLElement).style.left)).size,
     )).toBe(columns);

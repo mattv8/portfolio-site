@@ -18,7 +18,7 @@ async function activate(page: Page, id: string) {
 }
 
 test('home badge appears on every non-root route and returns home', async ({ page }) => {
-  const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/engineering', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
+  const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/programming/machine-vision', '/engineering', '/engineering/optical-inspection', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
   for (const route of routes) {
     await page.goto(route);
     const badge = page.locator('#home-hex-link');
@@ -48,9 +48,13 @@ test('home badge clears primary content on mobile', async ({ page }) => {
     ['/resume', '#resume-content'],
     ['/programming', '#programming-header h1'],
     ['/engineering', '#engineering-grid'],
+    ['/engineering/optical-inspection', '#optical-inspection-sheet'],
+    ['/programming/machine-vision', '#machine-vision-page h1'],
     ['/placeholder', '#placeholder-panel h1'],
   ]) {
     await page.goto(route);
+    await expect(page.locator('#home-hex-link')).toBeVisible();
+    await expect(page.locator(content)).toBeVisible();
     const [badge, primary] = await Promise.all([page.locator('#home-hex-link').boundingBox(), page.locator(content).boundingBox()]);
     expect(badge).not.toBeNull();
     expect(primary).not.toBeNull();

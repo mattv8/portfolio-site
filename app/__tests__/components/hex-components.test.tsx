@@ -41,6 +41,43 @@ test('tile flips on hover and activates after midpoint', () => {
   expect(activate).toHaveBeenCalledTimes(1);
 });
 
+test('link tile flips before allowing navigation', () => {
+  const { container } = render(<HexTile id="tile" slot={slot} href="/project" linkLabel="Project details" backContent="Back" />);
+  const link = screen.getByRole('link', { name: 'Project details' });
+  expect(link).toHaveAttribute('href', '/project');
+  const firstClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+  fireEvent(link, firstClick);
+  expect(firstClick.defaultPrevented).toBe(true);
+  expect(container.querySelector('.hex')).toHaveClass('flipping');
+  act(() => jest.advanceTimersByTime(250));
+  const secondClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+  fireEvent(link, secondClick);
+  expect(secondClick.defaultPrevented).toBe(false);
+});
+
+test.each([{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }])(
+  'link tile preserves modified click defaults: %o', (modifiers) => {
+    const { container } = render(<HexTile id="tile" slot={slot} href="/project" linkLabel="Project details" />);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers });
+    fireEvent(screen.getByRole('link', { name: 'Project details' }), click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(container.querySelector('.hex')).not.toHaveClass('flipping');
+  },
+);
+
+test('link tile responds to focus and blur and supports inert and squared states', () => {
+  const { container, rerender } = render(<HexTile id="tile" slot={slot} href="/project" linkLabel="Project details" />);
+  const link = screen.getByRole('link', { name: 'Project details' });
+  fireEvent.focus(link);
+  expect(container.querySelector('.hex')).toHaveClass('flipping');
+  fireEvent.blur(link);
+  expect(container.querySelector('.hex')).toHaveClass('flip-back');
+  rerender(<HexTile id="tile" slot={slot} href="/project" isInertBackground />);
+  expect(screen.getByRole('link', { hidden: true })).toHaveAttribute('tabindex', '-1');
+  rerender(<HexTile id="tile" slot={slot} href="/project" isSquared />);
+  expect(screen.queryByRole('link', { hidden: true })).not.toBeInTheDocument();
+});
+
 test('focus flips; logo activates directly; retry does not activate', () => {
   const activate = jest.fn();
   const retry = jest.fn();

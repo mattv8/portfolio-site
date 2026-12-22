@@ -208,6 +208,20 @@ test('engineering tile routes to projects and keyboard opens and closes a projec
   await expect(project).toBeFocused();
 });
 
+test('optical inspection tile flips on first tap and navigates on second', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto('/engineering');
+  const tile = page.locator('#project-optical-inspection');
+  const link = tile.getByRole('link', { name: 'Optical inspection, full project page' });
+  await link.tap();
+  await expect(tile).toHaveClass(/flipped/);
+  await expect(page).toHaveURL(/\/engineering$/);
+  await link.tap();
+  await expect(page).toHaveURL(/\/engineering\/optical-inspection$/);
+  await context.close();
+});
+
 test('running orange activity uses black text on its back and dialog', async ({ page }) => {
   const activity = {
     id: 'orange-run', date: '2026-01-01', time: '08:00', timestamp: '2026-01-01T08:00:00Z',
