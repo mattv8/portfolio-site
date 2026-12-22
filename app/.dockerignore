@@ -10,3 +10,4 @@ __tests__
 data/resume.json
 data/film-resume.json
 **/running-archive.json
+data/running/

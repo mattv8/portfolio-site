@@ -79,6 +79,9 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(deployJob.needs).toBe('build-and-push');
   const build = buildJob.steps.find((step: { id?: string }) => step.id === 'image').run;
   expect(build).toContain('docker/dockerfiles/Dockerfile.prod');
+  expect(build).toContain('"$BUILD_CONTEXT/data/running"');
+  expect(build).toContain('.env.sync');
+  expect(build).toContain('data/running/running-archive.json');
   expect(build).toContain('git archive "${GITHUB_SHA}:app" | tar -C "$BUILD_CONTEXT" -xf -');
   expect(build).toMatch(/docker build .* "\$BUILD_CONTEXT"$/m);
   expect(source).toContain('docker/docker-compose.prod.yml');
@@ -128,6 +131,10 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(source).not.toContain('2>/dev/null || true');
   expect(source.indexOf('PREV_IMAGE="$(docker inspect')).toBeLessThan(source.indexOf('mv compose.yaml.next compose.yaml'));
   expect(source).toContain('mv compose.yaml.bak compose.yaml');
+  const rollback = source.slice(source.indexOf('mv compose.yaml.bak compose.yaml'));
+  expect(rollback).toContain('compose up -d; then');
+  expect(rollback).not.toContain('running-sync');
+  expect(source).toContain("name=^portfolio$");
   expect(source).toContain('export PORTFOLIO_IMAGE="$PREV_IMAGE"');
   expect(source.slice(source.indexOf('mv compose.yaml.bak compose.yaml'))).toContain('curl --silent --output /dev/null');
   expect(source).toContain('[ "$recovered" = true ]');
@@ -170,13 +177,62 @@ test('standalone image and compose stacks keep runtime secrets outside the image
   const dockerfile = text('docker/dockerfiles/Dockerfile.prod');
   expect(dockerfile).not.toMatch(/^(?:ARG|ENV)\s+\w*(?:TOKEN|PASSWORD|SECRET|KEY)/im);
   expect(dockerfile).toContain('USER 1001:1001');
-  const prod = yaml('docker/docker-compose.prod.yml').services.portfolio;
+  expect(dockerfile).toContain('COPY --from=builder --chown=nextjs:nextjs /app/sync ./sync');
+  const siteCompose = yaml('docker/docker-compose.prod.yml');
+  const workerCompose = yaml('docker/docker-compose.sync.prod.yml');
+  const prod = siteCompose.services.portfolio;
+  const sync = workerCompose.services['running-sync'];
   const local = yaml('docker-compose.yml').services.portfolio;
+  expect(Object.keys(siteCompose.services)).toEqual(['portfolio']);
+  expect(text('docker/docker-compose.prod.yml')).not.toContain('.env.sync');
+  expect(workerCompose.name).toBe('portfolio-running-sync');
+  expect(Object.keys(workerCompose.services)).toEqual(['running-sync']);
   expect(prod.env_file).toEqual([{ path: '.env', required: false }]);
   expect(prod.volumes).toContain('./data:/app/data:ro');
+  expect(prod.environment.RUNNING_ARCHIVE_PATH).toBe('/app/data/running/running-archive.json');
+  expect(sync.image).toBe(prod.image);
+  expect(sync.env_file).toEqual([{ path: '.env.sync', required: false }]);
+  expect(sync.volumes).toEqual(['./data/running:/data/running']);
+  expect(sync.ports).toBeUndefined();
+  expect(sync.depends_on).toBeUndefined();
+  expect(sync.read_only).toBe(true);
+  expect(sync.cap_drop).toEqual(['ALL']);
+  expect(sync.security_opt).toEqual(['no-new-privileges:true']);
   expect(local.build.context).toBe('./app');
   expect(local.build.dockerfile).toBe('../docker/dockerfiles/Dockerfile.dev');
   expect(local.environment.NODE_ENV).toBe('development');
   expect(local.environment.RUNNING_ARCHIVE_PATH).toBe('/app/__tests__/fixtures/running-archive.sample.json');
   expect(local.volumes).toEqual(expect.arrayContaining(['./app:/app', '/app/node_modules', '/app/.next']));
+});
+
+test('worker failure after readiness is non-fatal and does not leak diagnostics', () => {
+  const steps = yaml('.github/workflows/deploy-production.yml').jobs['deploy-docker2'].steps;
+  const script = steps.find((step: { name?: string }) => step.name === 'Deploy immutable image').run;
+  const dir = mkdtempSync(join(tmpdir(), 'ci-worker-'));
+  try {
+    writeFileSync(join(dir, 'docker'), `#!/bin/sh
+case "$*" in
+  *compose.sync.yaml*) touch "${join(dir, 'worker-called')}"; echo invented-secret-diagnostic >&2; exit 1 ;;
+  *"compose port"*) echo 127.0.0.1:3080 ;;
+esac
+exit 0
+`);
+    writeFileSync(join(dir, 'curl'), '#!/bin/sh\nprintf \'{"status":"ready","release":"test"}\\n200\'\n');
+    writeFileSync(join(dir, 'cosign'), '#!/bin/sh\nexit 0\n');
+    for (const command of ['docker', 'curl', 'cosign']) chmodSync(join(dir, command), 0o755);
+    const result = spawnSync('bash', ['-c', script.replaceAll('/opt/stacks/portfolio', dir)], {
+      cwd: repoRoot,
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GITHUB_WORKSPACE: repoRoot,
+        GITHUB_SHA: 'test', REGISTRY: 'registry', HARBOR_USERNAME: 'user', HARBOR_PASSWORD: 'password',
+        IMAGE_DIGEST: `sha256:${'a'.repeat(64)}` },
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(0);
+    expect(existsSync(join(dir, 'worker-called'))).toBe(true);
+    expect(result.stdout + result.stderr).not.toContain('invented-secret-diagnostic');
+    expect(result.stdout + result.stderr).toContain('::warning::');
+    expect(script.indexOf('docker-compose.sync.prod.yml')).toBeGreaterThan(script.indexOf('b.status==="ready"'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

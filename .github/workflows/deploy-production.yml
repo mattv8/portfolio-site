@@ -49,8 +49,8 @@ jobs:
           BUILD_CONTEXT="$(mktemp -d "${RUNNER_TEMP}/portfolio-build.XXXXXX")"
           trap 'rm -rf -- "$BUILD_CONTEXT"' EXIT
           git archive "${GITHUB_SHA}:app" | tar -C "$BUILD_CONTEXT" -xf -
-          mkdir -p "$BUILD_CONTEXT/data" "$BUILD_CONTEXT/__tests__/fixtures"
-          for file in .env data/resume.json data/film-resume.json data/running-archive.json \
+          mkdir -p "$BUILD_CONTEXT/data/running" "$BUILD_CONTEXT/__tests__/fixtures"
+          for file in .env .env.sync data/resume.json data/film-resume.json data/running-archive.json data/running/running-archive.json \
             __tests__/fixtures/resume.sample.json __tests__/fixtures/film-resume.sample.json \
             __tests__/fixtures/running-archive.sample.json; do
             printf '%s\n' PORTFOLIO_RELEASE_CANARY_6e8c47d2 > "$BUILD_CONTEXT/$file"
@@ -141,6 +141,10 @@ jobs:
                 [ "${RESPONSE##*$'\n'}" = 200 ] &&
                 BODY="${RESPONSE%$'\n'*}" &&
                 printf '%s' "$BODY" | docker exec -i -e EXPECTED_SHA="$GITHUB_SHA" portfolio node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try {const b=JSON.parse(s);process.exit(b.status==="ready" && b.release===process.env.EXPECTED_SHA ? 0 : 1)} catch {process.exit(1)}})'; then
+                if ! { cp "$GITHUB_WORKSPACE/docker/docker-compose.sync.prod.yml" compose.sync.yaml &&
+                  docker compose -f compose.sync.yaml up -d; } >/dev/null 2>&1; then
+                  echo "::warning::Running sync failed to start"
+                fi
                 exit 0
               fi
               sleep 1

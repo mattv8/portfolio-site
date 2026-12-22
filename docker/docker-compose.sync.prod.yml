@@ -1,0 +1,26 @@
+name: portfolio-running-sync
+services:
+  running-sync:
+    image: ${PORTFOLIO_IMAGE:?Set PORTFOLIO_IMAGE to an immutable Harbor digest}
+    container_name: portfolio-running-sync
+    command: ["node", "sync/run.ts"]
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: .env.sync
+        required: false
+    environment:
+      RUNNING_ARCHIVE_PATH: /data/running/running-archive.json
+      SYNC_SUCCESS_PATH: /tmp/last-success
+    volumes:
+      - "./data/running:/data/running"
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "try { const age = Date.now() - require('node:fs').statSync('/tmp/last-success').mtimeMs; process.exit(age >= 0 && age < 86400000 ? 0 : 1); } catch { process.exit(1); }"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 15m

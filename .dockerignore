@@ -5,6 +5,9 @@ app/.next
 .env*
 app/.env*
 data/running-archive.json
+data/running/
+app/data/running/
+docker/data/running/
 data/resume.json
 app/data/resume.json
 data/film-resume.json
