@@ -38,9 +38,10 @@ const activity = (id: string, overrides: Partial<RunningActivityDetail> = {}): R
 });
 const chartData = { labels: ['one', 'two'], heartRate: [100, 120], spo2: [98, 99], temperature: [98, 99] };
 const response = (data: unknown) => ({ ok: true, json: async () => data });
+const originalFetch = global.fetch;
 
 beforeEach(() => { destroy.mockClear(); chart.mockClear(); global.fetch = jest.fn(); });
-afterEach(() => { jest.restoreAllMocks(); });
+afterEach(() => { jest.restoreAllMocks(); global.fetch = originalFetch; });
 
 test('initial load warms details without replacing tiles; cursor appends and ends', async () => {
   const items = Array.from({ length: 18 }, (_, i) => activity(String(i)));
@@ -83,11 +84,37 @@ test('squared activity displays instant cards and disposes telemetry charts', as
   await waitFor(() => expect(resolveDetail).toBeDefined());
   resolveDetail(response({ success: true, data: activity('1', { chartData }) }) as Response);
   await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  const expected = [
+    ['heart-rate-chart', 'Heart Rate', chartData.heartRate, 'bpm'],
+    ['spo2-chart', 'Blood Oxygen', chartData.spo2, '%'],
+    ['temperature-chart', 'Temperature', chartData.temperature, '°F'],
+  ] as const;
+  expected.forEach(([id, label, values, unit], index) => {
+    const [canvas, config] = chart.mock.calls[index];
+    expect(canvas.id).toBe(id);
+    expect(config.data.labels).toEqual(chartData.labels);
+    expect(config.data.datasets).toEqual([expect.objectContaining({ label, data: values })]);
+    expect(config.options.plugins.tooltip.callbacks.label({ dataset: { label }, raw: values[0] }))
+      .toBe(`${label}: ${values[0]} ${unit}`);
+    expect(config.options.scales.y.ticks.callback(values[0])).toBe(`${values[0]} ${unit}`);
+  });
   expect(document.querySelector('#heart-rate-chart')).toBeInTheDocument();
   expect(document.querySelector('#spo2-chart')).toBeInTheDocument();
   expect(document.querySelector('#temperature-chart')).toBeInTheDocument();
   unmount();
   expect(destroy).toHaveBeenCalledTimes(3);
+});
+
+test('omits optional charts when their series are entirely null', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => String(input).includes('?limit=18')
+    ? response({ data: [activity('1')], hasMore: false, nextCursor: null }) as Response
+    : response({ success: true, data: activity('1', { chartData: { ...chartData, spo2: [null, null], temperature: [null, null] } }) }) as Response);
+  render(<RunningPage />);
+  fireEvent.click(within(await screen.findByTestId('activity-1')).getByRole('button'));
+  await waitFor(() => expect(chart).toHaveBeenCalledTimes(1));
+  expect(chart.mock.calls[0][1].data.datasets[0].data).toEqual(chartData.heartRate);
+  expect(document.querySelector('#spo2-chart')).not.toBeInTheDocument();
+  expect(document.querySelector('#temperature-chart')).not.toBeInTheDocument();
 });
 
 test('run activity header uses readable black text on its orange background', async () => {
@@ -120,17 +147,27 @@ test('activity types use legacy colors and pagination errors permit retry', asyn
   const types = ['treadmill run', 'treadmill-run', 'walk', 'bike', 'outdoor bike', 'outdoor-bike', 'hike', 'sport', 'other'];
   const colors = ['#3357FF', '#3357FF', '#33FF57', '#FF33A8', '#FF33A8', '#FF33A8', '#A833FF', '#FFA533', '#CCCCCC'];
   const items = types.map((type, index) => activity(String(index), { type, activityName: type }));
-  jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+  let paginationCalls = 0;
+  const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.includes('?limit=18')) return response({ data: items, hasMore: true, nextCursor: 'next' }) as Response;
-    if (url.includes('?limit=2')) throw new Error('network failure');
+    if (url.includes('?limit=2')) {
+      if (++paginationCalls === 1) throw new Error('network failure');
+      return response({ data: [activity('9')], hasMore: false, nextCursor: null }) as Response;
+    }
     return response({ success: true, data: items[Number(url.split('/').pop())] }) as Response;
   });
   render(<RunningPage />);
   await screen.findByTestId('activity-8');
   colors.forEach((color, index) => expect(screen.getByTestId(`activity-${index}`)).toHaveAttribute('data-color', color));
   fireEvent.click(screen.getByRole('button', { name: 'Load More Activities' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Load More Activities' })).toBeEnabled());
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load more activities');
+  expect(screen.getByTestId('activity-0')).toBeInTheDocument();
+  expect(screen.getByTestId('activity-8')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Load More Activities' }));
+  expect(await screen.findByTestId('activity-9')).toBeInTheDocument();
+  expect(screen.getByTestId('activity-0')).toBeInTheDocument();
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/running?limit=2&cursor=next')).toHaveLength(2);
 });
 
 test('load more server error shows transient alert and keeps tiles', async () => {

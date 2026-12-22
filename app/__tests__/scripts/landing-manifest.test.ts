@@ -1,12 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
-import type { LandingCategory } from '@/types/hex';
+import { LANDING_CATEGORIES } from '@/types/hex';
 
-const categories: LandingCategory[] = [
-  'server', 'resume', 'programming', 'film', 'livestreaming', 'engineering',
-];
+const categories = LANDING_CATEGORIES;
+
+test('generated categories match the public landing categories', () => {
+  expect(Object.keys(LANDING_MANIFEST.categories).sort()).toEqual([...LANDING_CATEGORIES].sort());
+  const script = readFileSync(path.join(process.cwd(), 'scripts/build-landing-manifest.mjs'), 'utf8');
+  const declaration = script.match(/const categories = \[([^\]]+)\];/);
+  expect(declaration).not.toBeNull();
+  const generatedCategories = [...declaration![1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  expect(generatedCategories.sort()).toEqual([...LANDING_CATEGORIES].sort());
+});
 
 test('contains all landing images with their generated formats and RGB palettes', () => {
   let total = 0;

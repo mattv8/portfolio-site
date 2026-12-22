@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import Router, { useRouter } from 'next/router';
 import AppShell from '@/components/layout/AppShell';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 
 jest.mock('next/router', () => ({
   __esModule: true,
@@ -11,6 +11,7 @@ jest.mock('next/router', () => ({
 
 type Handler = (url: string, options: { shallow: boolean }) => void;
 const handlers: Record<string, Handler> = {};
+const scrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
 let popHandler: () => boolean;
 const router = {
   pathname: '/',
@@ -50,6 +51,8 @@ test('keeps its fade timer across fresh router objects and moves the badge with 
 });
 
 afterEach(() => {
+  if (scrollYDescriptor) Object.defineProperty(window, 'scrollY', scrollYDescriptor);
+  else Reflect.deleteProperty(window, 'scrollY');
   jest.restoreAllMocks();
   jest.useRealTimers();
 });

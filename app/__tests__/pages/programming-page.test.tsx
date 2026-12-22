@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import fs from 'fs';
 import path from 'path';
+import { assertScopedCssModule } from '@/__tests__/support/css-isolation';
 import ProgrammingPage from '@/pages/programming';
 import type { HexGridProps } from '@/components/hex/HexGrid';
 import type { HexTileProps } from '@/components/hex/HexTile';
@@ -13,7 +13,7 @@ jest.mock('@/components/hex/HexGrid', () => ({
   HexGrid: (props: HexGridProps) => {
     const layout = computeHexGridLayout(props.items, props.desktopWidth, false, props.settings);
     return <div id={props.id}>{props.items.map(({ id }) => props.renderTile({
-      id, slot: layout.slots[id], isMobile: false, hexWidth: 275, hexHeight: 238,
+      id, slot: layout.slots[id], isMobile: false,
       spawnPoint: layout.spawnPoint, spawnReady: true,
     }))}</div>;
   },
@@ -104,7 +104,5 @@ test.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])('modified arrows with %s
 });
 
 test('styles are scoped to the programming root', () => {
-  const css = fs.readFileSync(path.join(process.cwd(), 'styles', 'Programming.module.css'), 'utf8');
-  const selectors = css.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('@') && !line.startsWith('}'));
-  expect(selectors.every((selector) => selector.startsWith(':where(.programmingRoot)'))).toBe(true);
+  assertScopedCssModule(path.join(process.cwd(), 'styles', 'Programming.module.css'), ':where(.programmingRoot)');
 });

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ResumeGate, { type TurnstileOptions } from '@/components/resume/ResumeGate';
+import ResumeGate from '@/components/resume/ResumeGate';
+import { lastOptions, makeTurnstile, response, type FakeTurnstile } from '@/__tests__/support/turnstile-test-helpers';
 import ResumePage from '@/pages/resume';
 import type { FullResume } from '@/types/resume';
 import fixture from '../fixtures/resume.sample.json';
@@ -14,21 +15,16 @@ const unavailableText = "The full resume isn't available right now.";
 const originalFetch = global.fetch;
 const fetchMock = jest.fn();
 
-function response(status: number, body?: unknown) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
-}
-
-function makeTurnstile() {
-  return {
-    render: jest.fn<string, [HTMLElement, TurnstileOptions]>(() => 'widget-1'),
-    remove: jest.fn(),
-  };
-}
-
-type FakeTurnstile = ReturnType<typeof makeTurnstile>;
-
-function lastOptions(turnstile: FakeTurnstile) {
-  return turnstile.render.mock.calls.at(-1)![1];
+function gate(props: Partial<React.ComponentProps<typeof ResumeGate>> = {}) {
+  return (
+    <ResumeGate
+      document="personal"
+      classNames={{ access: 'access', accessButton: 'accessButton' }}
+      siteKey={siteKey}
+      onUnlock={jest.fn()}
+      {...props}
+    />
+  );
 }
 
 function scriptElement() {
@@ -156,7 +152,7 @@ describe('unlocked page', () => {
 describe('ResumeGate', () => {
   test('stays idle until the visitor asks, without loading the widget', async () => {
     const turnstile = makeTurnstile();
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     expect(screen.getByRole('button', { name: 'View full resume' })).toBeInTheDocument();
     expect(scriptElement()).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -165,9 +161,9 @@ describe('ResumeGate', () => {
 
   test('inserts the canonical script once and renders the managed widget with retry disabled', async () => {
     const turnstile = makeTurnstile();
-    const { rerender } = render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    const { rerender } = render(gate());
     await startCheck();
-    rerender(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    rerender(gate());
     expect(document.querySelectorAll(`script[src="${widgetScript}"]`)).toHaveLength(1);
     await loadScript(turnstile);
     expect(turnstile.render).toHaveBeenCalledTimes(1);
@@ -185,7 +181,7 @@ describe('ResumeGate', () => {
   test('reuses an already available window.turnstile without inserting a script', async () => {
     const turnstile = makeTurnstile();
     window.turnstile = turnstile;
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(1));
     expect(scriptElement()).toBeNull();
@@ -206,7 +202,7 @@ describe('ResumeGate', () => {
   test('posts one token to the resume endpoint and reports the returned details', async () => {
     const turnstile = makeTurnstile();
     const onUnlock = jest.fn();
-    render(<ResumeGate siteKey={siteKey} onUnlock={onUnlock} />);
+    render(gate({ onUnlock }));
     await startCheck();
     await loadScript(turnstile);
     sendToken(turnstile);
@@ -226,7 +222,7 @@ describe('ResumeGate', () => {
     fetchMock.mockReturnValue(new Promise<Response>((resolve) => {
       resolveRequest = resolve;
     }));
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await loadScript(turnstile);
     const options = lastOptions(turnstile);
@@ -258,7 +254,7 @@ describe('ResumeGate', () => {
   test('a rejected check removes the widget, then Try again renders a new one', async () => {
     const turnstile = makeTurnstile();
     fetchMock.mockResolvedValue(response(403, { error: 'Verification rejected' }));
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await loadScript(turnstile);
     const loadedScript = scriptElement();
@@ -277,7 +273,7 @@ describe('ResumeGate', () => {
 
   test('a widget error removes that widget and retries with a new one, ignoring its old callbacks', async () => {
     const turnstile = makeTurnstile();
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await loadScript(turnstile);
     const firstOptions = lastOptions(turnstile);
@@ -292,7 +288,7 @@ describe('ResumeGate', () => {
 
   test('uses distinct copy for expiry and for a timed-out challenge', async () => {
     const turnstile = makeTurnstile();
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await loadScript(turnstile);
     act(() => lastOptions(turnstile)['expired-callback']());
@@ -303,7 +299,7 @@ describe('ResumeGate', () => {
   });
 
   test('retries a failed script download with a new network request', async () => {
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     const first = scriptElement()!;
     await act(async () => {
@@ -321,7 +317,7 @@ describe('ResumeGate', () => {
   });
 
   test('treats a script that loads without defining turnstile as unavailable', async () => {
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await act(async () => {
       scriptElement()!.dispatchEvent(new Event('load'));
@@ -332,7 +328,7 @@ describe('ResumeGate', () => {
 
   test('gives up on a stalled script download after ten seconds', async () => {
     jest.useFakeTimers();
-    render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    render(gate());
     await startCheck();
     await act(async () => {
       jest.advanceTimersByTime(10000);
@@ -342,7 +338,7 @@ describe('ResumeGate', () => {
   });
 
   test('shows unavailable without a button or script when the site key is missing', async () => {
-    render(<ResumeGate siteKey="" onUnlock={jest.fn()} />);
+    render(gate({ siteKey: '' }));
     expect(screen.getByText(unavailableText)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(scriptElement()).toBeNull();
@@ -350,7 +346,7 @@ describe('ResumeGate', () => {
   });
 
   test('server-renders a noscript fallback that hides the dead control', async () => {
-    const html = renderToStaticMarkup(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    const html = renderToStaticMarkup(gate());
     expect(html).toContain('View full resume');
     expect(html).toContain('<noscript>');
     expect(html).toContain('#resume-access-button { display: none; }');
@@ -359,14 +355,14 @@ describe('ResumeGate', () => {
 
   test('removes the widget and cancels a pending script on unmount, ignoring late callbacks', async () => {
     const turnstile = makeTurnstile();
-    const { unmount } = render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    const { unmount } = render(gate());
     await startCheck();
     const pending = scriptElement()!;
     unmount();
     expect(pending.isConnected).toBe(false);
 
     const mounted = makeTurnstile();
-    const second = render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+    const second = render(gate());
     await startCheck();
     await loadScript(mounted);
     const options = lastOptions(mounted);
@@ -381,7 +377,7 @@ describe('ResumeGate', () => {
 async function installAndStart() {
   const turnstile = makeTurnstile();
   window.turnstile = turnstile;
-  render(<ResumeGate siteKey={siteKey} onUnlock={jest.fn()} />);
+  render(gate());
   await startCheck();
   return turnstile;
 }

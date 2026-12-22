@@ -115,27 +115,36 @@ test.each(['build-and-push', 'deploy-docker2'])('failed credential isolation nev
   const workflow = yaml('.github/workflows/deploy-production.yml');
   const steps = workflow.jobs[jobName].steps;
   const isolate = steps.find((step: { name?: string }) => step.name === 'Isolate Docker credentials').run;
-  const operation = steps.find((step: { name?: string }) =>
-    step.name === (jobName === 'build-and-push' ? 'Build and push' : 'Deploy immutable image')).run;
   const dir = mkdtempSync(join(tmpdir(), 'ci-contract-'));
   try {
-    writeFileSync(join(dir, 'mktemp'), '#!/bin/sh\nexit 1\n');
-    writeFileSync(join(dir, 'docker'), `#!/bin/sh\ntouch "${join(dir, 'docker-called')}"\n`);
+    writeFileSync(join(dir, 'mktemp'), `#!/bin/sh\ntouch "${join(dir, 'mktemp-called')}"\nexit 42\n`);
     chmodSync(join(dir, 'mktemp'), 0o755);
-    chmodSync(join(dir, 'docker'), 0o755);
-    const result = spawnSync('bash', ['-c', `${isolate}\n${operation}`], {
+    const result = spawnSync('bash', ['-e', '-c', isolate], {
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, GITHUB_ENV: join(dir, 'env'),
         GITHUB_SHA: 'test', REGISTRY: 'registry', HARBOR_USERNAME: 'user', HARBOR_PASSWORD: 'password',
         IMAGE_DIGEST: `sha256:${'a'.repeat(64)}` },
     });
-    expect(result.status).not.toBe(0);
-    expect(existsSync(join(dir, 'docker-called'))).toBe(false);
+    expect(result.error).toBeUndefined();
+    expect(result.signal).toBeNull();
+    expect(result.status).toBe(42);
+    expect(existsSync(join(dir, 'mktemp-called'))).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
+test.each(['build-and-push', 'deploy-docker2'])('downstream deployment work uses the default success gate in %s', (jobName) => {
+  const steps = yaml('.github/workflows/deploy-production.yml').jobs[jobName].steps;
+  const isolationIndex = steps.findIndex((step: { name?: string }) => step.name === 'Isolate Docker credentials');
+  const operationIndex = steps.findIndex((step: { name?: string }) =>
+    step.name === (jobName === 'build-and-push' ? 'Build and push' : 'Deploy immutable image'));
+  expect(isolationIndex).toBeGreaterThanOrEqual(0);
+  expect(operationIndex).toBeGreaterThan(isolationIndex);
+  expect(steps[operationIndex].if).toBeUndefined();
+});
+
 test('standalone image and compose stacks keep runtime secrets outside the image', () => {
+  expect(text('app/.dockerignore').split(/\r?\n/)).toContain('**/running-archive.json');
   const dockerfile = text('docker/dockerfiles/Dockerfile.prod');
   expect(dockerfile).not.toMatch(/^(?:ARG|ENV)\s+\w*(?:TOKEN|PASSWORD|SECRET|KEY)/im);
   expect(dockerfile).toContain('USER 1001:1001');

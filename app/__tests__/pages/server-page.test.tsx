@@ -3,7 +3,7 @@ import ServerPage from '@/pages/server';
 import { ServerMetricsCharts } from '@/components/charts/ServerMetricsCharts';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import postcss from 'postcss';
+import { assertScopedCssModule } from '@/__tests__/support/css-isolation';
 
 const destroy = jest.fn();
 const chart = jest.fn().mockImplementation(() => ({ destroy }));
@@ -27,8 +27,9 @@ const servers = [
   { host: 'beta', status: 'stopped', mem: 1, maxmem: 2, disk: 1, maxdisk: 2, uptimeHR: '' },
 ];
 const response = (data: unknown) => ({ ok: true, json: async () => ({ success: true, data }) });
+const originalFetch = global.fetch;
 
-afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); chart.mockClear(); destroy.mockClear(); });
+afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); global.fetch = originalFetch; chart.mockClear(); destroy.mockClear(); });
 
 test('renders live tiles before availability and inserts it silently', async () => {
   let resolveAvailability!: (value: unknown) => void;
@@ -57,15 +58,56 @@ test('squares a server with a pending availability spinner', async () => {
 
 test('destroys all charts and aborts the chart request on unmount', async () => {
   let signal!: AbortSignal;
+  const timestamps = ['2000-01-01T10:00:00', '2000-01-02T15:30:45'];
+  const data = {
+    cpu: [{ timestamp: timestamps[0], value: 12 }, { timestamp: timestamps[1], value: 34 }],
+    mempercent: [{ timestamp: timestamps[0], value: 0.21 }, { timestamp: timestamps[1], value: 0.45 }],
+    diskpercent: [{ timestamp: timestamps[0], value: 0.67 }, { timestamp: timestamps[1], value: 0.89 }],
+  };
   global.fetch = jest.fn((_url, options) => {
     signal = options.signal;
-    return Promise.resolve(response({ cpu: [], mempercent: [], diskpercent: [] }));
+    return Promise.resolve(response(data));
   }) as jest.Mock;
   const { unmount } = render(<ServerMetricsCharts host="chart-host" />);
   await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  (['cpu', 'mempercent', 'diskpercent'] as const).forEach((key, index) => {
+    const [canvas, config] = chart.mock.calls[index];
+    expect(canvas.id).toBe(`dash-chart-${key}`);
+    expect(config.data.labels).toEqual(['2000-01-01 10:00:00 AM', '2000-01-02 03:30:45 PM']);
+    expect(config.data.datasets).toEqual([expect.objectContaining({ label: key, data: data[key].map((point) => point.value) })]);
+    const expected = key === 'cpu' ? '12' : key === 'mempercent' ? '21.00%' : '67.00%';
+    expect(config.options.plugins.tooltip.callbacks.label({ dataset: { label: key }, raw: data[key][0].value }))
+      .toBe(`${key}: ${expected}`);
+    expect(String(config.options.scales.y.ticks.callback(data[key][0].value))).toBe(expected);
+  });
   unmount();
   expect(destroy).toHaveBeenCalledTimes(3);
   expect(signal.aborted).toBe(true);
+});
+
+test('shows chart failure', async () => {
+  global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+  const { container } = render(<ServerMetricsCharts host="error-host" />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chart Data Unavailable');
+  expect(container.querySelector('[data-chart-error]')).toBeInTheDocument();
+  expect(chart).not.toHaveBeenCalled();
+});
+
+test('ignores an earlier host response after switching hosts', async () => {
+  let resolveAlpha!: (value: unknown) => void;
+  const alpha = new Promise((resolve) => { resolveAlpha = resolve; });
+  const series = (value: number) => ({
+    cpu: [{ timestamp: '2000-01-01T10:00:00', value }],
+    mempercent: [{ timestamp: '2000-01-01T10:00:00', value }],
+    diskpercent: [{ timestamp: '2000-01-01T10:00:00', value }],
+  });
+  global.fetch = jest.fn((url) => String(url).includes('late-alpha') ? alpha : Promise.resolve(response(series(2)))) as jest.Mock;
+  const { rerender } = render(<ServerMetricsCharts host="late-alpha" />);
+  rerender(<ServerMetricsCharts host="current-beta" />);
+  await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  expect(chart.mock.calls.map(([, config]) => config.data.datasets[0].data)).toEqual([[2], [2], [2]]);
+  await act(async () => resolveAlpha(response(series(1))));
+  expect(chart).toHaveBeenCalledTimes(3);
 });
 
 test('aborts a pending chart fetch on close', () => {
@@ -129,7 +171,6 @@ test('chart cache expires after one minute', async () => {
 test('server selectors are scoped and do not define a running class', () => {
   const css = readFileSync(join(process.cwd(), 'styles/Server.module.css'), 'utf8');
   expect(css).not.toMatch(/(^|[\s,>])\.running\b/);
-  postcss.parse(css).walkRules((rule) => {
-    expect(rule.selector === '.serverRoot' || rule.selector.startsWith(':where(.serverRoot)')).toBe(true);
-  });
+  // The module has one direct root declaration as well as :where-scoped rules.
+  assertScopedCssModule(join(process.cwd(), 'styles/Server.module.css'), ':where(.serverRoot)', ['.serverRoot']);
 });

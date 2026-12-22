@@ -1,37 +1,30 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-import { readFile } from 'node:fs/promises';
+import type { NextApiRequest } from 'next';
+import { createResponse, expectPrivateNoStore, mockUtf8ReadFile, saveEnvironment } from '../support/resume-api-test-helpers';
 import sample from '../fixtures/resume.sample.json';
 import handler, { config } from '@/pages/api/resume';
 
 jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }));
 
-const file = jest.mocked(readFile);
-const originalEnv = process.env;
-const originalFetch = global.fetch;
+const file = mockUtf8ReadFile();
+const environment = saveEnvironment();
 const fetchMock = jest.fn();
 let diagnostics: jest.SpyInstance;
 
 async function invoke(body: unknown = { token: 'valid' }, method = 'POST', contentType = 'application/json') {
-  const result: { status?: number; body?: unknown; headers: Record<string, string> } = { headers: {} };
-  const response = {
-    setHeader(name: string, value: string) { result.headers[name.toLowerCase()] = value; return response; },
-    status(status: number) { result.status = status; return response; },
-    json(value: unknown) { result.body = value; return response; },
-  };
-  await handler({ method, body, headers: { 'content-type': contentType } } as NextApiRequest, response as unknown as NextApiResponse);
-  expect(result.headers['cache-control']).toBe('private, no-store');
+  const { result, response } = createResponse();
+  await handler({ method, body, headers: { 'content-type': contentType } } as NextApiRequest, response);
+  expectPrivateNoStore(result.headers);
   return result;
 }
 
 beforeEach(() => {
   diagnostics = jest.spyOn(console, 'error').mockImplementation(() => {});
-  process.env = { ...originalEnv, TURNSTILE_SECRET_KEY: 'secret', TURNSTILE_ALLOWED_HOSTNAMES: 'example.test, other.test', RESUME_DATA_PATH: '/private/resume.json' };
+  environment.reset({ TURNSTILE_SECRET_KEY: 'secret', TURNSTILE_ALLOWED_HOSTNAMES: 'example.test, other.test', RESUME_DATA_PATH: '/private/resume.json' });
   global.fetch = fetchMock;
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, action: 'view_resume', hostname: 'example.test' }) });
-  file.mockReset().mockResolvedValue(JSON.stringify(sample) as never);
+  file.mockReset().mockResolvedValue(JSON.stringify(sample));
 });
-afterEach(() => { diagnostics.mockRestore(); });
-afterAll(() => { process.env = originalEnv; global.fetch = originalFetch; });
+afterEach(() => { diagnostics.mockRestore(); environment.restore(); });
 
 test('releases validated data only after verification', async () => {
   expect(await invoke()).toMatchObject({ status: 200, body: { data: sample } });
@@ -87,12 +80,36 @@ test.each([{}, { success: 'true' }, { success: true }, { success: false, 'error-
   },
 );
 
-test.each(['network', 'http', 'parse', 'timeout'])('handles provider %s failure', async (failure) => {
+test.each(['network', 'http', 'parse'])('handles provider %s failure', async (failure) => {
   if (failure === 'http') fetchMock.mockResolvedValue({ ok: false });
   else if (failure === 'parse') fetchMock.mockResolvedValue({ ok: true, json: async () => { throw new Error('parse'); } });
   else fetchMock.mockRejectedValue(new Error(failure));
   expect((await invoke()).status).toBe(503);
   expect(file).not.toHaveBeenCalled();
+});
+
+test('handles provider timeout', async () => {
+  const controller = new AbortController();
+  const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+  try {
+    let fetchStarted!: () => void;
+    const started = new Promise<void>((resolve) => { fetchStarted = resolve; });
+    fetchMock.mockImplementation((_url, options: RequestInit) => {
+      fetchStarted();
+      return new Promise((_resolve, reject) => {
+        options.signal!.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+    });
+    const pending = invoke();
+    await started;
+    expect(timeout).toHaveBeenCalledWith(5000);
+    expect(fetchMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ signal: controller.signal }));
+    controller.abort();
+    expect((await pending).status).toBe(503);
+    expect(file).not.toHaveBeenCalled();
+  } finally {
+    timeout.mockRestore();
+  }
 });
 
 test.each(['TURNSTILE_SECRET_KEY', 'TURNSTILE_ALLOWED_HOSTNAMES', 'RESUME_DATA_PATH'])('handles missing %s', async (key) => {
@@ -126,12 +143,12 @@ test.each([
   { ...sample, projectGroups: [{ name: 'x', projects: [{ ...sample.projectGroups[0].projects[0], url: 'http://example.test' }] }] },
   { ...sample, extra: 'private' },
 ])('rejects invalid or unexpected data %#', async (data) => {
-  file.mockResolvedValue(JSON.stringify(data) as never);
+  file.mockResolvedValue(JSON.stringify(data));
   expect((await invoke()).status).toBe(503);
 });
 
 test('rejects duplicate IDs across rendered entries', async () => {
-  file.mockResolvedValue(JSON.stringify({ ...sample, jobs: [sample.jobs[0], sample.jobs[0]] }) as never);
+  file.mockResolvedValue(JSON.stringify({ ...sample, jobs: [sample.jobs[0], sample.jobs[0]] }));
   expect((await invoke()).status).toBe(503);
 });
 
@@ -140,11 +157,11 @@ test.each([
   { ...sample, projectGroups: [{ ...sample.projectGroups[0], projects: [{ ...sample.projectGroups[0].projects[0], id: 'job-one-bullets' }] }] },
   { ...sample, education: { ...sample.education, id: 'resume-education' } },
 ])('rejects IDs outside their entry namespace %#', async (data) => {
-  file.mockResolvedValue(JSON.stringify(data) as never);
+  file.mockResolvedValue(JSON.stringify(data));
   expect((await invoke()).status).toBe(503);
 });
 
 test('rejects control characters in email', async () => {
-  file.mockResolvedValue(JSON.stringify({ ...sample, contactEmail: 'person\u0000@example.test' }) as never);
+  file.mockResolvedValue(JSON.stringify({ ...sample, contactEmail: 'person\u0000@example.test' }));
   expect((await invoke()).status).toBe(503);
 });
