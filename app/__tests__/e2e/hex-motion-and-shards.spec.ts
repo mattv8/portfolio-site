@@ -1,24 +1,30 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
+import { activateHexTile, defaultServers, serverAvailability, serverChart, stubServers, waitForStableBox } from './support/hex';
 
-async function flipAndActivate(page: Page, selector: string) {
-  const tile = page.locator(selector);
-  await tile.locator('button.hex_button').hover();
-  await expect(tile).toHaveClass(/flipped/);
-  await tile.locator('button.hex_button').click();
+async function expectColoredCanvases(canvases: Locator) {
+  await expect(canvases.first()).toBeVisible();
+  const count = await canvases.count();
+  expect(count).toBeGreaterThan(0);
+  await expect.poll(() => canvases.evaluateAll((elements: HTMLCanvasElement[]) => elements.map(canvas => {
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let index = 0; index < data.length; index += 4) {
+      const [r, g, b, a] = [data[index], data[index + 1], data[index + 2], data[index + 3]];
+      if (a > 0 && Math.max(r, g, b) - Math.min(r, g, b) > 20) return true;
+    }
+    return false;
+  }))).toEqual(Array.from({ length: count }, () => true));
 }
 
 test('edge hover stays flipped with perspective and settles after leaving', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const tile = page.locator('#resume');
-  await page.waitForTimeout(600);
+  await waitForStableBox(tile);
   const box = (await tile.boundingBox())!;
   await page.mouse.move(box.x + 35, box.y + box.height / 2);
-  await page.waitForTimeout(650);
-  for (let sample = 0; sample < 5; sample++) {
-    await expect(tile).toHaveClass(/flipped/);
-    await page.waitForTimeout(100);
-  }
+  await expect(tile).toHaveClass(/flipped/);
+  await waitForStableBox(tile.locator('.hex_flipper'));
+  await expect(tile).toHaveClass(/flipped/);
   expect(await tile.locator('.hex_flipper').evaluate(element => getComputedStyle(element).transform)).toContain('matrix3d');
   await page.mouse.move(0, 0);
   await expect(tile).not.toHaveClass(/flipped|flipping|flip-back/, { timeout: 3000 });
@@ -29,12 +35,13 @@ test('hovering the logo-facing edge flips each tile once while the grid spreads'
   const edgeInset = 8;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.waitForTimeout(600);
+  await waitForStableBox(page.locator('#logo'));
   const logo = (await page.locator('#logo').boundingBox())!;
   for (const id of ['server', 'resume', 'programming', 'film', 'livestreaming', 'engineering']) {
     await page.mouse.move(2, 2);
-    await page.waitForTimeout(1200);
     const tile = page.locator(`#${id}`);
+    await expect(tile).not.toHaveClass(/flipped|flipping|flip-back/);
+    await waitForStableBox(tile);
     const box = (await tile.boundingBox())!;
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const towardLogo = Math.atan2(logo.y + logo.height / 2 - center.y, logo.x + logo.width / 2 - center.x);
@@ -61,7 +68,7 @@ test('flip and crossfade still animate when the OS prefers reduced motion', asyn
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.waitForTimeout(600);
+  await waitForStableBox(page.locator('#film'));
   await page.locator('#film .hex_button').hover();
   const flipper = page.locator('#film .hex_flipper');
   await expect(page.locator('#film')).toHaveClass(/flipped/);
@@ -158,28 +165,22 @@ test('stalled landing images show fallbacks and appear when they finish', async 
   await expect(face).toHaveCSS('background-image', /\/assets\/images\/landing\//);
 });
 
-test('titled and untitled dialogs have upper-right icon controls and close on outside click', async ({ page }) => {
+test('server dialog has an upper-right icon control and closes on outside click', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route('**/api/servers**', async route => {
-    const server = { host: 'Atlas', status: 'running', cpu: 0.2, mem: 4, maxmem: 8, disk: 40, maxdisk: 100, uptime: 86400, uptimeHR: '1d 0h 0m' };
-    const pathname = new URL(route.request().url()).pathname;
-    const data = pathname.endsWith('/availability') ? {} : pathname.endsWith('/chart') ? { cpu: [], mempercent: [], diskpercent: [] } : { servers: [server], source: 'sample' };
-    await route.fulfill({ json: { success: true, data } });
-  });
+  await stubServers(page);
   async function checkClose(panelSelector: string) {
     const panel = page.locator(panelSelector);
     const close = panel.locator('button[aria-label="Close panel"]');
     await expect(close.locator('svg')).toHaveCount(1);
-    await page.waitForTimeout(700);
+    await waitForStableBox(close);
     const [closeBox, shellBox] = await Promise.all([close.boundingBox(), panel.locator('xpath=ancestor::*[contains(@class,"hex_dialog_shell")]').boundingBox()]);
     expect(closeBox).not.toBeNull();
     expect(shellBox).not.toBeNull();
     expect(closeBox!.x + closeBox!.width / 2).toBeGreaterThan(shellBox!.x + shellBox!.width * 0.75);
     expect(closeBox!.y).toBeLessThan(shellBox!.y + 80);
-    return closeBox!;
   }
   await page.goto('/server');
-  await flipAndActivate(page, '#server-Atlas');
+  await activateHexTile(page, '#server-Atlas');
   await checkClose('#server-details');
   await expect(page.locator('#server-details h1')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await page.mouse.click(20, 200);
@@ -189,7 +190,7 @@ test('titled and untitled dialogs have upper-right icon controls and close on ou
 test('engineering tile routes to projects and keyboard opens and closes a project', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await flipAndActivate(page, '#engineering');
+  await activateHexTile(page, '#engineering');
   await expect(page).toHaveURL(/\/engineering$/);
   const project = page.locator('#project-open-tally .hex_button');
   await project.focus();
@@ -198,6 +199,12 @@ test('engineering tile routes to projects and keyboard opens and closes a projec
   const dialog = page.getByRole('dialog', { name: 'OpenTally' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Close panel' })).toBeFocused();
+  const focusable = dialog.locator('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+  await focusable.first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(focusable.last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(focusable.first()).toBeFocused();
   const thumbnails = dialog.getByRole('group', { name: 'Choose an image' }).getByRole('button');
   await thumbnails.nth(1).click();
   await expect(dialog.getByRole('link', { name: 'View full size' })).toHaveAttribute('href', /tally-meter\.webp$/);
@@ -210,16 +217,33 @@ test('engineering tile routes to projects and keyboard opens and closes a projec
 
 test('optical inspection tile flips on first tap and navigates on second', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
-  const page = await context.newPage();
-  await page.goto('/engineering');
-  const tile = page.locator('#project-optical-inspection');
-  const link = tile.getByRole('link', { name: 'Optical inspection, full project page' });
-  await link.tap();
-  await expect(tile).toHaveClass(/flipped/);
-  await expect(page).toHaveURL(/\/engineering$/);
-  await link.tap();
-  await expect(page).toHaveURL(/\/engineering\/optical-inspection$/);
-  await context.close();
+  try {
+    const page = await context.newPage();
+    await page.goto('/engineering');
+    const tile = page.locator('#project-optical-inspection');
+    const link = tile.getByRole('link', { name: 'Optical inspection, full project page' });
+    await link.tap();
+    await expect(tile).toHaveClass(/flipped/);
+    await expect(page).toHaveURL(/\/engineering$/);
+    await link.tap();
+    await expect(page).toHaveURL(/\/engineering\/optical-inspection$/);
+    const hero = page.locator('#optical-inspection-page img').first();
+    await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await page.getByRole('link', { name: 'Read how the software works' }).click();
+    await expect(page).toHaveURL(/\/programming\/machine-vision$/);
+    const slider = page.locator('#threshold-slider');
+    const canvas = page.locator('canvas[aria-label="Illustrated sample cells classified by threshold"]');
+    await slider.focus();
+    await page.keyboard.press('Home');
+    const initialText = await page.locator('#threshold-result').textContent();
+    const initialImage = await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#threshold-result')).not.toHaveText(initialText!);
+    await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).not.toBe(initialImage);
+  } finally {
+    await context.close();
+  }
 });
 
 test('running orange activity uses black text on its back and dialog', async ({ page }) => {
@@ -276,7 +300,7 @@ for (const width of [1440, 1001, 1000, 990, 768, 390]) {
   });
 }
 
-test('rapid hover settles unflipped, squared tile survives resize, logo shuffles without fetch', async ({ page }) => {
+test('rapid hover settles unflipped and logo shuffles without fetch', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.locator('#resume .hex_button').hover();
@@ -294,7 +318,7 @@ test('rapid hover settles unflipped, squared tile survives resize, logo shuffles
 
 test('About Me navigates to the resume page', async ({ page }) => {
   await page.goto('/');
-  await flipAndActivate(page, '#resume');
+  await activateHexTile(page, '#resume');
   await expect(page).toHaveURL(/\/resume$/);
   await expect(page.locator('#resume-content')).toBeVisible();
 });
@@ -303,11 +327,9 @@ test('server availability appears on flip and chart renders when squared', async
   let releaseAvailability = () => {};
   const availabilityReady = new Promise<void>(resolve => { releaseAvailability = resolve; });
   await page.route('**/api/servers**', async route => {
-    const server = { host: 'Atlas', status: 'running', cpu: 0.2, mem: 4, maxmem: 8, disk: 40, maxdisk: 100, uptime: 86400, uptimeHR: '1d 0h 0m' };
-    const point = [{ timestamp: '2026-01-01T00:00:00Z', value: 0.2 }];
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith('/availability')) await availabilityReady;
-    const data = pathname.endsWith('/availability') ? { Atlas: { host: 'Atlas', availability: 0.999 } } : pathname.endsWith('/chart') ? { cpu: point, mempercent: point, diskpercent: point } : { servers: [server, { ...server, host: 'Boreas', status: 'stopped' }], source: 'sample' };
+    const data = pathname.endsWith('/availability') ? serverAvailability(['Atlas']) : pathname.endsWith('/chart') ? serverChart : { servers: defaultServers, source: 'sample' };
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto('/server');
@@ -320,7 +342,25 @@ test('server availability appears on flip and chart renders when squared', async
   await expect(page.locator('#server-Atlas')).toHaveClass(/flipped/);
   await page.locator('#server-Atlas button').click();
   await expect(page.locator('#server-details canvas')).toHaveCount(3);
-  await expect.poll(() => page.locator('#server-details canvas').first().evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeGreaterThan(0);
+  await expectColoredCanvases(page.locator('#server-details canvas'));
+});
+
+test('server list failure can be retried', async ({ page }) => {
+  await stubServers(page);
+  await page.route('**/api/servers', route => route.fulfill({ status: 500, json: { success: false } }), { times: 1 });
+  await page.goto('/server');
+  const error = page.locator('#server-load-error');
+  await expect(error).toBeVisible();
+  await error.getByRole('button', { name: /retry/i }).click();
+  await expect(page.locator('#server-Atlas')).toBeVisible();
+});
+
+test('server chart failure displays its error', async ({ page }) => {
+  await stubServers(page);
+  await page.route('**/api/servers/*/chart', route => route.fulfill({ status: 500, json: { success: false } }));
+  await page.goto('/server');
+  await activateHexTile(page, '#server-Atlas');
+  await expect(page.locator('[data-chart-error]')).toContainText('Chart Data Unavailable');
 });
 
 test('server grid starts at or below the top of the viewport at 1440px', async ({ page }) => {
@@ -336,7 +376,7 @@ test('hovering the logo never flips it', async ({ page }) => {
   await page.goto('/');
   const logo = page.locator('#logo');
   await logo.locator('button.hex_button').hover();
-  await page.waitForTimeout(600);
+  await waitForStableBox(logo);
   await expect(logo).not.toHaveClass(/flipping|flipped/);
 });
 
@@ -368,15 +408,10 @@ test('keyboard focus shows the outline and Enter opens the programming gallery',
 });
 
 test('squared server panel header uses the solid tile color, not a gradient', async ({ page }) => {
-  await page.route('**/api/servers**', async route => {
-    const server = { host: 'Atlas', status: 'running', cpu: 0.2, mem: 4, maxmem: 8, disk: 40, maxdisk: 100, uptime: 86400, uptimeHR: '1d 0h 0m' };
-    const pathname = new URL(route.request().url()).pathname;
-    const data = pathname.endsWith('/availability') ? { Atlas: { host: 'Atlas', availability: 0.999 } } : pathname.endsWith('/chart') ? { cpu: [], mempercent: [], diskpercent: [] } : { servers: [server], source: 'sample' };
-    await route.fulfill({ json: { success: true, data } });
-  });
+  await stubServers(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/server');
-  await flipAndActivate(page, '#server-Atlas');
+  await activateHexTile(page, '#server-Atlas');
   const header = page.locator('#server-details h1');
   await expect(header).toBeVisible();
   expect(await header.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
@@ -387,12 +422,36 @@ test('running content does not jump when load more pins the overflow', async ({ 
   await page.goto('/running');
   const tiles = page.locator('#running-grid .hex');
   await expect(tiles).toHaveCount(18);
-  await page.waitForTimeout(800);
+  await waitForStableBox(page.locator('#running-content'));
   const topOf = () => page.locator('#running-content').evaluate(el => el.getBoundingClientRect().top);
   const before = await topOf();
   await page.locator('#load-more-btn').click();
   await expect(tiles).toHaveCount(24);
   expect(Math.abs((await topOf()) - before)).toBeLessThanOrEqual(2);
+});
+
+test('running load-more failure preserves existing activities and can be retried', async ({ page }) => {
+  let failNextPage = true;
+  await page.route('**/api/running?*', async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('cursor') && failNextPage) {
+      failNextPage = false;
+      await route.fulfill({ status: 500, json: { success: false } });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/running');
+  const tiles = page.locator('#running-grid .hex');
+  await expect(tiles).toHaveCount(18);
+  const ids = await tiles.evaluateAll(elements => elements.map(element => element.id));
+  await page.locator('#load-more-btn').click();
+  await expect(page.locator('#running-load-more-error')).toBeVisible();
+  await expect(tiles).toHaveCount(18);
+  await page.locator('#load-more-btn').click();
+  await expect(tiles).toHaveCount(24);
+  expect(await tiles.evaluateAll(elements => elements.slice(0, 18).map(element => element.id))).toEqual(ids);
 });
 
 for (const [width, extra] of [[1440, 6], [390, 2]] as const) {
@@ -402,7 +461,7 @@ for (const [width, extra] of [[1440, 6], [390, 2]] as const) {
     await expect(page.getByText('Connect Fitbit Account')).toHaveCount(0);
     const tiles = page.locator('#running-grid .hex');
     await expect(tiles).toHaveCount(18);
-    await page.waitForTimeout(800);
+    await waitForStableBox(tiles.first());
     const positions = await tiles.evaluateAll(els => els.map(el => ({ left: (el as HTMLElement).style.left, top: (el as HTMLElement).style.top })));
     await page.locator('#load-more-btn').click();
     await expect(tiles).toHaveCount(18 + extra);
@@ -413,6 +472,9 @@ for (const [width, extra] of [[1440, 6], [390, 2]] as const) {
     await expect(first).toHaveClass(/flipped/);
     await first.locator('button').press('Enter');
     await expect(page.locator('#activity-details')).toContainText('Distance');
-    await expect(page.locator('#activity-details canvas').first()).toBeVisible();
+    const canvases = page.locator('#activity-details canvas');
+    await expect(canvases).toHaveCount(3);
+    await expect(canvases.first()).toBeVisible();
+    await expectColoredCanvases(canvases);
   });
 }

@@ -27,3 +27,5 @@ jobs:
       - run: npm run check:ci
       - run: npm test
       - run: npm run build
+      - run: npx --prefix app playwright install --with-deps chromium
+      - run: npm --prefix app run test:e2e:smoke

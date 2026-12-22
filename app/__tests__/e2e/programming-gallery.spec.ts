@@ -1,12 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PROJECTS } from '../../lib/projects';
+import { activateHexTile } from './support/hex';
 
 async function openProject(page: Page, slug: string) {
-  const tile = page.locator(`#project-${slug}`);
-  const button = tile.locator('.hex_button');
-  await button.hover();
-  await expect(tile).toHaveClass(/flipped/);
-  await button.click();
+  await activateHexTile(page, `#project-${slug}`);
 }
 
 for (const { width, height, columns } of [
