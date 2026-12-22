@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import type { RunningChartData } from '@/types/running';
+import { LINE_DATASET_DEFAULTS } from './chart-defaults';
 
 interface SeriesProps {
   id: string;
@@ -22,8 +23,8 @@ function TelemetryChart({ id, title, height, color, unit, labels, values }: Seri
     const padding = (max - min) * 0.1;
     const chart = new Chart(canvas.current, {
       type: 'line',
-      data: { labels, datasets: [{ label: title, data: values, backgroundColor: `${color}20`,
-        borderColor: color, fill: true, tension: 0.4, borderWidth: 3, pointRadius: 0,
+      data: { labels, datasets: [{ ...LINE_DATASET_DEFAULTS, label: title, data: values, backgroundColor: `${color}20`,
+        borderColor: color, fill: true,
         pointHoverRadius: 6, pointHoverBackgroundColor: color, pointHoverBorderColor: '#ffffff', pointHoverBorderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 10, bottom: 10 } },
         plugins: { title: { display: true, text: title, font: { size: 16, weight: 500 }, color: '#343a40', padding: { top: 10, bottom: 20 } },

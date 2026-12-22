@@ -23,6 +23,7 @@ export function useShardedFetch<T>({
   const cacheRef = useRef(new Map<string, T>());
   const controllersRef = useRef(new Map<string, AbortController>());
   const queueRef = useRef<string[]>([]);
+  const queuedSetRef = useRef(new Set<string>());
   const activeCountRef = useRef(0);
   const knownIdsRef = useRef(new Set<string>());
   const enabledRef = useRef(false);
@@ -39,6 +40,7 @@ export function useShardedFetch<T>({
     controllersRef.current.clear();
     activeCountRef.current = 0;
     queueRef.current = [];
+    queuedSetRef.current.clear();
     knownIdsRef.current.clear();
     enabledRef.current = false;
   }, []);
@@ -56,11 +58,13 @@ export function useShardedFetch<T>({
       }
     });
     queueRef.current = queueRef.current.filter((id) => allowed.has(id));
+    queuedSetRef.current = new Set(queueRef.current);
     if (enabled) {
       for (const id of allowed) {
         if ((!knownIdsRef.current.has(id) || !enabledRef.current) &&
-            !cache.has(id) && !controllers.has(id) && !queueRef.current.includes(id)) {
+            !cache.has(id) && !controllers.has(id) && !queuedSetRef.current.has(id)) {
           queueRef.current.push(id);
+          queuedSetRef.current.add(id);
         }
       }
     }
@@ -84,6 +88,7 @@ export function useShardedFetch<T>({
         timer = undefined;
         if (!active || !enabled || !queueRef.current.length || activeCountRef.current >= limit) return;
         const id = queueRef.current.shift()!;
+        queuedSetRef.current.delete(id);
         const controller = new AbortController();
         controllers.set(id, controller);
         activeCountRef.current++;
@@ -114,10 +119,11 @@ export function useShardedFetch<T>({
 
     scheduleRef.current = schedule;
     retryRef.current = (id) => {
-      if (!active || !enabled || !allowed.has(id) || controllers.has(id) || queueRef.current.includes(id)) return;
+      if (!active || !enabled || !allowed.has(id) || controllers.has(id) || queuedSetRef.current.has(id)) return;
       cache.delete(id);
       setStates((previous) => ({ ...previous, [id]: { status: 'idle' } }));
       queueRef.current.push(id);
+      queuedSetRef.current.add(id);
       schedule();
     };
     schedule();

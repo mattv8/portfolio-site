@@ -2,12 +2,15 @@ import Head from 'next/head';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
-import { RotateCcw } from 'lucide-react';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
-import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
-import { RunningTelemetryCharts } from '@/components/charts/RunningTelemetryCharts';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { RetryButton } from '@/components/ui/RetryButton';
+import { ActivityDetailPanel } from '@/components/running/ActivityDetailPanel';
 import { useShardedFetch } from '@/hooks/useShardedFetch';
+import { fetchApiData } from '@/lib/api-client';
+import { DEFAULT_ACTIVITY_PAGE_SIZE } from '@/lib/running/constants';
+import { HEX_GRID_PRESETS } from '@/lib/ui-constants';
+import type { RunningActivityListResponse } from '@/types/api';
+import type { HexGridLayoutInfo } from '@/types/hex';
 import type { RunningActivityDetail } from '@/types/running';
 import styles from '@/styles/Running.module.css';
 
@@ -16,22 +19,8 @@ const activityTypeMap: Record<string, string> = {
   walk: '#33FF57', bike: '#FF33A8', 'outdoor bike': '#FF33A8',
   'outdoor-bike': '#FF33A8', hike: '#A833FF', sport: '#FFA533',
 };
-const settings = { hexWidth: 200, radius: 5, margin: 10 };
-const INITIAL_ACTIVITIES_LIMIT = 18;
-
-interface ActivityResponse {
-  data: RunningActivityDetail[];
-  nextCursor: string | null;
-  hasMore: boolean;
-  lastCacheDate: string | null;
-}
-
 async function fetchDetail(id: string, signal: AbortSignal): Promise<RunningActivityDetail> {
-  const response = await fetch(`/api/running/${encodeURIComponent(id)}`, { signal });
-  if (!response.ok) throw new Error('Unable to load activity details');
-  const payload: { success: boolean; data: RunningActivityDetail } = await response.json();
-  if (!payload.success) throw new Error('Unable to load activity details');
-  return payload.data;
+  return fetchApiData<RunningActivityDetail>(`/api/running/${encodeURIComponent(id)}`, signal, 'Unable to load activity details');
 }
 
 export default function RunningPage() {
@@ -53,6 +42,7 @@ export default function RunningPage() {
   const gridWrapperRef = useRef<HTMLDivElement>(null);
   const lastUnpinnedTopRef = useRef<number | null>(null);
   const loadMoreController = useRef<AbortController | null>(null);
+  const handleClose = useCallback(() => setSelectedId(null), []);
   const activityById = useMemo(() => new Map(activities.map((item) => [item.id, item])), [activities]);
   const items = useMemo(() => activities.map(({ id }) => ({ id })), [activities]);
   const titles = useMemo(() => new Map(activities.map((activity) =>
@@ -65,10 +55,10 @@ export default function RunningPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoadError(false);
-    fetch(`/api/running?limit=${INITIAL_ACTIVITIES_LIMIT}`, { signal: controller.signal })
+    fetch(`/api/running?limit=${DEFAULT_ACTIVITY_PAGE_SIZE}`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error('Unable to load activities');
-        return response.json() as Promise<ActivityResponse>;
+        return response.json() as Promise<RunningActivityListResponse>;
       })
       .then((page) => {
         if (controller.signal.aborted) return;
@@ -113,7 +103,7 @@ export default function RunningPage() {
     return () => controller.abort();
   }, [selectedId, selectedStatus]);
 
-  const onLayoutChange = useCallback((info: typeof layout) => setLayout((previous) =>
+  const onLayoutChange = useCallback((info: HexGridLayoutInfo) => setLayout((previous) =>
     previous.maxCols === info.maxCols && previous.containerHeight === info.containerHeight && previous.isMobile === info.isMobile
       ? previous : info), []);
 
@@ -133,7 +123,7 @@ export default function RunningPage() {
         return;
       }
       if (!response.ok) throw new Error('Unable to load activities');
-      const page: ActivityResponse = await response.json();
+      const page: RunningActivityListResponse = await response.json();
       if (controller.signal.aborted) return;
       setActivities((existing) => {
         const ids = new Set(existing.map((activity) => activity.id));
@@ -157,10 +147,10 @@ export default function RunningPage() {
 
   return <main id="running-page" className={styles.runningRoot}>
     <Head><title>Portfolio | Portal</title></Head>
-    {loadError && <div role="alert">Unable to load activities. <button type="button" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setAttempt((value) => value + 1)}><RotateCcw size={14} strokeWidth={2.25} aria-hidden="true" />Retry</button></div>}
+    {loadError && <div id="running-load-error" role="alert">Unable to load activities. <RetryButton onClick={() => setAttempt((value) => value + 1)} /></div>}
     <div id="running-content" ref={gridWrapperRef} className={topPinned ? styles.topPinned : styles.content}
       style={topPinned && !layout.isMobile ? { paddingBottom: '100px', top: `${pinnedTop}px` } : undefined}>
-      <HexGrid id="running-grid" desktopWidth={1000} settings={settings} className={styles.runningGrid}
+      <HexGrid id="running-grid" desktopWidth={1000} settings={HEX_GRID_PRESETS.compact} className={styles.runningGrid}
         items={items} squaredId={selectedId} onLayoutChange={onLayoutChange}
         renderTile={({ id, slot, spawnPoint, spawnReady, isMobile }) => {
           const activity = activityById.get(id)!;
@@ -168,8 +158,6 @@ export default function RunningPage() {
           const headerTextColor = getReadableTextColorForRgb(hexToRgbTuple(color) ?? [204, 204, 204]);
           const detail = selectedId === id ? states[id]?.data || selectedDetail || activity : activity;
           const detailLoading = selectedId === id && !states[id]?.data && !selectedDetail && !detailError;
-          const hasChartData = detail.chartData && [detail.chartData.heartRate, detail.chartData.spo2, detail.chartData.temperature]
-            .some((values) => values.some((value) => value !== null));
           return <HexTile key={id} id={`activity-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
             roundedRadius={5} backgroundColor={color} flipColor={color}
             loadState={states[id]?.status === 'loading' ? 'loading' : 'idle'}
@@ -179,25 +167,14 @@ export default function RunningPage() {
             isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
             squaredDimensions={{ width: isMobile ? '100%' : '80%', height: isMobile ? '98vh' : layout.containerHeight, top: squaredTop }}
             onActivate={() => { setSquaredTop(window.innerHeight <= layout.containerHeight || isMobile ? window.scrollY : 0); setSelectedDetail(null); setDetailError(false); setSelectedId(id); }}
-            squaredContent={<SquaredModalPanel id="activity-details" title={`${detail.type} on ${detail.date}`}
-              headerBackground={color} headerTextColor={headerTextColor} onClose={() => setSelectedId(null)}>
-              <div className={styles.activitySummary}>
-                {[['Distance', `${detail.summary.distanceMiles} mi`], ['Duration', detail.summary.durationFormatted],
-                  ['Pace', `${detail.summary.paceFormatted} min/mi`], ['Calories', detail.calories]].map(([label, value]) =>
-                  <div className={styles.summaryItem} key={label} data-summary-card={String(label).toLowerCase()}><div className={styles.summaryLabel}>{label}</div>
-                    <div className={styles.summaryValue}>{value}</div></div>)}
-              </div>
-              {detailLoading ? <LoadingSpinner variant="small" label="Loading detailed charts..." /> :
-                detailError ? <div className={styles.errorMessage}>Failed to load activity data. Please check your connection.</div> :
-                  hasChartData && detail.chartData ? <RunningTelemetryCharts chartData={detail.chartData} /> :
-                    <div className={styles.noDataMessage}>No detailed metrics available for this activity.</div>}
-            </SquaredModalPanel>} />;
+            squaredContent={selectedId === id ? <ActivityDetailPanel detail={detail} detailLoading={detailLoading}
+              detailError={detailError} color={color} headerTextColor={headerTextColor} onClose={handleClose} /> : undefined} />;
         }} />
       <div id="running-load-more" className={styles.loadMoreContainer}>
         <button id="load-more-btn" type="button" disabled={!hasMore || loadingMore} onClick={loadMore}>
           {loadingMore ? 'Loading...' : hasMore ? 'Load More Activities' : 'No more activities to load'}
         </button>
-        {loadMoreError && <div role="alert" className={styles.errorMessage}>Unable to load more activities. Try again.</div>}
+        {loadMoreError && <div id="running-load-more-error" role="alert" className={styles.errorMessage}>Unable to load more activities. Try again.</div>}
       </div>
     </div>
     <div id="running-cache-info" className={styles.cacheInfo}>
