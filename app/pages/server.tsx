@@ -8,14 +8,24 @@ import { ServerMetricsCharts } from '@/components/charts/ServerMetricsCharts';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import styles from '@/styles/Server.module.css';
 import type { ServerAvailabilityMap, ServerLiveSummary, ServerStatus } from '@/types/server';
-import type { HexGridLayoutInfo } from '@/types/hex';
 import { fetchApiData } from '@/lib/api-client';
-import { HEX_GRID_PRESETS } from '@/lib/ui-constants';
+import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
 
 const STAGGER_MS = 100;
 
 function percentage(value: number, maximum: number) {
   return maximum > 0 ? value / maximum * 100 : 0;
+}
+
+function measurePanel(isMobile: boolean) {
+  const inset = isMobile ? 10 : 24;
+  const gridTop = document.getElementById('server-grid')?.getBoundingClientRect().top ?? 0;
+  const available = Math.max(320, window.innerHeight - 2 * inset);
+  return {
+    top: inset - gridTop,
+    width: isMobile ? '100%' : Math.min(880, window.innerWidth - 2 * inset),
+    height: isMobile ? available : Math.min(860, available),
+  };
 }
 
 export default function ServerPage() {
@@ -26,8 +36,11 @@ export default function ServerPage() {
   const [attempt, setAttempt] = useState(0);
   const [loadedCount, setLoadedCount] = useState(0);
   const [squaredId, setSquaredId] = useState<string | null>(null);
-  const [squaredTop, setSquaredTop] = useState('0px');
-  const [layout, setLayout] = useState({ containerHeight: 0, isMobile: false });
+  const [dimensions, setDimensions] = useState<{ top: number; width: number | string; height: number }>({ top: 0, width: '100%', height: 600 });
+  const measure = useCallback(() => {
+    const next = measurePanel(window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
+    setDimensions((previous) => previous.top === next.top && previous.width === next.width && previous.height === next.height ? previous : next);
+  }, []);
   const items = useMemo(() => servers.map((server) => ({ id: server.host })), [servers]);
   const serverIndexByHost = useMemo(() => {
     const index = new Map<string, { server: ServerStatus; index: number }>();
@@ -35,9 +48,12 @@ export default function ServerPage() {
     return index;
   }, [servers]);
   const handleClose = useCallback(() => setSquaredId(null), []);
-  const onLayoutChange = useCallback((info: HexGridLayoutInfo) => {
-    setLayout((current) => current.containerHeight === info.containerHeight && current.isMobile === info.isMobile ? current : info);
-  }, []);
+
+  useEffect(() => {
+    if (!squaredId) return;
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [squaredId, measure]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +82,7 @@ export default function ServerPage() {
     <Head><title>Portfolio | Portal</title></Head>
     {error && <div id="server-load-error" role="alert" className={styles.error}>Server data unavailable. <RetryButton onClick={() => setAttempt((value) => value + 1)} /></div>}
     <HexGrid id="server-grid" desktopWidth={1000} settings={HEX_GRID_PRESETS.compact} className={styles.server}
-      items={items} squaredId={squaredId} onLayoutChange={onLayoutChange}
+      items={items} squaredId={squaredId}
       renderTile={({ id, slot, spawnPoint, spawnReady }) => {
         const { server, index } = serverIndexByHost.get(id)!;
         const color = server.status === 'running' ? 'green' : 'gray';
@@ -80,8 +96,8 @@ export default function ServerPage() {
           backContent={<>Type: qemu<br />Name: {server.host}<br />Status: {server.status}<br />
             {entry && <>Availability: {(entry.availability * 100).toFixed(2)}%<br /></>}
             Uptime: {server.uptimeHR}<br />Mem Use: {memPct.toFixed(2)}%<br />Disk Use: {diskPct.toFixed(2)}%</>}
-          onActivate={() => { setSquaredTop(window.innerHeight <= layout.containerHeight || layout.isMobile ? `${window.scrollY}px` : '0px'); setSquaredId(id); }} isSquared={squaredId === id} isInertBackground={Boolean(squaredId && squaredId !== id)} squaredMode="metric-morph"
-          squaredDimensions={{ width: layout.isMobile ? '100%' : '80%', height: layout.isMobile ? '98vh' : layout.containerHeight, top: squaredTop }}
+          onActivate={() => { measure(); setSquaredId(id); }} isSquared={squaredId === id} isInertBackground={Boolean(squaredId && squaredId !== id)} squaredMode="metric-morph"
+          squaredBackgroundColor="transparent" squaredDimensions={dimensions}
           squaredContent={squaredId === id ? <SquaredModalPanel id="server-details" headerBackground={color} headerTextColor="white" title={server.host} onClose={handleClose}>
             <div className={styles.serverSummary} data-server-summary>
               {[{ label: 'Uptime', value: server.uptimeHR || 'N/A' }, { label: 'Availability', value: entry ? `${(entry.availability * 100).toFixed(2)}%` : availabilityFailed || availability ? 'N/A' : <LoadingSpinner variant="small" /> },
