@@ -1,5 +1,6 @@
 import Head from 'next/head';
-import { useRef, useState } from 'react';
+import { useRouter } from 'next/router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
@@ -13,9 +14,29 @@ const colors = ['#176b69', '#304c73', '#7a3a45', '#623e68', '#4a5560', '#87502e'
 const items = projects.map(({ slug }) => ({ id: slug }));
 
 export default function EngineeringPage() {
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [squaredTop, setSquaredTop] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
+
+  const measure = useCallback(() => {
+    const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
+    setSquaredTop(Math.max(64, window.innerHeight * 0.08) - gridTop);
+  }, []);
+  useEffect(() => {
+    if (!router.isReady) return;
+    const linked = projects.find((project) => project.slug === router.query.project && !project.page);
+    if (linked) measure();
+    setSelectedId(linked?.slug ?? null);
+  }, [router.isReady, router.query.project, measure]);
+  const syncUrl = useCallback((slug: string | null) => {
+    void router.replace({ pathname: '/engineering', query: slug ? { project: slug } : {} }, undefined, { shallow: true, scroll: false });
+  }, [router]);
+  const close = useCallback(() => {
+    setSelectedId(null);
+    syncUrl(null);
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#project-${selectedId} .hex_button`)?.focus());
+  }, [selectedId, syncUrl]);
 
   return <main id="engineering-page" className={styles.engineeringRoot}>
     <Head><title>Engineering | Portfolio</title></Head>
@@ -40,12 +61,12 @@ export default function EngineeringPage() {
               squaredMode="metric-morph" squaredBackgroundColor="#fff"
               squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: squaredTop }}
               onActivate={() => {
-                const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
-                setSquaredTop(Math.max(64, window.innerHeight * 0.08) - gridTop);
+                measure();
                 setSelectedId(id);
+                syncUrl(id);
               }}
               squaredContent={selectedId === id ? <SquaredModalPanel id="project-details" title={project.title}
-                headerBackground={color} headerTextColor={textColor} onClose={() => setSelectedId(null)}>
+                headerBackground={color} headerTextColor={textColor} onClose={close}>
                 <div id="project-content" className={styles.projectContent}>
                   <p>{project.description}</p>
                   <ProjectGallery project={project} />

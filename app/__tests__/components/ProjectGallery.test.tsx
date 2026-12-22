@@ -15,13 +15,25 @@ const project: EngineeringProject = {
 };
 
 describe('ProjectGallery', () => {
+  it('opens internal links in the same tab and external links in a new tab', () => {
+    render(<ProjectGallery project={{ ...project, links: [
+      { label: 'Trace case study', href: '/programming?project=trace' },
+      { label: 'Source', href: 'https://example.com' },
+      { label: 'Protocol-relative', href: '//example.com' },
+    ] }} />);
+    expect(screen.getByRole('link', { name: 'Trace case study' })).toHaveAttribute('href', '/programming?project=trace');
+    expect(screen.getByRole('link', { name: 'Trace case study' })).not.toHaveAttribute('target');
+    expect(screen.getByRole('link', { name: /Source/ })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: /Protocol-relative/ })).toHaveAttribute('target', '_blank');
+  });
+
   it('selects images by thumbnail and updates the caption and full-size link', () => {
     render(<ProjectGallery project={project} />);
     fireEvent.click(screen.getByRole('button', { name: /second view/i }));
     expect(screen.getByText('Second caption')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /full size/i })).toHaveAttribute('href', '/second.webp');
     expect(screen.getByRole('button', { name: /second view/i })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://example.com');
+    expect(screen.getByRole('link', { name: 'Source (opens in new tab)' })).toHaveAttribute('href', 'https://example.com');
   });
 
   it('navigates with arrow keys while leaving Escape unhandled', () => {
@@ -47,7 +59,7 @@ describe('ProjectGallery', () => {
   it('does not navigate or prevent arrow keys on gallery links', () => {
     render(<ProjectGallery project={project} />);
     const fullSize = screen.getByRole('link', { name: /full size/i });
-    const source = screen.getByRole('link', { name: 'Source' });
+    const source = screen.getByRole('link', { name: 'Source (opens in new tab)' });
     expect(fireEvent.keyDown(fullSize, { key: 'ArrowRight' })).toBe(true);
     expect(fireEvent.keyDown(source, { key: 'ArrowLeft' })).toBe(true);
     expect(screen.getByText('First caption')).toBeInTheDocument();
@@ -55,12 +67,12 @@ describe('ProjectGallery', () => {
 
   it('handles missing and failed images without hiding source links', () => {
     const { rerender } = render(<ProjectGallery project={{ ...project, images: [] }} />);
-    expect(screen.getByRole('link', { name: 'Source' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Source (opens in new tab)' })).toBeInTheDocument();
     rerender(<ProjectGallery project={project} />);
     fireEvent.error(screen.getByRole('img', { name: 'First view' }));
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /full size/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Source' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Source (opens in new tab)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /second view/i }));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /full size/i })).toHaveAttribute('href', '/second.webp');

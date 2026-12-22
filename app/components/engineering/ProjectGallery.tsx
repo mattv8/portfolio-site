@@ -1,4 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
+import Link from 'next/link';
+import { ExternalLink } from 'lucide-react';
 import type { EngineeringProject } from '@/lib/engineering/projects';
 import styles from '@/styles/ProjectGallery.module.css';
 
@@ -41,9 +43,6 @@ function GalleryContent({ project }: { project: EngineeringProject }) {
             </div>
             <figcaption className={styles.caption} aria-live="polite">{image.caption}</figcaption>
           </figure>
-          {!failedImages.includes(image.src) && (
-            <a className={styles.link} href={image.src} target="_blank" rel="noreferrer">View full size</a>
-          )}
           {project.images.length > 1 && (
             <div data-gallery-thumbnails className={styles.thumbnails} role="group" aria-label="Choose an image" onKeyDown={handleKeyDown}>
               {project.images.map((item, index) => (
@@ -63,17 +62,28 @@ function GalleryContent({ project }: { project: EngineeringProject }) {
               ))}
             </div>
           )}
+          {!failedImages.includes(image.src) && (
+            <a className={styles.link} href={image.src} target="_blank" rel="noopener noreferrer">
+              View full size<NewTabHint />
+            </a>
+          )}
         </>
       ) : <p role="status">No images available.</p>}
       {project.links && project.links.length > 0 && (
         <nav data-gallery-links className={styles.links} aria-label={`${project.title} links`}>
-          {project.links.map((link) => (
-            <a key={link.href} className={styles.link} href={link.href} target="_blank" rel="noreferrer">
-              {link.label}
+          {project.links.map((link) => link.href.startsWith('/') && !link.href.startsWith('//') ? (
+            <Link key={link.href} className={styles.link} href={link.href}>{link.label}</Link>
+          ) : (
+            <a key={link.href} className={styles.link} href={link.href} target="_blank" rel="noopener noreferrer">
+              {link.label}<NewTabHint />
             </a>
           ))}
         </nav>
       )}
     </section>
   );
+}
+
+function NewTabHint() {
+  return <><span className={styles.visuallyHidden}> (opens in new tab)</span><ExternalLink className={styles.linkIcon} size={15} aria-hidden="true" /></>;
 }

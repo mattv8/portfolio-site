@@ -86,3 +86,20 @@
   .gallery { grid-template-columns: minmax(0, 1fr); }
   .thumbnail { flex-basis: 3.25rem; height: 3rem; }
 }
+
+.linkIcon {
+  margin-left: 0.25em;
+  vertical-align: -0.125em;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
