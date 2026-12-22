@@ -57,7 +57,7 @@ export function ServerMetricsCharts({ host }: { host: string }) {
           fill: false, pointHoverRadius: 6,
           pointHoverBackgroundColor: color, pointHoverBorderColor: '#ffffff', pointHoverBorderWidth: 2,
         }] },
-        options: { responsive: true, plugins: { title: { display: true, text: key.charAt(0).toUpperCase() + key.slice(1) },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: key.charAt(0).toUpperCase() + key.slice(1) },
           legend: { display: false }, tooltip: { callbacks: {
             label: (context) => `${context.dataset.label}: ${key === 'cpu' ? context.raw : `${(Number(context.raw) * 100).toFixed(2)}%`}`,
           } } }, scales: { y: { ticks: { callback: (value) => key === 'cpu' ? value : `${(Number(value) * 100).toFixed(2)}%` } } },
@@ -70,6 +70,8 @@ export function ServerMetricsCharts({ host }: { host: string }) {
   if (error) return <div className={styles.error} role="alert" data-chart-error><h3>Chart Data Unavailable</h3></div>;
   if (!data) return <LoadingSpinner variant="server" label="Loading chart data..." />;
   return <div className={styles.charts} data-server-charts>
-    {metrics.map(({ key }, index) => <canvas id={`dash-chart-${key}`} key={key} ref={(element) => { canvases.current[index] = element; }} />)}
+    {metrics.map(({ key }, index) => <div key={key} data-server-chart={key} className={styles.chartCanvasWrap}>
+      <canvas id={`dash-chart-${key}`} ref={(element) => { canvases.current[index] = element; }} />
+    </div>)}
   </div>;
 }
