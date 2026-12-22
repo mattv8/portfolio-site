@@ -83,6 +83,14 @@ test.each([
   expect(screen.queryByRole('link', { name: 'Back to Home' }) !== null).toBe(visible);
 });
 
+test('renders the engineering home badge with its default variant and no inline styles', () => {
+  router.pathname = '/engineering';
+  const { container } = render(<AppShell><p>Page</p></AppShell>);
+  const badge = container.querySelector('#home-hex-link');
+  expect(badge).toHaveAttribute('data-variant', 'light');
+  expect(badge).not.toHaveAttribute('style');
+});
+
 test('transitions, restores scroll on back, and never pushes history', () => {
   const push = jest.spyOn(window.history, 'pushState');
   const { container, rerender } = render(<AppShell><p>First</p></AppShell>);

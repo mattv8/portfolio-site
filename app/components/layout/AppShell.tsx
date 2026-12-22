@@ -141,7 +141,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
         </defs>
       </svg>
       <div id="page-content" data-transition-state={transitionState} style={{ opacity: transitionState === 'out' ? 0 : 1, transition: `opacity ${PAGE_TRANSITION_MS}ms ease` }}>
-          {displayedPathname !== '/' && <HomeHexBadge />}
+          {displayedPathname !== '/' && <HomeHexBadge pathname={displayedPathname} />}
         {transitionState === 'out' ? outgoingChildren : children}
       </div>
     </div>

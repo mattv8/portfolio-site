@@ -68,8 +68,12 @@ function toLinearChannel(value: number): number {
   return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
 }
 
-export function getReadableTextColorForRgb([r, g, b]: RGBTuple): 'white' | 'black' {
-  const luminance = 0.2126 * toLinearChannel(r) + 0.7152 * toLinearChannel(g) + 0.0722 * toLinearChannel(b);
+export function relativeLuminance([r, g, b]: RGBTuple): number {
+  return 0.2126 * toLinearChannel(r) + 0.7152 * toLinearChannel(g) + 0.0722 * toLinearChannel(b);
+}
+
+export function getReadableTextColorForRgb(rgb: RGBTuple): 'white' | 'black' {
+  const luminance = relativeLuminance(rgb);
   const whiteContrast = 1.05 / (luminance + 0.05);
   const blackContrast = (luminance + 0.05) / 0.05;
   return whiteContrast >= blackContrast ? 'white' : 'black';
