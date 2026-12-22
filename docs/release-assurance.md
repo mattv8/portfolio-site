@@ -17,6 +17,7 @@ For each release or review, copy the relevant rows into a restricted operational
 | ASSURE-06 | **Public data:** apply the field policy below before publishing or changing the schema. Record the data owner's acceptance and sanitized test evidence. |
 | ASSURE-07 | **Signed release:** link the build and deployment runs. Confirm the deployed digest matches the signed and verified digest. |
 | ASSURE-07a | **Recovery:** in an approved non-production environment with a previous image, exercise a failed readiness deployment. Record both digests and confirm restoration and readiness. First deployment has no previous image to restore. |
+| ASSURE-07b | **Before legacy retirement:** keep this check pending until an authorized operator restores the off-box backups in an isolated location and verifies completeness, readability, ownership and timestamps. Record the backup reference, date and sanitized result. Image rollback does not restore data. |
 | ASSURE-08 | **Provenance:** record the resolved `node:22-alpine` digest from the build, the commit containing `app/package-lock.json` and pinned workflow actions, and the release digest. Review upstream updates regularly and rebuild and requalify after updates. The base tag is mutable. |
 | ASSURE-09 | **GitHub settings:** compare live rules with [rulesets](../.github/rulesets/) and the cutover checklist. Check the strict `gate`, fork approval, production branch restrictions, runner labels and runner access. Record deviations. |
 | ASSURE-10 | **Evidence:** link each check to the tested revision and result. Update the references below when tests or controls move. |
@@ -28,7 +29,7 @@ For each release or review, copy the relevant rows into a restricted operational
 
 The [release workflow](../.github/workflows/deploy-production.yml) exports the commit's `app/` tree into a temporary directory and places a synthetic marker at private file and fixture paths. The [build exclusions](../app/.dockerignore) should keep those inputs out of the build. Before pushing, the workflow runs the [verifier](../app/scripts/verify-release.mjs) with networking disabled and no runtime data mount.
 
-It checks the final `/app` tree for known private file names outside dependencies, scans `public`, `.next/static` and `.next/server/pages` for the marker, and checks image environment metadata for `INFLUX_TOKEN` and `TURNSTILE_SECRET_KEY`. This does not inspect older image layers or detect arbitrary secret values. When adding private inputs, update the exclusions, marker paths, verifier and [test cases](../app/__tests__/scripts/verify-release.test.ts) together.
+It requires `server.js`, public assets and static JavaScript chunks. It checks the final `/app` tree for known private file names outside dependencies, scans `public`, `.next/static` and `.next/server/pages` for the marker, and checks image environment metadata for `INFLUX_TOKEN` and `TURNSTILE_SECRET_KEY`. This does not inspect older image layers or detect arbitrary secret values. When adding private inputs, update the exclusions, marker paths, verifier and [test cases](../app/__tests__/scripts/verify-release.test.ts) together.
 
 ## Control and test references
 
