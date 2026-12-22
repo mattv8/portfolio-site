@@ -5,12 +5,15 @@ import type { TextFit } from '@/lib/fit-hex-text';
 
 const FALLBACK_HEIGHT_RATIO = 0.1;
 const TITLE_LINES = 2;
+const BACK_SCALE = 0.8;
 
 interface HexSize { width: number; height: number }
 
 interface CachedFit {
   tileId: string;
   kind: string;
+  isList: boolean;
+  measured: boolean;
   signature: string;
   height: number;
   solved: TextFit;
@@ -24,7 +27,13 @@ function fitOrFallback(element: HTMLElement, host: HTMLElement, size: HexSize, f
 }
 
 function capForKind(entries: CachedFit[], kind: string, height: number): number {
-  return medianCap(entries.filter((entry) => entry.kind === kind).map((entry) => entry.solved.fontSize / entry.height)) * height;
+  const matching = entries.filter((entry) => entry.kind === kind && entry.measured);
+  if (!matching.length) return Infinity;
+  const ratios = matching.map((entry) => entry.solved.fontSize / entry.height);
+  if (kind === 'title') return medianCap(ratios) * height;
+  // Stat lists are already dense, so they only shrink to the size their longest list needs.
+  if (matching.some((entry) => entry.isList)) return Math.min(...ratios) * height;
+  return medianCap(ratios) * BACK_SCALE * height;
 }
 
 function fitGrid(host: HTMLElement, cache: Map<string, CachedFit>, size: HexSize) {
@@ -45,7 +54,8 @@ function fitGrid(host: HTMLElement, cache: Map<string, CachedFit>, size: HexSize
     const signature = JSON.stringify([element.innerHTML, size.width, size.height]);
     if (cache.get(key)?.signature === signature) continue;
     const result = fitOrFallback(element, host, size, { fontSize: size.height * FALLBACK_HEIGHT_RATIO, width: size.width });
-    cache.set(key, { tileId, kind, signature: result.success ? signature : '', height: size.height, solved: result.fit, applied: result.fit, cap: Infinity });
+    cache.set(key, { tileId, kind, isList: element.querySelector('br') !== null, measured: result.success,
+      signature: result.success ? signature : '', height: size.height, solved: result.fit, applied: result.fit, cap: Infinity });
   }
   const entries = [...cache.values()];
   const caps = { title: capForKind(entries, 'title', size.height), back: capForKind(entries, 'back', size.height) };

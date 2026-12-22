@@ -13,13 +13,13 @@ const addFontListener = jest.fn();
 const removeFontListener = jest.fn();
 const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
 
-type Tile = { id: string; text: string; open?: boolean };
+type Tile = { id: string; text: string; open?: boolean; kind?: 'title' | 'back'; isList?: boolean };
 
 function Grid({ tiles }: { tiles: Tile[] }) {
   const ref = useRef<HTMLDivElement>(null);
   useHexTextFit(ref, 200, 100);
-  return <div ref={ref}>{tiles.map(({ id, text, open }) =>
-    <div className="hex" id={id} key={id}>{!open && <span data-hex-text="title">{text}</span>}</div>)}</div>;
+  return <div ref={ref}>{tiles.map(({ id, text, open, kind = 'title', isList }) =>
+    <div className="hex" id={id} key={id}>{!open && <span data-hex-text={kind}>{text}{isList && <br />}</span>}</div>)}</div>;
 }
 
 beforeEach(() => {
@@ -62,6 +62,32 @@ test('caps at the median and retains opened tiles in that median', () => {
   expect(getByText('Medium').style.fontSize).toBe('20px');
   expect(getByText('Medium')).toHaveAttribute('data-hex-text-fitted');
   expect(fit).toHaveBeenCalledTimes(calls);
+});
+
+test('keeps flipped sentences below the median size that fits', () => {
+  const { getByText } = render(<Grid tiles={[
+    { id: 'a', text: 'Small', kind: 'back' }, { id: 'b', text: 'Medium', kind: 'back' }, { id: 'c', text: 'Large', kind: 'back' },
+  ]} />);
+  expect(getByText('Small').style.fontSize).toBe('10px');
+  expect(parseFloat(getByText('Medium').style.fontSize)).toBeCloseTo(16);
+  expect(parseFloat(getByText('Large').style.fontSize)).toBeCloseTo(16);
+});
+
+test('sizes flipped stat lists to the longest list', () => {
+  const { getByText } = render(<Grid tiles={[
+    { id: 'a', text: 'Small', kind: 'back', isList: true }, { id: 'b', text: 'Large', kind: 'back', isList: true },
+  ]} />);
+  expect(getByText('Small').style.fontSize).toBe('10px');
+  expect(getByText('Large').style.fontSize).toBe('10px');
+});
+
+test('ignores a failed measurement when sizing the rest of the grid', () => {
+  fit.mockImplementationOnce(() => { throw new Error('failed'); });
+  const { getByText } = render(<Grid tiles={[
+    { id: 'a', text: 'Small', kind: 'back', isList: true }, { id: 'b', text: 'Medium', kind: 'back', isList: true },
+  ]} />);
+  expect(getByText('Small')).toHaveAttribute('data-hex-text-fitted');
+  expect(getByText('Medium').style.fontSize).toBe('20px');
 });
 
 test('marks empty text fitted without including it in the median', () => {
