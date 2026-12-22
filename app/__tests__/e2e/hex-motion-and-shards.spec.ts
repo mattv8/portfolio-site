@@ -504,8 +504,9 @@ for (const { width, height } of [
     expect(box.y + box.height).toBeLessThanOrEqual(height - inset + 3);
     await expect(panel).toHaveCSS('border-bottom-left-radius', '8px');
     expect(await panel.evaluate(el => getComputedStyle(el.closest('.hex_inner')!).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-    await panel.evaluate(el => { el.scrollTop = 600; });
-    expect(await panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    const scroll = panel.locator('[data-dialog-scroll]');
+    await scroll.evaluate(el => { el.scrollTop = 600; });
+    expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     const headerBox = (await panel.locator('[data-dialog-header]').boundingBox())!;
     const panelBox = (await panel.boundingBox())!;
     expect(Math.abs(headerBox.y - panelBox.y)).toBeLessThanOrEqual(2);
@@ -581,8 +582,9 @@ test('server modal fits the viewport and keeps its header pinned while scrolling
   expect(Math.abs(box.height - expectedHeight)).toBeLessThanOrEqual(4);
   expect(box.y).toBeGreaterThanOrEqual(21);
   expect(box.y + box.height).toBeLessThanOrEqual(600 - 21);
-  await panel.evaluate(el => { el.scrollTop = 600; });
-  expect(await panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  const scroll = panel.locator('[data-dialog-scroll]');
+  await scroll.evaluate(el => { el.scrollTop = 600; });
+  expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   const headerBox = (await panel.locator('[data-dialog-header]').boundingBox())!;
   const panelBox = (await panel.boundingBox())!;
   expect(Math.abs(headerBox.y - panelBox.y)).toBeLessThanOrEqual(2);

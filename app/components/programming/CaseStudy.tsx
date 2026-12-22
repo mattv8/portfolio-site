@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
-import { DIALOG_ROLE_SELECTOR } from '@/lib/hex-dom';
+import { DIALOG_SCROLL_SELECTOR } from '@/lib/hex-dom';
 import { isInternalHref } from '@/lib/links';
 import type { Project } from '@/types/project';
 import styles from '@/styles/Programming.module.css';
@@ -22,7 +22,7 @@ export function CaseStudy({ project, previous, next, onNavigate }: CaseStudyProp
     previousSlug.current = project.slug;
     setSelected(0);
     const root = rootRef.current;
-    root?.closest(DIALOG_ROLE_SELECTOR)?.scrollTo?.(0, 0);
+    root?.closest(DIALOG_SCROLL_SELECTOR)?.scrollTo?.(0, 0);
     root?.focus({ preventScroll: true });
   }, [project.slug]);
   const screenshot = project.screenshots[selected] ?? project.screenshots[0];

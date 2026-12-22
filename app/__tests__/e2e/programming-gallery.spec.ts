@@ -103,9 +103,12 @@ test('mobile next navigation scrolls the dialog back to its title', async ({ pag
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/programming?project=ragtime');
   const dialog = page.locator('#project-details');
+  const scroll = dialog.locator('[data-dialog-scroll]');
+  await scroll.evaluate(element => { element.scrollTop = 600; });
+  expect(await scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await dialog.getByRole('button', { name: /next.*peppy/i }).click();
   await expect(dialog.locator('h1')).toHaveText('Peppy');
-  await expect.poll(() => dialog.evaluate(element => element.scrollTop)).toBe(0);
+  await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBe(0);
 });
 
 test('all tile images and case-study screenshots load', async ({ page }) => {

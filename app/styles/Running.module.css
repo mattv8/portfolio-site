@@ -5,10 +5,9 @@
     width: 1000px; text-align: center; margin: 0 auto;
 }
 :where(.runningRoot) :global(#activity-details) {
-    background: #fff; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,.1);
-    padding: 0; overscroll-behavior: contain; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f8f9fa; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,.1);
+    padding: 0; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
-:where(.runningRoot) :global(#activity-details) > div:first-child { position: sticky; top: 0; z-index: 2; flex: none; border-radius: 8px 8px 0 0; }
 :where(.runningRoot) :global(#activity-details) h1 {
     color: white;
     margin: 0; padding: 20px 24px; font-size: 20px; font-weight: 500; border-radius: 8px 8px 0 0;

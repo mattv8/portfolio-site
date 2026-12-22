@@ -14,6 +14,7 @@ export const hexButtonSelector = (id: string) => `#${id} .${HEX_BUTTON_CLASS}`;
 export const SCREENSHOT_THUMBNAIL_ATTR = 'data-screenshot-thumbnail';
 export const SCREENSHOT_THUMBNAIL_SELECTOR = `[${SCREENSHOT_THUMBNAIL_ATTR}]`;
 export const DIALOG_ROLE_SELECTOR = '[role="dialog"]';
+export const DIALOG_SCROLL_SELECTOR = '[data-dialog-scroll]';
 
 // Running and server back faces use <br> elements to separate stat list entries.
 export function isStatListElement(element: HTMLElement): boolean {

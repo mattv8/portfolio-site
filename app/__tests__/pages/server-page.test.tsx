@@ -235,10 +235,11 @@ test('resizing while a modal is open re-measures its dimensions', async () => {
   expect(squaredDimensions('server-alpha').height).toBe(Math.max(320, 600 - 48));
 });
 
-test('server modal CSS keeps the header sticky and contains overscroll', () => {
+test('server modal CSS uses the light dialog background without sticky or overscroll rules', () => {
   const css = readFileSync(join(process.cwd(), 'styles/Server.module.css'), 'utf8');
-  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) \{[^}]*overscroll-behavior: contain;/);
-  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) > div:first-child \{[^}]*position: sticky;/);
+  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) \{[^}]*background: #f8f9fa;/);
+  expect(css).not.toMatch(/overscroll-behavior/);
+  expect(css).not.toMatch(/position: sticky/);
 });
 
 test('server selectors are scoped and do not define a running class', () => {

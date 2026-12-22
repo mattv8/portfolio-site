@@ -144,10 +144,14 @@ test('null chart data displays no-data message', async () => {
 test('running CSS has no global running class', () => {
   const css = readFileSync('styles/Running.module.css', 'utf8');
   expect(css).not.toMatch(/\.running(?![\w-])/);
-  expect(css).toMatch(/#activity-details\) > div:first-child\s*\{[^}]*position:\s*sticky/);
+  expect(css).not.toMatch(/#activity-details\) > div:first-child\s*\{[^}]*position:\s*sticky/);
   const panel = css.match(/:global\(#activity-details\)\s*\{([^}]*)\}/)?.[1];
-  expect(panel).toContain('overscroll-behavior: contain');
+  expect(panel).toContain('background: #f8f9fa');
+  expect(panel).not.toContain('overscroll-behavior');
   expect(panel).not.toMatch(/overflow:\s*hidden/);
+  const hexCss = readFileSync('styles/hexagons.css', 'utf8');
+  expect(hexCss).toMatch(/\.hex_dialog_scroll\s*\{[^}]*min-height:\s*0;[^}]*overflow:\s*auto;[^}]*overscroll-behavior:\s*contain/);
+  expect(hexCss).toMatch(/\.hex_dialog_shell \.hex_dialog_scroll:focus-visible\s*\{[^}]*outline:\s*2px solid #0066ff;[^}]*outline-offset:\s*-2px/);
   expect(css).toMatch(/\.fastestTag\s*\{[^}]*background:\s*#1565C0/i);
   expect(css).toMatch(/\.secondaryGrid\s*\{[^}]*align-items:\s*start/);
   expect(css).toMatch(/\.telemetryCard h2\s*\{[^}]*font-size:\s*16px/);

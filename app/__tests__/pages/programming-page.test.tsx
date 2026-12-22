@@ -65,6 +65,17 @@ test('navigation wraps, respects thumbnails, and restores focus to the displayed
   await waitFor(() => expect(document.querySelector('#project-peppy .hex_button')).toHaveFocus());
 });
 
+test('project navigation resets the content scroll position', () => {
+  render(<ProgrammingPage />);
+  fireEvent.click(screen.getByTitle(/RAGtime:/));
+  const dialog = screen.getByRole('dialog', { name: 'RAGtime' });
+  const scroll = dialog.querySelector<HTMLElement>('[data-dialog-scroll]')!;
+  scroll.scrollTo = jest.fn();
+  fireEvent.click(screen.getByRole('button', { name: /next.*peppy/i }));
+  expect(scroll.scrollTo).toHaveBeenCalledWith(0, 0);
+  expect(screen.getByRole('dialog', { name: 'Peppy' }).querySelector('[data-case-study]')).toHaveFocus();
+});
+
 test('project links distinguish internal navigation from external links', () => {
   router.query = { project: 'inspection-software' };
   const { rerender } = render(<ProgrammingPage />);
