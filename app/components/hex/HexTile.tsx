@@ -20,7 +20,6 @@ export interface HexTileProps {
   roundedRadius?: 10 | 5 | 0;
   title?: ReactNode;
   backContent?: ReactNode;
-  wrapBackText?: boolean;
   backgroundImage?: string;
   backgroundColor?: string;
   flipColor?: RGBTuple | string;
@@ -44,13 +43,11 @@ export interface HexTileProps {
 }
 
 export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverride, transitionDurationMs = 400,
-  roundedRadius = 0, title, backContent, wrapBackText, backgroundImage, backgroundColor, flipColor,
+  roundedRadius = 0, title, backContent, backgroundImage, backgroundColor, flipColor,
   loadState = 'idle', isLogo, isInvisible, isInertBackground, isSquared, squaredDimensions, squaredMode,
   squaredBackgroundColor, squaredContent, onActivate, onMidpointForward, onRetry, extraClassName,
   dataAttributes, buttonTitle, href, linkLabel }: HexTileProps) {
   const { phase, showBack, flipForward, flipBack, toggleOrActivate } = useFlipMachine({ durationMs: 500, onMidpointForward });
-  const titleRef = useRef<HTMLSpanElement>(null);
-  const backTextRef = useRef<HTMLParagraphElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -62,7 +59,6 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
   const prevBgRef = useRef(backgroundImage);
   const nextKeyRef = useRef(0);
   const [fadingBg, setFadingBg] = useState<{ src: string; key: number } | null>(null);
-  const [titleSize, setTitleSize] = useState(slot.height * 0.15);
   useLayoutEffect(() => {
     const previous = prevBgRef.current;
     prevBgRef.current = backgroundImage;
@@ -74,24 +70,6 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     setFadingBg(null);
   }, [backgroundImage, isSquared]);
   useEffect(() => () => clearTimeout(leaveTimerRef.current), []);
-  useLayoutEffect(() => {
-    const baseSize = slot.height * 0.15;
-    const span = titleRef.current;
-    if (!span) return;
-    span.style.fontSize = `${baseSize}px`;
-    const width = span.offsetWidth;
-    const next = width > slot.width * 0.92 ? baseSize * slot.width * 0.92 / width : baseSize;
-    span.style.fontSize = `${next}px`;
-    setTitleSize(next);
-  }, [title, slot.width, slot.height, isSquared]);
-
-  useLayoutEffect(() => {
-    const paragraph = backTextRef.current;
-    if (!paragraph) return;
-    paragraph.style.paddingBlock = '0px';
-    paragraph.style.paddingBlock = `${Math.max(0, (slot.height - paragraph.offsetHeight) / 2)}px`;
-  }, [backContent, wrapBackText, slot.width, slot.height, isSquared, showBack]);
-
   useEffect(() => {
     if (wasFocusSquaredRef.current && !isSquared) {
       flipBack();
@@ -153,22 +131,19 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     backgroundColor: isSquared ? squaredBackgroundColor ?? backgroundColor : backgroundColor,
     transition: isSquared ? squaredMode === 'landing-instant' ? 'none' : 'all 500ms ease-in-out' : undefined,
   };
-  const floatStyle = { width: (0.5 * slot.height) / Math.tan(Math.PI / 3), height: slot.height };
   const flipRgb = typeof flipColor === 'string' ? hexToRgbTuple(flipColor) : flipColor;
   const backTextColor = flipRgb ? getReadableTextColorForRgb(flipRgb) : 'white';
   const inner = <div className={`hex_inner${isSquared ? ' squared' : ''}`} style={innerStyle}>
     {fadingBg && !isSquared && <div key={fadingBg.key} className="hex_bg_fade" aria-hidden="true"
       style={{ backgroundImage: `url("${fadingBg.src}")` }} onAnimationEnd={() => setFadingBg(null)} />}
     <div className="inner-span">
-      {isSquared ? squaredContent : <div className="inner-title"><span ref={titleRef} style={{ fontSize: titleSize, display: 'inline-block', width: 'max-content' }}>{title}</span></div>}
+      {isSquared ? squaredContent : <div className="inner-title"><span data-hex-text="title">{title}</span></div>}
     </div>
   </div>;
   const back = !isLogo && !isSquared && <div className="hex_back" style={{ backgroundColor: flipColor ? rgbToCss(flipColor) : backgroundColor }}>
-        <div className={`inner-text-flipped${wrapBackText ? '' : ' no-wrap'}`}
-          style={{ visibility: showBack ? 'visible' : 'hidden', height: '100%', color: backTextColor, textShadow: backTextColor === 'black' ? 'none' : undefined,
-            ...(!wrapBackText ? { display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}) }}>
-          {wrapBackText ? <><div className="hex-wrap-before" style={floatStyle} /><div className="hex-wrap-after" style={floatStyle} />
-            <p ref={backTextRef} style={{ margin: 0 }}>{backContent}</p></> : backContent}
+        <div className="inner-text-flipped"
+          style={{ visibility: showBack ? 'visible' : 'hidden', color: backTextColor, textShadow: backTextColor === 'black' ? 'none' : undefined }}>
+          <div data-hex-text="back">{backContent}</div>
         </div>
   </div>;
   const hitArea = <span className="hex_hit_area" aria-hidden="true" style={isInertBackground ? { pointerEvents: 'none' } : undefined} />;

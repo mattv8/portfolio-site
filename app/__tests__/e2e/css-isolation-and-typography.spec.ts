@@ -33,7 +33,7 @@ test('film and landing typography remain isolated', async ({ page }) => {
   await expect(page.locator('#landing-page')).toBeVisible();
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).marginTop)).toBe('8px');
   expect(await page.locator('#resume .inner-title').evaluate(el => getComputedStyle(el).fontWeight)).toBe('700');
-  expect(await page.locator('#resume .inner-text-flipped p').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
+  expect(await page.locator('#resume [data-hex-text="back"]').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
   await page.locator('#engineering .hex_button').hover();
   await expect(page.locator('#engineering')).toHaveClass(/flipped/);
   await page.locator('#engineering .hex_button').click();
@@ -46,7 +46,7 @@ test('film and landing typography remain isolated', async ({ page }) => {
 test('landing typography and engineering route defaults', async ({ page }) => {
   await page.goto('/');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).marginTop)).toBe('8px');
-  expect(await page.locator('#resume .inner-text-flipped p').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
+  expect(await page.locator('#resume [data-hex-text="back"]').evaluate(el => getComputedStyle(el).fontStyle)).toBe('normal');
   await page.locator('#engineering .hex_button').hover();
   await expect(page.locator('#engineering')).toHaveClass(/flipped/);
   await page.locator('#engineering .hex_button').click();

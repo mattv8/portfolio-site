@@ -74,7 +74,7 @@ export default function ProgrammingPage() {
       renderTile={({ id, slot, spawnPoint, spawnReady }) => {
         const tile = findProject(id)!;
         return <HexTile key={id} id={`project-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
-          roundedRadius={10} title={tile.name} backContent={tile.tagline} wrapBackText backgroundImage={tile.tileImage}
+          roundedRadius={10} title={tile.name} backContent={tile.tagline} backgroundImage={tile.tileImage}
           flipColor={tile.accent} buttonTitle={`${tile.name}: ${tile.tagline}`} isSquared={anchorSlug === id}
           isInertBackground={Boolean(anchorSlug && anchorSlug !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
           squaredDimensions={dimensions} onActivate={() => { measure(); setAnchorSlug(id); setShownSlug(id); syncUrl(id); }}

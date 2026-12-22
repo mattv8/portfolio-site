@@ -47,6 +47,23 @@
 	width: 100%;
 }
 
+.inner-title [data-hex-text] {
+	display: inline-block;
+	line-height: 1.1;
+}
+
+.inner-title [data-hex-text],
+.inner-text-flipped [data-hex-text] {
+	text-wrap: balance;
+	text-align: center;
+}
+
+@media (scripting: enabled) {
+	[data-hex-text]:not([data-hex-text-fitted]) {
+		visibility: hidden;
+	}
+}
+
 .inner-text {
 	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
 	font-weight: 700;
@@ -82,26 +99,17 @@
 /* ****** Flipped Hexagon Text ****** */
 
 .inner-text-flipped {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
 	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
 	font-weight: 700;
 	text-shadow: 2px 2px 5px black;
-	font-size: .9rem;
 	text-align: center;
 	color: white;
-	line-height: 1.5;
+	line-height: 1.3;
 	visibility: hidden;
-}
-
-.hex-wrap-before {
-	float: left;
-	-webkit-shape-outside: polygon(0% 0%, 100% 0, 0 50%, 100% 100%, 0 100%);
-	shape-outside: polygon(0% 0%, 100% 0, 0 50%, 100% 100%, 0 100%);
-}
-
-.hex-wrap-after {
-	float: right;
-	-webkit-shape-outside: polygon(100% 0, 0 0, 100% 50%, 0 99%, 100% 100%);
-	shape-outside: polygon(100% 0, 0 0, 100% 50%, 0 99%, 100% 100%);
 }
 
 .hex_hit_area {
@@ -297,9 +305,5 @@
 	.hex_dialog_close { margin-right: 8px; }
 	.hex_dialog_body { padding: 64px 16px 16px; }
 	.hex_dialog_close_rail > .hex_dialog_close { margin: 8px 8px 0 0; }
-
-	.inner-text-flipped {
-		font-size: 1em;
-	}
 
 }

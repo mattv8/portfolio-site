@@ -171,11 +171,11 @@ export default function RunningPage() {
           const hasChartData = detail.chartData && [detail.chartData.heartRate, detail.chartData.spo2, detail.chartData.temperature]
             .some((values) => values.some((value) => value !== null));
           return <HexTile key={id} id={`activity-${id}`} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
-            roundedRadius={5} backgroundColor={color} flipColor={color} wrapBackText={false}
+            roundedRadius={5} backgroundColor={color} flipColor={color}
             loadState={states[id]?.status === 'loading' ? 'loading' : 'idle'}
             title={titles.get(id)}
-            backContent={<span>Time: {activity.time}<br />Date: {activity.date}<br />Distance: {activity.distance} mi<br />
-              Duration: {activity.summary.durationFormatted}<br />Pace: {activity.paceFormatted} min/mi<br />Activity: {activity.activityName}</span>}
+            backContent={<>Time: {activity.time}<br />Date: {activity.date}<br />Distance: {activity.distance} mi<br />
+              Duration: {activity.summary.durationFormatted}<br />Pace: {activity.paceFormatted} min/mi<br />Activity: {activity.activityName}</>}
             isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
             squaredDimensions={{ width: isMobile ? '100%' : '80%', height: isMobile ? '98vh' : layout.containerHeight, top: squaredTop }}
             onActivate={() => { setSquaredTop(window.innerHeight <= layout.containerHeight || isMobile ? window.scrollY : 0); setSelectedDetail(null); setDetailError(false); setSelectedId(id); }}
