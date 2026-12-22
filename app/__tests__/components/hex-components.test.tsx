@@ -110,6 +110,7 @@ test('tile exposes text for fitting and supports radius and dialog', () => {
   expect(container.querySelector('.rounded-5')).toBeInTheDocument();
   rerender(<HexTile id="tile" slot={slot} isSquared squaredContent={<SquaredModalPanel title="Details" onClose={() => {}}>Content</SquaredModalPanel>} />);
   expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(container.querySelector('.hex')).toHaveStyle({ transform: 'scaleX(-1)' });
 });
 
 test('tile preserves externally fitted text styles on rerender', () => {

@@ -114,7 +114,7 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     width: squared ? squared.width : slot.width,
     height: squared ? squared.height : slot.height,
     translate: squared ? '-50%' : '0%',
-    transform: isSquared ? 'perspective(800px) rotateY(180deg)' : undefined,
+    transform: isSquared ? 'scaleX(-1)' : undefined,
     zIndex: isSquared ? 10 : undefined,
     visibility: isInvisible ? 'hidden' : undefined,
     transition: isSquared && squaredMode === 'landing-instant'
