@@ -36,7 +36,7 @@ After deployment, check `/resume` and `/film` from each configured hostname: a v
 
 The worker in `docker/docker-compose.sync.prod.yml` refreshes the running archive that `/running` reads. It is its own Compose project, `portfolio-running-sync`, with the service `running-sync`. It runs `node sync/run.ts` from the production image every 6 hours and uses the Google Health API, because the Fitbit Web API was shut down on November 2, 2026. On the host, the file is `/opt/stacks/portfolio/compose.sync.yaml`; run its commands there with `-f compose.sync.yaml`.
 
-Each sync fetches running exercises and their heart-rate samples, merges them into the archive, and replaces the archive file in one step. The site reloads the file when it changes, so it does not need a restart.
+Each sync fetches running exercises, their heart-rate samples and 1-minute distance buckets, merges them into the archive, and replaces the archive file in one step. The archive stores pace over time, heart-rate zone durations, mile splits, average heart rate, steps and cadence, and total elevation gain. It stores no GPS or location data. The site reloads the file when it changes, so it does not need a restart.
 
 ### One-time setup
 
@@ -80,12 +80,16 @@ The deploy workflow copies the sync Compose file to `compose.sync.yaml` and star
 
 ### Manual run
 
-To sync once, run the same image with the `--once` option. Use the same `PORTFOLIO_IMAGE` export as in step 3:
+To sync once, stop the scheduled worker first so it cannot race the one-off writer on the archive or its `.tmp` file. Run the same image with the `--once` option, then start the worker again, even if the one-off fails. Use the same `PORTFOLIO_IMAGE` export as in step 3:
 
 ```sh
 cd /opt/stacks/portfolio
+docker compose -f compose.sync.yaml stop running-sync
 docker compose -f compose.sync.yaml run --rm running-sync node sync/run.ts --once
+docker compose -f compose.sync.yaml start running-sync
 ```
+
+Add `--full` to force a full history re-sync (for example, `node sync/run.ts --once --full`), also stopping and restarting the worker as above. It fetches the whole exercise history again and does not delete older runs.
 
 The command exits with 0 after a successful sync and with 1 after a failure. A one-off run writes its success marker to its own temporary storage, so the health status of `portfolio-running-sync` changes only after its next scheduled sync.
 
@@ -102,6 +106,7 @@ When Google revokes access, syncs fail, and the archive keeps its last data. Rem
 ### What a sync changes
 
 - When the archive has no run from an earlier sync, the first sync fetches the full exercise history. Later syncs fetch the last 30 days.
+- Upgrading from a schema v1 archive triggers a one-time v2 backfill on the first sync. It fetches the full history without deleting existing runs and stamps the archive with `schemaVersion: 2`. Subsequent 6-hour runs then resume the 30-day incremental sync.
 - Durations use Google Health's active (moving) time when it is provided, so pauses are excluded. Otherwise they run from start to end.
 - A sync run that Google no longer returns is removed only if it started within the last 29 days. Older sync runs stay.
 - To remove an older run, delete it in Google Health, stop the worker so it cannot write during the edit (`docker compose -f compose.sync.yaml stop running-sync`), back up the archive, remove its entry from `/opt/stacks/portfolio/data/running/running-archive.json`, keep the file valid JSON, and start the worker again (`docker compose -f compose.sync.yaml start running-sync`).
