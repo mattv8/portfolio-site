@@ -1,18 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { hasExactKeys, loadValidatedJson, nonBlankText as text } from '@/lib/resume-validation';
+import type { RecordValue } from '@/lib/resume-validation';
 import type { FilmResume } from '@/types/film-resume';
-
-type RecordValue = Record<string, unknown>;
-
-function hasExactKeys(value: unknown, required: string[], optional: string[] = []): value is RecordValue {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const record = value as RecordValue;
-  return required.every((key) => Object.hasOwn(record, key))
-    && Object.keys(record).every((key) => required.includes(key) || optional.includes(key));
-}
-
-function text(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
 
 function httpsUrl(value: unknown): boolean {
   if (typeof value !== 'string' || !/^https:\/\/[^/\\?#\s]+/i.test(value)) return false;
@@ -48,7 +36,5 @@ function validFilmResume(value: unknown): value is FilmResume {
 }
 
 export async function loadFilmResume(path: string): Promise<FilmResume> {
-  const value: unknown = JSON.parse(await readFile(path, 'utf8'));
-  if (!validFilmResume(value)) throw new Error('Invalid film resume data');
-  return value;
+  return loadValidatedJson(path, validFilmResume, 'Invalid film resume data');
 }
