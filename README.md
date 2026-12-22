@@ -41,3 +41,5 @@ This checklist is for the operator after merge; it does not change infrastructur
 3. Configure `/opt/stacks/portfolio/.env` on Docker2 (`10.10.0.101`) with runtime `INFLUX_URL`, `INFLUX_TOKEN`, `INFLUX_ORG`, `INFLUX_BUCKET`, and `PORTFOLIO_HOST_PORT=3080`, restricting access. The deployment workflow pushes an immutable Harbor digest and deploys the single `portfolio` Compose stack; failed readiness triggers rollback when a previous image exists.
 4. Configure Pangolin for both apex and `www` to Docker2 port 3080. Verify valid TLS certificates for both before DNS changes because one-year HSTS is active.
 5. Flip public and split-horizon DNS according to the cutover plan. Verify the application, legacy redirects, `/api/health/ready`, and `/vault/` returning `410`. Retire the legacy `/vault` service and Hestia vhosts only after backup and verification.
+
+For ongoing release checks, privacy decisions, and evidence records, see the [release assurance register](docs/release-assurance.md). Its operator checks supplement this cutover checklist; neither records a completed deployment by itself.
