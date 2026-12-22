@@ -30,7 +30,7 @@ beforeEach(() => { router.isReady = true; router.query = {}; router.replace.mock
 test('renders projects in order and opens with a shallow URL', () => {
   render(<ProgrammingPage />);
   expect([...document.querySelector('#programming-grid')!.children].map((element) => element.id))
-    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal', 'project-inspection-software']);
+    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal', 'project-inspection-software', 'project-trace']);
   fireEvent.click(screen.getByTitle(/RAGtime:/));
   expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/programming', query: { project: 'ragtime' } }, undefined, { shallow: true, scroll: false });
@@ -57,7 +57,7 @@ test('navigation wraps, respects thumbnails, and restores focus to the displayed
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
   expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
-  expect(screen.getByRole('dialog', { name: 'Inspection Software' })).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Trace' })).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   fireEvent.keyDown(window, { key: 'Escape' });
@@ -77,6 +77,12 @@ test('project links distinguish internal navigation from external links', () => 
     expect(link).not.toHaveAttribute('target');
     expect(link.querySelector('svg')).toBeNull();
   }
+  router.query = { project: 'trace' };
+  rerender(<ProgrammingPage />);
+  const internal = screen.getByRole('link', { name: 'Garage door controller' });
+  expect(internal).toHaveAttribute('href', '/engineering?project=garage-controller');
+  expect(internal).not.toHaveAttribute('target');
+  expect(internal.querySelector('svg')).toBeNull();
   router.query = { project: 'ragtime' };
   rerender(<ProgrammingPage />);
   const external = screen.getByRole('link', { name: /Source.*opens in new tab/ });

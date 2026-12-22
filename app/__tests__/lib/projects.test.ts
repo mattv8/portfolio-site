@@ -5,7 +5,7 @@ import { PROJECTS, findProject } from '../../lib/projects';
 describe('projects', () => {
   it('lists projects in the approved order', () => {
     expect(PROJECTS.map(({ slug }) => slug)).toEqual([
-      'ragtime', 'peppy', 'rescue-mission', 'textaurant', 'openchamber', 'post-portal', 'inspection-software',
+      'ragtime', 'peppy', 'rescue-mission', 'textaurant', 'openchamber', 'post-portal', 'inspection-software', 'trace',
     ]);
   });
 

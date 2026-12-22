@@ -84,6 +84,17 @@ export const PROJECTS: readonly Project[] = [
     outcome: "The fixture shows its measurements and a PASS or FAIL on the screen. It has since been calibrated and validated, and it's in use in production.",
     links: [{ label: 'How the software works', href: '/programming/machine-vision' }, { label: 'How the fixture was built', href: '/engineering/optical-inspection' }],
   },
+  {
+    slug: 'trace', name: 'Trace', accent: '#1f6f5c',
+    tagline: 'Design circuit boards with an AI agent',
+    role: 'Creator', status: 'Open source, early',
+    tileImage: '/assets/images/projects/trace-tile.webp',
+    screenshots: [{ src: '/assets/images/projects/trace-1.webp', alt: 'Trace workspace showing the circuit board view of a small LED circuit, with its parts listed on the right', width: 1440, height: 900 }],
+    problem: 'I wanted to try designing circuit boards with an AI agent, and the agent needs a way to describe a circuit and then check what it built.',
+    decision: "Agents edit a versioned description of the circuit through an MCP server, and Trace turns each revision into a KiCad project. The browser shows the schematic, board, 3D view and checks. Each edit names the revision it started from, so an older edit can't overwrite newer work.",
+    outcome: "It's public under the MIT license. It can simulate some circuits and package a board for PCBWay, but it only routes simple boards, so I still check footprints and ratings myself. I'm using it to design a custom board for my garage door controller, which isn't ready to build yet.",
+    links: [{ label: 'Source', href: 'https://github.com/mattv8/trace' }, { label: 'Garage door controller', href: '/engineering?project=garage-controller' }],
+  },
 ];
 
 export function findProject(slug: unknown): Project | undefined {

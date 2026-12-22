@@ -13,7 +13,9 @@ import type { HexTileProps } from '@/components/hex/HexTile';
 
 const prefetch = jest.fn().mockResolvedValue(undefined);
 const push = jest.fn();
-jest.mock('next/router', () => ({ useRouter: () => ({ prefetch, push }) }));
+const replace = jest.fn();
+const router = { prefetch, push, replace, isReady: true, query: {} as { project?: string } };
+jest.mock('next/router', () => ({ useRouter: () => router }));
 jest.mock('next/head', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 jest.mock('@/components/hex/HexGrid', () => ({
   HexGrid: (props: HexGridProps) => {
@@ -29,7 +31,7 @@ jest.mock('@/components/hex/HexGrid', () => ({
 jest.mock('@/components/hex/HexTile', () => ({
   HexTile: (props: HexTileProps) => <div data-testid={props.id} data-image={props.backgroundImage}
     data-x={props.offsetOverride?.x} data-y={props.offsetOverride?.y} data-duration={props.transitionDurationMs}
-    data-height={props.squaredDimensions?.height} data-href={props.href} data-link-label={props.linkLabel}>
+    data-height={props.squaredDimensions?.height} data-top={props.squaredDimensions?.top} data-href={props.href} data-link-label={props.linkLabel}>
     <button title={props.buttonTitle} onClick={props.onActivate} onMouseEnter={props.onMidpointForward}>{props.buttonTitle ?? props.title ?? props.id}</button>
     {props.isSquared && props.squaredContent}
   </div>,
@@ -38,6 +40,9 @@ jest.mock('@/components/hex/HexTile', () => ({
 beforeEach(() => {
   prefetch.mockClear();
   push.mockClear();
+  replace.mockClear();
+  router.isReady = true;
+  router.query = {};
   global.fetch = jest.fn().mockResolvedValue({});
 });
 
@@ -118,10 +123,31 @@ test('engineering project selection binds its description and gallery and closes
   render(<EngineeringPage />);
   fireEvent.click(screen.getByText(projects[0].title));
   expect(screen.getByRole('dialog', { name: projects[0].title })).toBeInTheDocument();
+  expect(replace).toHaveBeenCalledWith({ pathname: '/engineering', query: { project: 'open-tally' } }, undefined, { shallow: true, scroll: false });
   expect(screen.getByText(projects[0].description)).toBeInTheDocument();
   expect(screen.getByRole('img', { name: projects[0].images[0].alt })).toHaveAttribute('src', projects[0].images[0].src);
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog', { name: projects[0].title })).not.toBeInTheDocument();
+  expect(replace).toHaveBeenLastCalledWith({ pathname: '/engineering', query: {} }, undefined, { shallow: true, scroll: false });
+});
+
+test('engineering opens eligible deep links only when the router is ready', () => {
+  router.isReady = false;
+  router.query = { project: 'garage-controller' };
+  const { rerender } = render(<EngineeringPage />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  router.isReady = true;
+  rerender(<EngineeringPage />);
+  expect(screen.getByRole('dialog', { name: 'Garage door controller' })).toBeInTheDocument();
+  const linkedTop = screen.getByTestId('project-garage-controller').getAttribute('data-top');
+  router.query = { project: 'optical-inspection' };
+  rerender(<EngineeringPage />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  router.query = { project: 'unknown' };
+  rerender(<EngineeringPage />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Garage door controller'));
+  expect(screen.getByTestId('project-garage-controller')).toHaveAttribute('data-top', linkedTop);
 });
 
 test('engineering projects route optical inspection to its full page', () => {
@@ -139,7 +165,7 @@ test('the gallery tab loop skips unselected thumbnails', () => {
   fireEvent.click(screen.getByText('Garage door controller'));
   const close = screen.getByRole('button', { name: 'Close panel' });
   fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
-  expect(screen.getByRole('button', { pressed: true })).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'Trace case study' })).toHaveFocus();
   fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
   expect(close).toHaveFocus();
 });
