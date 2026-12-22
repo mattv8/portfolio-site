@@ -11,6 +11,20 @@
 }
 :where(.serverRoot) .statusRunning :global(.hex_inner) { background-color: green; }
 :where(.serverRoot) .statusStopped :global(.hex_inner) { background-color: gray; }
+:where(.serverRoot) :global(#server-details) {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  overscroll-behavior: contain;
+  text-align: left;
+}
+:where(.serverRoot) :global(#server-details) > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  border-radius: 8px 8px 0 0;
+}
 :where(.serverRoot) :global(#server-details) h1 {
   color: white;
   margin: 0;
@@ -34,11 +48,6 @@
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-:where(.serverRoot) .serverSummary .summaryItem:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 :where(.serverRoot) .serverSummary .summaryLabel {
   font-size: 11px;
@@ -49,7 +58,7 @@
   letter-spacing: 0.8px;
   margin-bottom: 8px;
 }
-:where(.serverRoot) .serverSummary .summaryValue { font-size: 18px; font-weight: 600; color: #343a40; }
+:where(.serverRoot) .serverSummary .summaryValue { font-size: 18px; font-weight: 600; color: #343a40; font-variant-numeric: tabular-nums; }
 :where(.serverRoot) .charts { padding: 20px; background: #f8f9fa; flex: 1; display: flex; flex-direction: column; }
 :where(.serverRoot) .error { padding: 20px; text-align: center; color: #ff6b6b; }
 @media (max-width: 1000px) {

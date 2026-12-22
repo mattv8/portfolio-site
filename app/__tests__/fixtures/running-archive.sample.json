@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 2,
   "lastCacheDate": "2026-12-01T00:00:00.000Z",
   "activities": [
     {
@@ -22,7 +23,11 @@
         "distanceMiles": 3,
         "calories": 315,
         "paceMinPerMile": 9,
-        "paceFormatted": "9:00"
+        "paceFormatted": "9:00",
+        "averageHeartRate": 154,
+        "steps": 4536,
+        "cadenceSpm": 168,
+        "elevationGainFeet": 184
       },
       "chartData": {
         "labels": [
@@ -44,8 +49,16 @@
           36.4,
           36.6,
           36.7
-        ]
-      }
+        ],
+        "elapsedLabels": ["0:00", "10:00", "20:00"],
+        "pace": { "labels": ["0:00", "4:00", "8:00", "12:00", "16:00", "20:00", "24:00"], "paceMinPerMile": [9.2, 8.9, 8.6, null, 8.8, 9.1, 9.0] }
+      },
+      "heartRateZones": { "lightSeconds": 180, "moderateSeconds": 600, "vigorousSeconds": 720, "peakSeconds": 120 },
+      "splits": [
+        { "mile": 1, "distanceMeters": 1609.34, "durationSeconds": 550, "paceMinPerMile": 9.1666666667, "paceFormatted": "9:10" },
+        { "mile": 2, "distanceMeters": 1609.34, "durationSeconds": 520, "paceMinPerMile": 8.6666666667, "paceFormatted": "8:40" },
+        { "mile": 3, "distanceMeters": 1609.32, "durationSeconds": 550, "paceMinPerMile": 9.1666666667, "paceFormatted": "9:10" }
+      ]
     },
     {
       "id": "sample-02",
@@ -56,8 +69,8 @@
       "duration": 1804,
       "pace": 9.25,
       "paceFormatted": "9:15",
-      "activityName": "Treadmill Run",
-      "type": "Treadmill Run",
+      "activityName": "Treadmill run",
+      "type": "Treadmill run",
       "calories": 341,
       "summary": {
         "startTime": "2026-11-29T08:00:00.000Z",
@@ -68,7 +81,10 @@
         "distanceMiles": 3.25,
         "calories": 341,
         "paceMinPerMile": 9.25,
-        "paceFormatted": "9:15"
+        "paceFormatted": "9:15",
+        "averageHeartRate": 150,
+        "steps": 5000,
+        "cadenceSpm": 166
       },
       "chartData": {
         "labels": [
@@ -90,8 +106,11 @@
           36.4,
           36.6,
           36.7
-        ]
-      }
+        ],
+        "elapsedLabels": ["0:00", "10:00", "20:00"],
+        "pace": { "labels": ["0:00", "10:00", "20:00", "30:00"], "paceMinPerMile": [9.4, 9.2, 9.1, 9.3] }
+      },
+      "heartRateZones": { "lightSeconds": 240, "moderateSeconds": 720, "vigorousSeconds": 720, "peakSeconds": 124 }
     },
     {
       "id": "sample-03",

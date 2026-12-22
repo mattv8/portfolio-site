@@ -6,26 +6,57 @@
 }
 :where(.runningRoot) :global(#activity-details) {
     background: #fff; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,.1);
-    padding: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    padding: 0; overscroll-behavior: contain; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
+:where(.runningRoot) :global(#activity-details) > div:first-child { position: sticky; top: 0; z-index: 2; flex: none; border-radius: 8px 8px 0 0; }
 :where(.runningRoot) :global(#activity-details) h1 {
     color: white;
     margin: 0; padding: 20px 24px; font-size: 20px; font-weight: 500; border-radius: 8px 8px 0 0;
 }
-:where(.runningRoot) .activitySummary {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 16px; padding: 24px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
-}
+:where(.runningRoot) .activitySummaryBand { padding: 24px; background: #f8f9fa; border-bottom: 1px solid #e9ecef; }
+:where(.runningRoot) .activitySummary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+:where(.runningRoot) .activitySummaryCompact { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-top: 16px; }
+:where(.runningRoot) .summaryItemCompact { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; background: #fff; border-radius: 8px; min-width: 0; }
+:where(.runningRoot) .summaryLabelCompact { font-size: 12px; color: #5c636a; }
+:where(.runningRoot) .summaryValueCompact { font-size: 15px; font-weight: 600; color: #343a40; font-variant-numeric: tabular-nums; }
 :where(.runningRoot) .summaryItem {
     text-align: center; padding: 16px; background: white; border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0,0,0,.05); transition: transform .2s ease, box-shadow .2s ease;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05);
 }
-:where(.runningRoot) .summaryItem:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
-:where(.runningRoot) .summaryLabel { font-size: 12px; font-weight: 500; color: #6c757d; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
-:where(.runningRoot) .summaryValue { font-size: 18px; font-weight: 600; color: #343a40; }
-:where(.runningRoot) .errorMessage, :where(.runningRoot) .noDataMessage { text-align: center; padding: 40px 24px; color: #6c757d; font-size: 14px; background: #f8f9fa; }
-:where(.runningRoot) .errorMessage { color: #dc3545; background: #f8d7da; }
-:where(.runningRoot) :global(#activity-details) canvas { margin: 16px 0; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+:where(.runningRoot) .summaryLabel { font-size: 12px; font-weight: 500; color: #5c636a; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+:where(.runningRoot) .summaryValue { font-size: 18px; font-weight: 600; color: #343a40; font-variant-numeric: tabular-nums; }
+:where(.runningRoot) .detailLoadingState, :where(.runningRoot) .errorMessage, :where(.runningRoot) .noDataMessage { flex: 1; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 40px 24px; color: #5c636a; font-size: 14px; background: #f8f9fa; }
+:where(.runningRoot) .errorMessage { color: #842029; background: #f8d7da; }
+:where(.runningRoot) .telemetryBody { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 20px 20px 24px; background: #f8f9fa; }
+:where(.runningRoot) .telemetryCard { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.05); padding: 16px 16px 8px; min-width: 0; }
+:where(.runningRoot) .chartHeader { margin-bottom: 8px; }
+:where(.runningRoot) .chartHeader h2, :where(.runningRoot) .telemetryCard h2 { margin: 0; font-size: 16px; font-weight: 500; color: #343a40; }
+:where(.runningRoot) .chartSubline { margin: 4px 0 0; font-size: 13px; color: #5c636a; font-variant-numeric: tabular-nums; }
+:where(.runningRoot) .chartCanvasWrap { position: relative; width: 100%; }
+:where(.runningRoot) .chartCanvasPace { height: 220px; }
+:where(.runningRoot) .chartCanvasHr { height: 200px; }
+:where(.runningRoot) .chartCanvasSecondary { height: 150px; }
+:where(.runningRoot) .secondaryGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+:where(.runningRoot) .secondaryGridSingle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+:where(.runningRoot) .zonesBar { display: flex; height: 20px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 12px 0 14px; background: #fff; }
+:where(.runningRoot) .zonesSegment { height: 100%; min-width: 2px; }
+:where(.runningRoot) .zonesLegend { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 0 0 8px; font-size: 13px; }
+:where(.runningRoot) .zoneEntry { display: flex; flex-direction: column; gap: 2px; }
+:where(.runningRoot) .zoneEntry dt, :where(.runningRoot) .zoneEntry dd { margin: 0; font-variant-numeric: tabular-nums; }
+:where(.runningRoot) .zoneEntry dt { color: #5c636a; display: flex; align-items: center; gap: 6px; }
+:where(.runningRoot) .zoneEntry dd { color: #343a40; font-weight: 600; }
+:where(.runningRoot) .zoneSwatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+:where(.runningRoot) .splitsTable { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+:where(.runningRoot) .splitsTable tr { height: 32px; }
+:where(.runningRoot) .splitsTable th { color: #5c636a; font-size: 12px; font-weight: 500; text-align: left; }
+:where(.runningRoot) .splitsTable th:first-child { width: 48px; }
+:where(.runningRoot) .splitsTable th:nth-child(2) { width: 64px; }
+:where(.runningRoot) .splitRowFastest { font-weight: 700; background: #f0f7ff; }
+:where(.runningRoot) .fastestTag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #1565C0; color: #fff; }
+:where(.runningRoot) .splitBarTrack { width: 100%; height: 8px; background: #e9ecef; border-radius: 4px; overflow: hidden; }
+:where(.runningRoot) .splitBarFill { height: 100%; background: #1565C0; border-radius: 4px; }
+:where(.runningRoot) .splitBarPartial { opacity: .5; }
+:where(.runningRoot) .visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 :where(.runningRoot) .cacheInfo { position: fixed; bottom: 10px; right: 10px; font-size: 12px; color: #666; background-color: rgba(255,255,255,.7); padding: 5px 10px; border-radius: 3px; }
 :where(.runningRoot) .loadMoreContainer { text-align: center; margin: 20px 0; padding: 0 20px; }
 :where(.runningRoot) :global(#load-more-btn) {
@@ -50,10 +81,20 @@
 :where(.runningRoot) :global(#load-more-btn):active { transform: translateY(0); box-shadow: 0 2px 4px rgba(108,117,125,.2); }
 :where(.runningRoot) :global(#load-more-btn):disabled { background: #e9ecef; color: #6c757d; cursor: not-allowed; transform: none; box-shadow: none; }
 @media (max-width: 768px) {
-    :where(.runningRoot) .activitySummary { grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 16px; }
+    :where(.runningRoot) .activitySummaryBand { padding: 16px; }
+    :where(.runningRoot) .activitySummary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    :where(.runningRoot) .activitySummaryCompact { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin-top: 12px; }
+    :where(.runningRoot) .summaryItemCompact { flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 10px; }
+    :where(.runningRoot) .summaryLabelCompact { font-size: 11px; }
+    :where(.runningRoot) .summaryValueCompact { font-size: 14px; }
+    :where(.runningRoot) .telemetryBody { gap: 12px; padding: 16px; }
+    :where(.runningRoot) .chartCanvasPace { height: 180px; }
+    :where(.runningRoot) .chartCanvasHr { height: 170px; }
+    :where(.runningRoot) .secondaryGrid { grid-template-columns: 1fr; }
+    :where(.runningRoot) .zonesLegend { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
     :where(.runningRoot) .summaryItem { padding: 12px; }
     :where(.runningRoot) .summaryValue { font-size: 16px; }
-    :where(.runningRoot) :global(#activity-details) h1 { font-size: 18px; padding: 16px 20px; }
+    :where(.runningRoot) :global(#activity-details) h1 { font-size: 18px; padding: 16px 20px 16px 72px; }
 }
 @media (max-width: 1000px) {
     :where(.runningRoot) :global(#activity-details) h1 { padding-left: 72px; }

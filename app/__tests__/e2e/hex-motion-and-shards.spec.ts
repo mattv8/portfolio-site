@@ -473,8 +473,117 @@ for (const [width, extra] of [[1440, 6], [390, 2]] as const) {
     await first.locator('button').press('Enter');
     await expect(page.locator('#activity-details')).toContainText('Distance');
     const canvases = page.locator('#activity-details canvas');
-    await expect(canvases).toHaveCount(3);
+    await expect(canvases).toHaveCount(4);
+    for (const id of ['pace-chart', 'heart-rate-chart', 'spo2-chart', 'temperature-chart']) {
+      await expect(page.locator(`#${id}`)).toHaveCount(1);
+    }
     await expect(canvases.first()).toBeVisible();
     await expectColoredCanvases(canvases);
   });
 }
+
+for (const { width, height } of [
+  { width: 1440, height: 900 }, { width: 1440, height: 600 },
+  { width: 390, height: 844 }, { width: 844, height: 390 },
+]) {
+  test(`running modal fits and scrolls within ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/running');
+    await activateHexTile(page, '#activity-sample-01');
+    const panel = page.locator('#activity-details');
+    await expect(page.locator('#running-splits')).toBeAttached();
+    const isMobile = width <= 1000;
+    const inset = isMobile ? 10 : 24;
+    const expectedHeight = isMobile ? Math.max(320, height - 20) : Math.min(860, Math.max(320, height - 48));
+    await expect.poll(async () => Math.abs(((await panel.boundingBox())?.height ?? 0) - expectedHeight)).toBeLessThanOrEqual(4);
+    await waitForStableBox(panel);
+    const box = (await panel.boundingBox())!;
+    expect(Math.abs(box.height - expectedHeight)).toBeLessThanOrEqual(4);
+    if (!isMobile) expect(Math.abs(box.width - Math.min(880, width - 48))).toBeLessThanOrEqual(4);
+    expect(box.y).toBeGreaterThanOrEqual(inset - 3);
+    expect(box.y + box.height).toBeLessThanOrEqual(height - inset + 3);
+    await expect(panel).toHaveCSS('border-bottom-left-radius', '8px');
+    expect(await panel.evaluate(el => getComputedStyle(el.closest('.hex_inner')!).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    await panel.evaluate(el => { el.scrollTop = 600; });
+    expect(await panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    const headerBox = (await panel.locator('[data-dialog-header]').boundingBox())!;
+    const panelBox = (await panel.boundingBox())!;
+    expect(Math.abs(headerBox.y - panelBox.y)).toBeLessThanOrEqual(2);
+  });
+}
+
+test('running modal remeasures after a pinned grid scroll and resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/running');
+  await page.locator('#load-more-btn').click();
+  await expect(page.locator('#running-grid .hex')).toHaveCount(24);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await activateHexTile(page, '#activity-sample-01');
+  const panel = page.locator('#activity-details');
+  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(800);
+  await waitForStableBox(panel);
+  let box = (await panel.boundingBox())!;
+  expect(Math.abs(box.y - 24), `panel=${JSON.stringify(box)} scrollY=${await page.evaluate(() => window.scrollY)}`).toBeLessThanOrEqual(4);
+  expect(box.y + box.height).toBeLessThanOrEqual(900 - 24 + 4);
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await expect.poll(async () => {
+    const current = await panel.boundingBox();
+    return current ? current.y + current.height : Infinity;
+  }).toBeLessThanOrEqual(600 - 24 + 4);
+  await waitForStableBox(panel);
+  box = (await panel.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(20);
+});
+
+test('running enriched outdoor telemetry exposes charts, summary and splits accessibly', async ({ page }) => {
+  await page.goto('/running');
+  await activateHexTile(page, '#activity-sample-01');
+  const panel = page.locator('#activity-details');
+  for (const id of ['running-pace-chart', 'running-hr-chart', 'running-zones', 'running-splits']) {
+    await expect(panel.locator(`#${id}`)).toBeAttached();
+    await expect(panel.locator(`#${id} h2`)).toHaveCSS('font-size', '16px');
+  }
+  await expect(panel.getByText('Fastest', { exact: true })).toHaveCSS('background-color', 'rgb(21, 101, 192)');
+  for (const id of ['elevation', 'cadence', 'calories']) {
+    await expect(panel.locator(`[data-summary-compact] [data-summary-card="${id}"]`)).toBeAttached();
+  }
+  await expect(panel.locator('[data-activity-summary]')).not.toContainText('N/A');
+  const canvases = panel.locator('canvas');
+  await expect(canvases).toHaveCount(4);
+  for (const canvas of await canvases.all()) {
+    await expect(canvas).toHaveAttribute('role', 'img');
+    await expect(canvas).toHaveAttribute('aria-label', /\S/);
+  }
+  await expect(panel.locator('#running-splits table caption')).toHaveCount(1);
+  expect(await panel.locator('#running-splits th[scope="col"]').count()).toBeGreaterThan(0);
+});
+
+test('running treadmill telemetry includes zones without splits or elevation', async ({ page }) => {
+  await page.goto('/running');
+  await activateHexTile(page, '#activity-sample-02');
+  const panel = page.locator('#activity-details');
+  await expect(panel.locator('#running-zones')).toBeAttached();
+  await expect(panel.locator('#running-splits')).toHaveCount(0);
+  await expect(panel.locator('[data-summary-card="elevation"]')).toHaveCount(0);
+  await expect(panel.locator('[data-activity-summary]')).not.toContainText('N/A');
+});
+
+test('server modal fits the viewport and keeps its header pinned while scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await stubServers(page);
+  await page.goto('/server');
+  await activateHexTile(page, '#server-Atlas');
+  const panel = page.locator('#server-details');
+  const expectedHeight = 600 - 48;
+  await expect.poll(async () => Math.abs(((await panel.boundingBox())?.height ?? 0) - expectedHeight)).toBeLessThanOrEqual(4);
+  await waitForStableBox(panel);
+  const box = (await panel.boundingBox())!;
+  expect(Math.abs(box.height - expectedHeight)).toBeLessThanOrEqual(4);
+  expect(box.y).toBeGreaterThanOrEqual(21);
+  expect(box.y + box.height).toBeLessThanOrEqual(600 - 21);
+  await panel.evaluate(el => { el.scrollTop = 600; });
+  expect(await panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  const headerBox = (await panel.locator('[data-dialog-header]').boundingBox())!;
+  const panelBox = (await panel.boundingBox())!;
+  expect(Math.abs(headerBox.y - panelBox.y)).toBeLessThanOrEqual(2);
+});

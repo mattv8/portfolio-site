@@ -21,10 +21,12 @@ jest.mock('@/components/hex/HexGrid', () => ({
   },
 }));
 jest.mock('@/components/hex/HexTile', () => ({
-  HexTile: ({ id, title, backContent, backgroundColor, isSquared, squaredContent, onActivate, loadState }: {
+  HexTile: ({ id, title, backContent, backgroundColor, isSquared, squaredContent, onActivate, loadState, squaredDimensions, squaredBackgroundColor }: {
     id: string; title: React.ReactNode; backContent: React.ReactNode; backgroundColor: string;
     isSquared: boolean; squaredContent: React.ReactNode; onActivate: () => void; loadState: string;
-  }) => <div id={id} data-testid={id} data-color={backgroundColor} data-state={loadState}>
+    squaredDimensions: object; squaredBackgroundColor: string;
+  }) => <div id={id} data-testid={id} data-color={backgroundColor} data-state={loadState}
+    data-squared-dimensions={JSON.stringify(squaredDimensions)} data-squared-bg={squaredBackgroundColor}>
     {isSquared ? squaredContent : <button onClick={onActivate}>{title}{backContent}</button>}
   </div>,
 }));
@@ -39,9 +41,10 @@ const activity = (id: string, overrides: Partial<RunningActivityDetail> = {}): R
 const chartData = { labels: ['one', 'two'], heartRate: [100, 120], spo2: [98, 99], temperature: [98, 99] };
 const response = (data: unknown) => ({ ok: true, json: async () => data });
 const originalFetch = global.fetch;
+const originalMatchMedia = window.matchMedia;
 
 beforeEach(() => { destroy.mockClear(); chart.mockClear(); global.fetch = jest.fn(); });
-afterEach(() => { jest.restoreAllMocks(); global.fetch = originalFetch; });
+afterEach(() => { jest.restoreAllMocks(); global.fetch = originalFetch; window.matchMedia = originalMatchMedia; });
 
 test('initial load warms details without replacing tiles; cursor appends and ends', async () => {
   const items = Array.from({ length: 18 }, (_, i) => activity(String(i)));
@@ -141,6 +144,64 @@ test('null chart data displays no-data message', async () => {
 test('running CSS has no global running class', () => {
   const css = readFileSync('styles/Running.module.css', 'utf8');
   expect(css).not.toMatch(/\.running(?![\w-])/);
+  expect(css).toMatch(/#activity-details\) > div:first-child\s*\{[^}]*position:\s*sticky/);
+  const panel = css.match(/:global\(#activity-details\)\s*\{([^}]*)\}/)?.[1];
+  expect(panel).toContain('overscroll-behavior: contain');
+  expect(panel).not.toMatch(/overflow:\s*hidden/);
+  expect(css).toMatch(/\.fastestTag\s*\{[^}]*background:\s*#1565C0/i);
+  expect(css).toMatch(/\.secondaryGrid\s*\{[^}]*align-items:\s*start/);
+  expect(css).toMatch(/\.telemetryCard h2\s*\{[^}]*font-size:\s*16px/);
+});
+
+test('caps modal dimensions and remeasures for mobile on resize', async () => {
+  let mobile = false;
+  window.matchMedia = jest.fn().mockImplementation(() => ({ matches: mobile })) as typeof window.matchMedia;
+  jest.replaceProperty(window, 'innerWidth', 1200);
+  jest.replaceProperty(window, 'innerHeight', 700);
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => String(input).includes('?limit=18')
+    ? response({ data: [activity('1')], hasMore: false, nextCursor: null }) as Response
+    : new Promise<Response>(() => {}));
+  render(<RunningPage />);
+  const tile = await screen.findByTestId('activity-1');
+  fireEvent.click(within(tile).getByRole('button'));
+  expect(tile).toHaveAttribute('data-squared-bg', 'transparent');
+  expect(JSON.parse(tile.getAttribute('data-squared-dimensions')!)).toEqual({ top: 24, width: 880, height: 652 });
+  mobile = true;
+  fireEvent.resize(window);
+  expect(JSON.parse(tile.getAttribute('data-squared-dimensions')!)).toEqual({ top: 10, width: '100%', height: 680 });
+});
+
+test.each([true, false])('enriched cards show compact metrics with elevation present: %s', async (outdoor) => {
+  const base = activity('1');
+  const detail = activity('1', { calories: 250, summary: { ...base.summary, cadenceSpm: 165,
+    ...(outdoor ? { elevationGainFeet: 120 } : {}) }, chartData });
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => String(input).includes('?limit=18')
+    ? response({ data: [base], hasMore: false, nextCursor: null }) as Response
+    : response({ success: true, data: detail }) as Response);
+  render(<RunningPage />);
+  fireEvent.click(within(await screen.findByTestId('activity-1')).getByRole('button'));
+  await screen.findByText('110 bpm');
+  const summary = document.querySelector('[data-activity-summary]')!;
+  expect(summary.querySelectorAll('[data-summary-main] [data-summary-card]')).toHaveLength(4);
+  expect(summary.querySelectorAll('[data-summary-compact] [data-summary-card]')).toHaveLength(outdoor ? 3 : 2);
+  expect(Boolean(summary.querySelector('[data-summary-card="elevation"]'))).toBe(outdoor);
+  expect(summary).not.toHaveTextContent('N/A');
+});
+
+test('retries failed activity details', async () => {
+  let detailCalls = 0;
+  const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('?limit=18')) return response({ data: [activity('1')], hasMore: false, nextCursor: null }) as Response;
+    if (++detailCalls <= 2) throw new Error('offline');
+    return response({ success: true, data: activity('1', { chartData }) }) as Response;
+  });
+  render(<RunningPage />);
+  const tile = await screen.findByTestId('activity-1');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/running/1', expect.anything()));
+  fireEvent.click(within(tile).getByRole('button'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  expect(detailCalls).toBe(3);
 });
 
 test('activity types use legacy colors and pagination errors permit retry', async () => {

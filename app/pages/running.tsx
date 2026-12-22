@@ -8,7 +8,7 @@ import { ActivityDetailPanel } from '@/components/running/ActivityDetailPanel';
 import { useShardedFetch } from '@/hooks/useShardedFetch';
 import { fetchApiData } from '@/lib/api-client';
 import { DEFAULT_ACTIVITY_PAGE_SIZE } from '@/lib/running/constants';
-import { HEX_GRID_PRESETS } from '@/lib/ui-constants';
+import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
 import type { RunningActivityListResponse } from '@/types/api';
 import type { HexGridLayoutInfo } from '@/types/hex';
 import type { RunningActivityDetail } from '@/types/running';
@@ -23,6 +23,14 @@ async function fetchDetail(id: string, signal: AbortSignal): Promise<RunningActi
   return fetchApiData<RunningActivityDetail>(`/api/running/${encodeURIComponent(id)}`, signal, 'Unable to load activity details');
 }
 
+function measurePanel(isMobile: boolean) {
+  const inset = isMobile ? 10 : 24;
+  const gridTop = document.getElementById('running-grid')?.getBoundingClientRect().top ?? 0;
+  const available = Math.max(320, window.innerHeight - 2 * inset);
+  return { top: inset - gridTop, width: isMobile ? '100%' : Math.min(880, window.innerWidth - 2 * inset),
+    height: isMobile ? available : Math.min(860, available) };
+}
+
 export default function RunningPage() {
   const [activities, setActivities] = useState<RunningActivityDetail[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -35,7 +43,8 @@ export default function RunningPage() {
   const [layout, setLayout] = useState({ maxCols: 6, containerHeight: 0, isMobile: false });
   const [topPinned, setTopPinned] = useState(false);
   const [pinnedTop, setPinnedTop] = useState(0);
-  const [squaredTop, setSquaredTop] = useState(0);
+  const [dimensions, setDimensions] = useState<{ top: number; width: number | string; height: number }>({ top: 0, width: 880, height: 860 });
+  const [detailAttempt, setDetailAttempt] = useState(0);
   const [loadError, setLoadError] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -43,6 +52,13 @@ export default function RunningPage() {
   const lastUnpinnedTopRef = useRef<number | null>(null);
   const loadMoreController = useRef<AbortController | null>(null);
   const handleClose = useCallback(() => setSelectedId(null), []);
+  const measure = useCallback(() => {
+    const next = measurePanel(window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
+    setDimensions((previous) => previous.top === next.top && previous.width === next.width && previous.height === next.height ? previous : next);
+  }, []);
+  const retryDetail = useCallback(() => {
+    setDetailError(false); setSelectedDetail(null); setDetailAttempt((value) => value + 1);
+  }, []);
   const activityById = useMemo(() => new Map(activities.map((item) => [item.id, item])), [activities]);
   const items = useMemo(() => activities.map(({ id }) => ({ id })), [activities]);
   const titles = useMemo(() => new Map(activities.map((activity) =>
@@ -91,6 +107,13 @@ export default function RunningPage() {
     return () => window.removeEventListener('resize', update);
   }, [layout.containerHeight, layout.isMobile, topPinned]);
 
+  useLayoutEffect(() => {
+    if (!selectedId) return;
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [selectedId, topPinned, pinnedTop, measure]);
+
   useEffect(() => () => loadMoreController.current?.abort(), []);
 
   const selectedStatus = selectedId ? states[selectedId]?.status : undefined;
@@ -101,7 +124,7 @@ export default function RunningPage() {
       if (!controller.signal.aborted) setDetailError(true);
     });
     return () => controller.abort();
-  }, [selectedId, selectedStatus]);
+  }, [selectedId, selectedStatus, detailAttempt]);
 
   const onLayoutChange = useCallback((info: HexGridLayoutInfo) => setLayout((previous) =>
     previous.maxCols === info.maxCols && previous.containerHeight === info.containerHeight && previous.isMobile === info.isMobile
@@ -152,7 +175,7 @@ export default function RunningPage() {
       style={topPinned && !layout.isMobile ? { paddingBottom: '100px', top: `${pinnedTop}px` } : undefined}>
       <HexGrid id="running-grid" desktopWidth={1000} settings={HEX_GRID_PRESETS.compact} className={styles.runningGrid}
         items={items} squaredId={selectedId} onLayoutChange={onLayoutChange}
-        renderTile={({ id, slot, spawnPoint, spawnReady, isMobile }) => {
+        renderTile={({ id, slot, spawnPoint, spawnReady }) => {
           const activity = activityById.get(id)!;
           const color = activityTypeMap[activity.type.toLowerCase()] || activityTypeMap[activity.activityName.toLowerCase()] || '#CCCCCC';
           const headerTextColor = getReadableTextColorForRgb(hexToRgbTuple(color) ?? [204, 204, 204]);
@@ -164,11 +187,11 @@ export default function RunningPage() {
             title={titles.get(id)}
             backContent={<>Time: {activity.time}<br />Date: {activity.date}<br />Distance: {activity.distance} mi<br />
               Duration: {activity.summary.durationFormatted}<br />Pace: {activity.paceFormatted} min/mi<br />Activity: {activity.activityName}</>}
-            isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
-            squaredDimensions={{ width: isMobile ? '100%' : '80%', height: isMobile ? '98vh' : layout.containerHeight, top: squaredTop }}
-            onActivate={() => { setSquaredTop(window.innerHeight <= layout.containerHeight || isMobile ? window.scrollY : 0); setSelectedDetail(null); setDetailError(false); setSelectedId(id); }}
+            isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)} squaredMode="metric-morph" squaredBackgroundColor="transparent"
+            squaredDimensions={dimensions}
+            onActivate={() => { measure(); setSelectedDetail(null); setDetailError(false); setSelectedId(id); }}
             squaredContent={selectedId === id ? <ActivityDetailPanel detail={detail} detailLoading={detailLoading}
-              detailError={detailError} color={color} headerTextColor={headerTextColor} onClose={handleClose} /> : undefined} />;
+              detailError={detailError} color={color} headerTextColor={headerTextColor} onClose={handleClose} onRetryDetail={retryDetail} /> : undefined} />;
         }} />
       <div id="running-load-more" className={styles.loadMoreContainer}>
         <button id="load-more-btn" type="button" disabled={!hasMore || loadingMore} onClick={loadMore}>

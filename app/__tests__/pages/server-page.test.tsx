@@ -10,14 +10,16 @@ const chart = jest.fn().mockImplementation(() => ({ destroy }));
 jest.mock('chart.js/auto', () => ({ __esModule: true, default: function (...args: unknown[]) { return chart(...args); } }));
 jest.mock('@/components/hex/HexGrid', () => ({
   HexGrid: ({ items, renderTile }: { items: { id: string }[]; renderTile: (context: object) => React.ReactNode }) => (
-    <div>{items.map(({ id }) => renderTile({ id, slot: { x: 0, y: 0, width: 200, height: 173 }, isMobile: false, spawnReady: true }))}</div>
+    <div id="server-grid">{items.map(({ id }) => renderTile({ id, slot: { x: 0, y: 0, width: 200, height: 173 }, isMobile: false, spawnReady: true }))}</div>
   ),
 }));
 jest.mock('@/components/hex/HexTile', () => ({
-  HexTile: ({ id, title, backContent, onActivate, squaredContent, isSquared, backgroundColor, loadState }: {
+  HexTile: ({ id, title, backContent, onActivate, squaredContent, isSquared, backgroundColor, loadState, squaredDimensions, squaredBackgroundColor }: {
     id: string; title: React.ReactNode; backContent: React.ReactNode; onActivate: () => void;
     squaredContent: React.ReactNode; isSquared: boolean; backgroundColor: string; loadState: string;
-  }) => <div data-testid={id} data-color={backgroundColor} data-state={loadState}>
+    squaredDimensions: object; squaredBackgroundColor: string;
+  }) => <div data-testid={id} data-color={backgroundColor} data-state={loadState}
+    data-squared-dimensions={JSON.stringify(squaredDimensions)} data-squared-bg={squaredBackgroundColor}>
     {isSquared ? squaredContent : <button onClick={onActivate}>{title}{backContent}</button>}
   </div>,
 }));
@@ -28,8 +30,31 @@ const servers = [
 ];
 const response = (data: unknown) => ({ ok: true, json: async () => ({ success: true, data }) });
 const originalFetch = global.fetch;
+const originalMatchMedia = window.matchMedia;
 
-afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); global.fetch = originalFetch; chart.mockClear(); destroy.mockClear(); });
+afterEach(() => {
+  jest.useRealTimers(); jest.restoreAllMocks(); global.fetch = originalFetch; chart.mockClear(); destroy.mockClear();
+  window.matchMedia = originalMatchMedia;
+});
+
+function setViewport(width: number, height: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height });
+}
+
+function mockGridTop(top: number) {
+  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return { top: this.id === 'server-grid' ? top : 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+  });
+}
+
+function squaredDimensions(testId: string) {
+  return JSON.parse(screen.getByTestId(testId).getAttribute('data-squared-dimensions') ?? 'null');
+}
+
+function mockMobileQuery(matches: boolean) {
+  window.matchMedia = jest.fn().mockImplementation((query: string) => ({ matches, media: query })) as typeof window.matchMedia;
+}
 
 test('renders live tiles before availability and inserts it silently', async () => {
   let resolveAvailability!: (value: unknown) => void;
@@ -166,6 +191,54 @@ test('chart cache expires after one minute', async () => {
   now.mockReturnValue(61000);
   render(<ServerMetricsCharts host="ttl-host" />);
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+});
+
+test('desktop modal caps height and width against the viewport and grid top', async () => {
+  setViewport(1200, 1000);
+  mockGridTop(100);
+  mockMobileQuery(false);
+  global.fetch = jest.fn((url) => url === '/api/servers' ? Promise.resolve(response({ servers })) : new Promise(() => {})) as jest.Mock;
+  render(<ServerPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /alpha/ }));
+  expect(squaredDimensions('server-alpha')).toEqual({
+    top: 24 - 100,
+    width: Math.min(880, 1200 - 48),
+    height: Math.min(860, Math.max(320, 1000 - 48)),
+  });
+  expect(screen.getByTestId('server-alpha')).toHaveAttribute('data-squared-bg', 'transparent');
+});
+
+test('mobile modal uses full width and a viewport-height inset', async () => {
+  setViewport(400, 700);
+  mockGridTop(50);
+  mockMobileQuery(true);
+  global.fetch = jest.fn((url) => url === '/api/servers' ? Promise.resolve(response({ servers })) : new Promise(() => {})) as jest.Mock;
+  render(<ServerPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /alpha/ }));
+  expect(squaredDimensions('server-alpha')).toEqual({
+    top: 10 - 50,
+    width: '100%',
+    height: Math.max(320, 700 - 20),
+  });
+});
+
+test('resizing while a modal is open re-measures its dimensions', async () => {
+  setViewport(1200, 1000);
+  mockGridTop(100);
+  mockMobileQuery(false);
+  global.fetch = jest.fn((url) => url === '/api/servers' ? Promise.resolve(response({ servers })) : new Promise(() => {})) as jest.Mock;
+  render(<ServerPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /alpha/ }));
+  expect(squaredDimensions('server-alpha').height).toBe(860);
+  setViewport(1200, 600);
+  act(() => { window.dispatchEvent(new Event('resize')); });
+  expect(squaredDimensions('server-alpha').height).toBe(Math.max(320, 600 - 48));
+});
+
+test('server modal CSS keeps the header sticky and contains overscroll', () => {
+  const css = readFileSync(join(process.cwd(), 'styles/Server.module.css'), 'utf8');
+  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) \{[^}]*overscroll-behavior: contain;/);
+  expect(css).toMatch(/:where\(\.serverRoot\) :global\(#server-details\) > div:first-child \{[^}]*position: sticky;/);
 });
 
 test('server selectors are scoped and do not define a running class', () => {
