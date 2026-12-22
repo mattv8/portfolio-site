@@ -46,8 +46,24 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE_TAG="${REGISTRY}/private-library/portfolio:${GITHUB_SHA}"
+          BUILD_CONTEXT="$(mktemp -d "${RUNNER_TEMP}/portfolio-build.XXXXXX")"
+          trap 'rm -rf -- "$BUILD_CONTEXT"' EXIT
+          git archive "${GITHUB_SHA}:app" | tar -C "$BUILD_CONTEXT" -xf -
+          mkdir -p "$BUILD_CONTEXT/data" "$BUILD_CONTEXT/__tests__/fixtures"
+          for file in .env data/resume.json data/film-resume.json data/running-archive.json \
+            __tests__/fixtures/resume.sample.json __tests__/fixtures/film-resume.sample.json \
+            __tests__/fixtures/running-archive.sample.json; do
+            printf '%s\n' PORTFOLIO_RELEASE_CANARY_6e8c47d2 > "$BUILD_CONTEXT/$file"
+          done
+          docker build --file docker/dockerfiles/Dockerfile.prod --build-arg RELEASE_SHA="$GITHUB_SHA" --build-arg BUILD_UPDATED_AT="$(git log -1 --format=%cI)" -t "$IMAGE_TAG" "$BUILD_CONTEXT"
+          docker run --rm --network none --entrypoint node \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/app/scripts/verify-release.mjs,dst=/verify-release.mjs,readonly" \
+            "$IMAGE_TAG" /verify-release.mjs /app
+          docker image inspect "$IMAGE_TAG" --format '{{json .Config.Env}}' |
+            docker run --rm --network none -i --entrypoint node \
+              --mount "type=bind,src=$GITHUB_WORKSPACE/app/scripts/verify-release.mjs,dst=/verify-release.mjs,readonly" \
+              "$IMAGE_TAG" /verify-release.mjs --image-env
           printf '%s' "$HARBOR_PASSWORD" | docker login "$REGISTRY" --username "$HARBOR_USERNAME" --password-stdin
-          docker build --file docker/dockerfiles/Dockerfile.prod --build-arg RELEASE_SHA="$GITHUB_SHA" --build-arg BUILD_UPDATED_AT="$(git log -1 --format=%cI)" -t "$IMAGE_TAG" ./app
           docker push "$IMAGE_TAG"
           PUSHED_REF="$(docker image inspect "$IMAGE_TAG" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "${REGISTRY}/private-library/portfolio@sha256:" | head -n 1)"
           DIGEST="${PUSHED_REF#*@}"
