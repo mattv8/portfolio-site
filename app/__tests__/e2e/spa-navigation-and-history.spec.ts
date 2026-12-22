@@ -17,6 +17,17 @@ async function activate(page: Page, id: string) {
   await button.click();
 }
 
+test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {
+  await page.goto('/engineering?project=garage-controller');
+  const panel = page.getByRole('dialog', { name: 'Garage door controller' });
+  await expect(panel).toBeVisible();
+  const link = panel.getByRole('link', { name: 'Trace case study' });
+  await expect(link).toHaveAttribute('href', '/programming?project=trace');
+  await link.click();
+  await expect(page).toHaveURL(/\/programming\?project=trace$/);
+  await expect(page.getByRole('dialog', { name: 'Trace' })).toBeVisible();
+});
+
 test('home badge appears on every non-root route and returns home', async ({ page }) => {
   const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/programming/machine-vision', '/engineering', '/engineering/optical-inspection', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
   for (const route of routes) {

@@ -11,6 +11,7 @@ async function openProject(page: Page, slug: string) {
 
 for (const { width, height, columns } of [
   { width: 1440, height: 900, columns: 4 },
+  { width: 1000, height: 900, columns: 2 },
   { width: 768, height: 1024, columns: 2 },
   { width: 375, height: 812, columns: 2 },
 ]) {
@@ -18,7 +19,7 @@ for (const { width, height, columns } of [
     await page.setViewportSize({ width, height });
     await page.goto('/programming');
     const tiles = page.locator('#programming-grid .hex');
-    await expect(tiles).toHaveCount(7);
+    await expect(tiles).toHaveCount(8);
     await expect.poll(() => tiles.evaluateAll(elements =>
       new Set(elements.map(element => (element as HTMLElement).style.left)).size,
     )).toBe(columns);
@@ -54,6 +55,18 @@ test('deep links open known projects and ignore unknown projects', async ({ page
   await expect(page.locator('#project-details h1')).toHaveText('Peppy');
   await page.goto('/programming?project=nope');
   await expect(page.locator('#project-details')).toHaveCount(0);
+});
+
+test('navigation wraps through Trace and exposes its internal engineering link', async ({ page }) => {
+  await page.goto('/programming?project=ragtime');
+  const dialog = page.locator('#project-details');
+  await dialog.getByRole('button', { name: /previous.*trace/i }).click();
+  await expect(dialog.locator('h1')).toHaveText('Trace');
+  const link = dialog.getByRole('link', { name: 'Garage door controller' });
+  await expect(link).toHaveAttribute('href', '/engineering?project=garage-controller');
+  await expect(link).not.toHaveAttribute('target');
+  await dialog.getByRole('button', { name: /next.*ragtime/i }).click();
+  await expect(dialog.locator('h1')).toHaveText('RAGtime');
 });
 
 test('landing Programming tile navigates to the gallery', async ({ page }) => {
