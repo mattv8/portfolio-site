@@ -9,3 +9,4 @@ __tests__
 .DS_Store
 data/resume.json
 data/film-resume.json
+data/running-archive.json

@@ -79,7 +79,8 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(deployJob.needs).toBe('build-and-push');
   const build = buildJob.steps.find((step: { id?: string }) => step.id === 'image').run;
   expect(build).toContain('docker/dockerfiles/Dockerfile.prod');
-  expect(build).toMatch(/(?:^|\s)\.\/app(?:\s|$)/);
+  expect(build).toContain('git archive "${GITHUB_SHA}:app" | tar -C "$BUILD_CONTEXT" -xf -');
+  expect(build).toMatch(/docker build .* "\$BUILD_CONTEXT"$/m);
   expect(source).toContain('docker/docker-compose.prod.yml');
   expect(build).toContain('DIGEST="${PUSHED_REF#*@}"');
   expect(build).toContain('[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]');
