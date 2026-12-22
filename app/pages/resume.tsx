@@ -1,4 +1,3 @@
-import type { GetServerSideProps } from 'next';
 import Head from 'next/head';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import ResumeGate from '@/components/resume/ResumeGate';
@@ -7,9 +6,7 @@ import type { FullResume, ResumeJob, ResumeProject } from '@/types/resume';
 
 interface ResumePageProps { siteKey: string }
 
-export const getServerSideProps: GetServerSideProps<ResumePageProps> = async () => ({
-  props: { siteKey: process.env.TURNSTILE_SITE_KEY?.trim() ?? '' },
-});
+export { getTurnstileSiteKeyProps as getServerSideProps } from '@/lib/turnstile-ssr';
 
 function JobEntry({ job }: { job: ResumeJob }) {
   return <div id={job.id} className={styles.entry}>
@@ -88,7 +85,7 @@ export default function ResumePage({ siteKey }: ResumePageProps) {
       </section>
       {resume
         ? <ResumeDetails resume={resume} experienceHeadingRef={experienceHeadingRef} />
-        : <ResumeGate siteKey={siteKey} onUnlock={setResume} />}
+        : <ResumeGate document="personal" siteKey={siteKey} onUnlock={setResume} classNames={{ access: styles.access, accessButton: styles.accessButton }} />}
     </article>
   </main>;
 }
