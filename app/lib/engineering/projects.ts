@@ -14,7 +14,7 @@ export const projects: EngineeringProject[] = [
     title: "OpenTally",
     summary: "Camera on-air cues for live production.",
     description:
-      "I built lights that tell camera operators when their camera is live (these are called tally lights). My Windows app sends cues from OBS or TallyArbiter over USB. For the wireless version, I used an ESP32 to connect directly to TallyArbiter and designed a custom board and printed housing.",
+      "I built OpenTally around 2020 for the FanX livestreams, so presenters could tell which camera was live (tally lights are the red lights on top of each camera). The systems you could buy were all expensive at the time, so I wrote my own C# app and designed the wired lights and their C++ firmware. It works with TallyArbiter, an open-source project by Joseph Adams that I also contributed to. I started a wireless version on a custom board, but I ran out of time and money before I finished it. Cheaper systems have come out since, but I'd still like to do more with TallyArbiter.",
     images: [
       {
         src: "/assets/images/engineering/tally-board.webp",
@@ -59,7 +59,7 @@ export const projects: EngineeringProject[] = [
     title: "Augment Assembly Tool",
     summary: "A hand clamp for assembling knee implants.",
     description:
-      "I designed this tool to help surgeons attach augments (metal spacers) to a revision knee implant. It works like a clamp, and it applies even pressure until the augment snaps into place. I 3D printed the first one to check the design, and the final version is stainless steel.",
+      "Augments are metal spacers that snap onto the tibial and femoral parts of a knee implant. We needed a way to install them for the second version of our knee system, so I modeled this tool on an existing tool for patella implants. It works like a clamp and applies even pressure until the augment snaps into place. I 3D printed the first one to check the design, and the final version is stainless steel.",
     images: [
       {
         src: "/assets/images/engineering/augment-finished.webp",
@@ -71,6 +71,11 @@ export const projects: EngineeringProject[] = [
         alt: "Blue 3D-printed prototype of the hand clamp",
         caption: "3D-printed prototype, January 2017",
       },
+      {
+        src: "/assets/images/engineering/augment-detail.webp",
+        alt: "Close-up of the steel tool's cup end holding a purple and red augment, with the engraving hidden",
+        caption: "The cup end of the finished tool. The engraving is hidden.",
+      },
     ],
   },
   {
@@ -78,7 +83,7 @@ export const projects: EngineeringProject[] = [
     title: "Gap Balancing Sizer",
     summary: "An instrument for sizing a knee replacement.",
     description:
-      "I designed this instrument to measure the size of the femur and the gap between the bones during a knee replacement. This is a 3D-printed prototype on a model femur.",
+      "After the surgeon cuts the femur and tibia to fit the implants, the space between the bones has to be set correctly (this is called gap balancing). A surgeon asked for an instrument that worked like another company's sizer but fit our knee system, so I designed this one to show both the implant size and the gap. I made two rounds of 3D-printed prototypes in 2017, and then a metal one.",
     images: [
       {
         src: "/assets/images/engineering/gap-balancing-sizer-side.webp",
@@ -89,6 +94,11 @@ export const projects: EngineeringProject[] = [
         src: "/assets/images/engineering/gap-balancing-sizer-front.webp",
         alt: "Front view of the blue Gap Balancing Sizer on a femoral bone model",
         caption: "Sizer on the bone model, front view",
+      },
+      {
+        src: "/assets/images/engineering/gap-balancing-sizer-prototype.webp",
+        alt: "Hand holding the blue 3D-printed Gap Balancing Sizer prototype",
+        caption: "3D-printed prototype, May 2017",
       },
     ],
   },
@@ -114,9 +124,9 @@ export const projects: EngineeringProject[] = [
   {
     slug: "garage-controller",
     title: "Garage door controller",
-    summary: "A compact controller board in progress.",
+    summary: "Home Assistant control for my garage door.",
     description:
-      "I’m designing a four-layer board in Trace to control the garage door, light and lock. Each function has its own PhotoMOS relay driven by the ESP32. The board measures 40 × 30 mm and is still in design.",
+      "This one is just for fun. The remotes that came with my opener are spotty, and I couldn't find anything that connects it to Home Assistant, so I built a wireless controller I can run from the Home Assistant app on my phone. The working version uses a TinyPICO that presses the door, light and lock buttons through three isolated switches. I'm also designing a custom four-layer board for it in Trace, a circuit design tool I built on KiCad.",
     images: [
       {
         src: "/assets/images/engineering/garage-board.webp",
@@ -134,23 +144,24 @@ export const projects: EngineeringProject[] = [
         caption: "Simplified relay output diagram",
       },
     ],
+    links: [{ label: "Trace case study", href: "/programming?project=trace" }],
   },
   {
     slug: "other-builds",
     title: "Other builds",
-    summary: "An angled mount for a UniFi reader.",
+    summary: "An angled mount for a UniFi doorbell.",
     description:
-      "I designed and printed a wedge that changes the angle of a UniFi reader.",
+      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients.",
     images: [
       {
         src: "/assets/images/engineering/reader-mount.webp",
-        alt: "UniFi reader on a printed angled mount",
-        caption: "Angled UniFi reader mount",
+        alt: "UniFi doorbell camera on a printed angled mount",
+        caption: "Angled doorbell mount",
       },
       {
         src: "/assets/images/engineering/reader-rear.webp",
-        alt: "Rear of the UniFi reader mount",
-        caption: "Rear of the reader mount",
+        alt: "Rear of the printed doorbell mount",
+        caption: "Rear of the doorbell mount",
       },
     ],
   },
