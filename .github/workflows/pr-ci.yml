@@ -27,5 +27,6 @@ jobs:
       - run: npm run check:ci
       - run: npm test
       - run: npm run build
-      - run: npx --prefix app playwright install --with-deps chromium
-      - run: npm --prefix app run test:e2e:smoke
+      - run: npm --prefix app exec -- playwright install --with-deps chromium
+      - run: npm --prefix app run test:e2e -- __tests__/e2e/resume-page.spec.ts __tests__/e2e/film-resume.spec.ts
+      - run: npm --prefix app run test:e2e -- __tests__/e2e/spa-navigation-and-history.spec.ts __tests__/e2e/css-isolation-and-typography.spec.ts __tests__/e2e/pub-tools-and-wasm.spec.ts __tests__/e2e/hex-text-fit.spec.ts

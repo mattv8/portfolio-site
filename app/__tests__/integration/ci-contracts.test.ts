@@ -35,6 +35,27 @@ test('required CI gate is secretless, hosted and pinned', () => {
   }
 });
 
+test('required CI gate runs both full résumé browser suites after the build', () => {
+  const steps = yaml('.github/workflows/pr-ci.yml').jobs.gate.steps as Array<{
+    run?: string;
+    if?: string;
+    'continue-on-error'?: boolean;
+  }>;
+  const commands = [
+    'npm run build',
+    'npm --prefix app exec -- playwright install --with-deps chromium',
+    'npm --prefix app run test:e2e -- __tests__/e2e/resume-page.spec.ts __tests__/e2e/film-resume.spec.ts',
+  ];
+  const indices = commands.map((command) => steps.findIndex((step) => step.run === command));
+  expect(indices[0]).toBeGreaterThanOrEqual(0);
+  expect(indices[1]).toBeGreaterThan(indices[0]);
+  expect(indices[2]).toBeGreaterThan(indices[1]);
+  for (const index of indices) {
+    expect(steps[index].if).toBeUndefined();
+    expect(steps[index]['continue-on-error']).toBeUndefined();
+  }
+});
+
 test('deployment is master-only and has isolated cleanup and rollback', () => {
   const source = text('.github/workflows/deploy-production.yml');
   const workflow = yaml('.github/workflows/deploy-production.yml');
@@ -58,7 +79,8 @@ test('deployment is master-only and has isolated cleanup and rollback', () => {
   expect(deployJob.needs).toBe('build-and-push');
   const build = buildJob.steps.find((step: { id?: string }) => step.id === 'image').run;
   expect(build).toContain('docker/dockerfiles/Dockerfile.prod');
-  expect(build).toMatch(/(?:^|\s)\.\/app(?:\s|$)/);
+  expect(build).toContain('git archive "${GITHUB_SHA}:app" | tar -C "$BUILD_CONTEXT" -xf -');
+  expect(build).toMatch(/docker build .* "\$BUILD_CONTEXT"$/m);
   expect(source).toContain('docker/docker-compose.prod.yml');
   expect(build).toContain('DIGEST="${PUSHED_REF#*@}"');
   expect(build).toContain('[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]');
