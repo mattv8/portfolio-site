@@ -49,6 +49,7 @@ app/coverage/
 app/test-results/
 app/playwright-report/
 **/running-archive.json
+**/data/running/
 /data/resume.json
 /app/data/resume.json
 /data/film-resume.json

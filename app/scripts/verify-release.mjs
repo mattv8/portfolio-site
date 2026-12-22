@@ -6,7 +6,7 @@ const privateFiles = new Set([
   'resume.json', 'film-resume.json', 'running-archive.json',
   'resume.sample.json', 'film-resume.sample.json', 'running-archive.sample.json',
 ]);
-const runtimeSecrets = new Set(['INFLUX_TOKEN', 'TURNSTILE_SECRET_KEY']);
+const runtimeSecrets = new Set(['INFLUX_TOKEN', 'TURNSTILE_SECRET_KEY', 'GOOGLE_HEALTH_CLIENT_SECRET', 'GOOGLE_HEALTH_REFRESH_TOKEN']);
 
 class VerificationError extends Error {}
 
