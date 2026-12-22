@@ -1,11 +1,13 @@
-export type EngineeringProject = {
-  slug: string;
-  title: string;
-  summary: string;
-  description: string;
-  images: { src: string; alt: string; caption: string }[];
-  links?: { label: string; href: string }[];
-  page?: string;
+import type { EngineeringProject } from '@/types/project';
+
+export type { EngineeringProject } from '@/types/project';
+
+export const OPTICAL_INSPECTION_HERO_PHOTO = {
+  name: 'inspection-finished',
+  width: 1200,
+  height: 1400,
+  alt: 'Finished inspection fixture with a touchscreen, a sample door and one button',
+  caption: 'The finished fixture, November 2018',
 };
 
 export const projects: EngineeringProject[] = [
@@ -48,9 +50,9 @@ export const projects: EngineeringProject[] = [
     page: "/engineering/optical-inspection",
     images: [
       {
-        src: "/assets/images/engineering/inspection-finished.webp",
-        alt: "Finished inspection fixture with a touchscreen, a sample door and one button",
-        caption: "The finished fixture, November 2018",
+        src: `/assets/images/engineering/${OPTICAL_INSPECTION_HERO_PHOTO.name}.webp`,
+        alt: OPTICAL_INSPECTION_HERO_PHOTO.alt,
+        caption: OPTICAL_INSPECTION_HERO_PHOTO.caption,
       },
     ],
   },

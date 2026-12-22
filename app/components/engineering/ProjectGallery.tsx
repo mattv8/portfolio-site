@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import type { EngineeringProject } from '@/lib/engineering/projects';
+import { isInternalHref } from '@/lib/links';
 import styles from '@/styles/ProjectGallery.module.css';
 
 export function ProjectGallery({ project }: { project: EngineeringProject }) {
@@ -71,7 +72,7 @@ function GalleryContent({ project }: { project: EngineeringProject }) {
       ) : <p role="status">No images available.</p>}
       {project.links && project.links.length > 0 && (
         <nav data-gallery-links className={styles.links} aria-label={`${project.title} links`}>
-          {project.links.map((link) => link.href.startsWith('/') && !link.href.startsWith('//') ? (
+          {project.links.map((link) => isInternalHref(link.href) ? (
             <Link key={link.href} className={styles.link} href={link.href}>{link.label}</Link>
           ) : (
             <a key={link.href} className={styles.link} href={link.href} target="_blank" rel="noopener noreferrer">

@@ -13,10 +13,21 @@ export default function ThresholdDemo() {
     const context = canvasRef.current?.getContext('2d');
     if (!context) return;
     const image = context.createImageData(WIDTH, HEIGHT);
-    pattern.forEach((gray, index) => {
-      const color = gray < threshold ? [15, 95, 99] : [gray, gray, gray];
-      image.data.set([...color, 255], index * 4);
-    });
+    const data = image.data;
+    for (let i = 0; i < pattern.length; i++) {
+      const gray = pattern[i];
+      const offset = i * 4;
+      if (gray < threshold) {
+        data[offset] = 15;
+        data[offset + 1] = 95;
+        data[offset + 2] = 99;
+      } else {
+        data[offset] = gray;
+        data[offset + 1] = gray;
+        data[offset + 2] = gray;
+      }
+      data[offset + 3] = 255;
+    }
     context.putImageData(image, 0, 0);
     results.forEach((result, index) => {
       context.strokeStyle = result === 'good' ? '#135c39' : result === 'flagged' ? '#a12323' : '#172f83';
@@ -33,10 +44,10 @@ export default function ThresholdDemo() {
       <input id="threshold-slider" type="range" min="20" max="220" step="5" value={threshold} aria-valuetext={`${threshold}. ${message}`} onChange={event => setThreshold(Number(event.target.value))} />
       <output htmlFor="threshold-slider" aria-hidden="true">{threshold}</output>
       <p id="threshold-result">{message}</p>
-      <ul className={styles.legend} aria-label="Cell result legend">
-        <li>Good</li>
-        <li className={styles.flagged}>Flagged as malformed</li>
-        <li className={styles.missed}>No opening found</li>
+      <ul id="threshold-legend" className={styles.legend} aria-label="Cell result legend">
+        <li data-legend-state="good">Good</li>
+        <li data-legend-state="flagged" className={styles.flagged}>Flagged as malformed</li>
+        <li data-legend-state="missed" className={styles.missed}>No opening found</li>
       </ul>
     </div>
     <figcaption>I generated this pattern for illustration. It isn&apos;t real part geometry or data.</figcaption>

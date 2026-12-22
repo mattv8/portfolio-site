@@ -10,6 +10,16 @@ export interface ProjectLink {
   href: string;
 }
 
+export type EngineeringProject = {
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  images: { src: string; alt: string; caption: string }[];
+  links?: ProjectLink[];
+  page?: string;
+};
+
 export interface Project {
   slug: string;
   name: string;

@@ -1,9 +1,10 @@
-export const WIDTH = 360;
-export const HEIGHT = 270;
 export const CELL_SIZE = 90;
 export const COLUMNS = 4;
-export const ROWS = 3;
-export const BROKEN_CELL = 6;
+const ROWS = 3;
+export const WIDTH = COLUMNS * CELL_SIZE;
+export const HEIGHT = ROWS * CELL_SIZE;
+const CELL_COUNT = COLUMNS * ROWS;
+const BROKEN_CELL = 6;
 const SEED = 7;
 const RANDOM_MULTIPLIER = 16807;
 const RANDOM_MODULUS = 2147483647;
@@ -23,7 +24,7 @@ const BROKEN_WALL_LEVEL = 55;
 const NOISE_RANGE = 46;
 const SEED_RADIUS = 4;
 
-export type CellResult = 'good' | 'flagged' | 'missed';
+type CellResult = 'good' | 'flagged' | 'missed';
 
 export function generatePattern(): Float32Array {
   let seed = SEED;
@@ -31,7 +32,7 @@ export function generatePattern(): Float32Array {
     seed = (seed * RANDOM_MULTIPLIER) % RANDOM_MODULUS;
     return seed / RANDOM_MODULUS;
   };
-  const cells = Array.from({ length: COLUMNS * ROWS }, () => ({
+  const cells = Array.from({ length: CELL_COUNT }, () => ({
     rx: RADIUS_BASE + random() * RADIUS_VARIATION, ry: RADIUS_BASE + random() * RADIUS_VARIATION,
     dx: (random() - 0.5) * CENTER_VARIATION, dy: (random() - 0.5) * CENTER_VARIATION,
   }));
@@ -79,13 +80,13 @@ function judgeCell(image: Float32Array, threshold: number, cellIndex: number): C
 }
 
 export function judgePattern(image: Float32Array, threshold: number): CellResult[] {
-  return Array.from({ length: COLUMNS * ROWS }, (_, index) => judgeCell(image, threshold, index));
+  return Array.from({ length: CELL_COUNT }, (_, index) => judgeCell(image, threshold, index));
 }
 
 export function resultMessage(results: CellResult[]): string {
   const missed = results.filter(result => result === 'missed').length;
   const flagged = results.filter(result => result === 'flagged').length;
-  if (missed) return `Too low: it can't find ${missed} of the 12 openings.`;
+  if (missed) return `Too low: it can't find ${missed} of the ${CELL_COUNT} openings.`;
   if (!flagged) return 'Too low: it misses the broken wall.';
   if (flagged === 1 && results[BROKEN_CELL] === 'flagged') return 'About right: it only flags the broken cell.';
   return `Too high: it flags ${flagged} cells, but only one is broken.`;
