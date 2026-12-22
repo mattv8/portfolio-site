@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
 
-export function useMediaBreakpoint(query = '(max-width: 1000px)'): boolean {
+export function useMediaBreakpoint(query = MOBILE_MEDIA_QUERY): boolean {
   const [matches, setMatches] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;

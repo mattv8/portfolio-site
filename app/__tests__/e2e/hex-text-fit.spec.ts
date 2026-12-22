@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { serverAvailability } from './support/hex';
 
 const hosts = ['Atlas', 'docker-production-long-host', 'home-assistant', 'truenas-backup-01', 'PVE'];
 
@@ -11,7 +12,7 @@ async function mockServers(page: Page, availability?: Promise<void>) {
       uptime: 1, uptimeHR: '123 days, 4 hours', cpu: 0.1,
     }));
     const data = pathname.endsWith('/availability')
-      ? Object.fromEntries(hosts.map(host => [host, { availability: 0.9987 }]))
+      ? serverAvailability(hosts, 0.9987)
       : { servers };
     await route.fulfill({ json: { success: true, data } });
   });
@@ -140,7 +141,7 @@ test('engineering titles are visible without JavaScript when prerendered', async
     const page = await context.newPage();
     await page.goto('/engineering');
     const titles = page.locator('.hex [data-hex-text="title"]');
-    test.skip(await titles.count() === 0, 'Engineering tiles are not present in prerendered HTML');
+    expect(await titles.count()).toBeGreaterThan(0);
     for (const title of await titles.all()) await expect(title).toBeVisible();
   } finally {
     await context.close();

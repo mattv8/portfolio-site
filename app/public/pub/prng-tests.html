@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PRNG Histogram</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jstat/1.9.6/jstat.min.js" integrity="sha512-UK8MjH09aePxFAd8OwI5P4oP462OBBNGVh3OtnuHjybd0T3ArUbAseIuHpS1XfinmMXcCZG5barC+7SNPjuQtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
     <style>
@@ -47,25 +47,25 @@
 
 </head>
 
-<body>
+<body id="prng-page">
 <a id="home-hex-link" href="/" aria-label="Back to Home" style="position:fixed;top:16px;left:16px;z-index:100;line-height:0;filter:drop-shadow(-5px 5px 10px black);cursor:url('/assets/images/cursors/point.svg'),pointer;"><img src="/assets/images/all/vis_logo_hex.png" alt="" width="40" height="40"></a>
 
-    <label for="seedInput">Seed start value:</label>
+    <div id="prng-controls"><label for="seedInput">Seed start value:</label>
     <input type="text" id="seedInput" value="42">
-    <button onclick="regenerateChart()">Regenerate Chart</button>
+    <button onclick="regenerateChart()">Regenerate Chart</button></div>
 
     <p>Seed range tested: <span id="seedStart"></span> to <span id="seedsTested"></span></p>
     <p>Engine: <span id="engineStatus"></span></p>
     <div class="divider"></div>
 
     <div style="display: flex; justify-content: space-between;">
-        <div>
+        <div id="prng-stats-seeded">
             <h3>seededPRNG</h3>
             <p>Chi-Square Test Statistic: <span id="chiSquareStat1"></span></p>
             <p>p-value: <span id="pValue1"></span></p>
             <p>Execution Time: <span id="executionTime1"></span> seconds</p>
         </div>
-        <div>
+        <div id="prng-stats-splitmix">
             <h3>splitmix32</h3>
             <p>Chi-Square Test Statistic: <span id="chiSquareStat2"></span></p>
             <p>p-value: <span id="pValue2"></span></p>
@@ -82,7 +82,7 @@
          * the 32-bit "Mulberry" algorithm originally written in 2017 by Tommy Ettinger (tommy.ettinger@gmail.com).
          * For more info see https://gist.github.com/tommyettinger/46a874533244883189143505d203312c
          * @param {number|string} seed - The seed for the random number generator. Can be a number or a string.
-         * @returns {Function} A function that, when called, generates a pseudo-random 8-bit value.
+         * @returns {Function} A function that generates a pseudo-random 32-bit value.
          * Example 1:
          *   const generateRandomValue = seededPRNG(seed);
          *   const randomValue = generateRandomValue(); // Call the generated function to obtain a random value.
@@ -98,22 +98,22 @@
             // providing an initial value with some characteristics of pseudo-randomness.
             let t = Math.floor(seed * 0x12BFFFFFED4) + 0x6D2B79F5;
 
-            // Return a function that generates the next 8-bit pseudo-random value
+            // Return a 32-bit value; computeFallback applies 0xFF bucketing.
             return () => (
                 t = Math.imul(t ^ t >>> 15, t | 1),// XOR the current state with a right shift by 15 bits to add additional entropy
                 t ^= t + Math.imul(t ^ t >>> 7, t | 61),// Perform an integer multiplication to add additional entropy
-                (t ^ t >>> 14)// XOR the current state with a right shift by 14 bits to add additional, then bitwise AND with 0xFF to ensure an 8-bit value
+                (t ^ t >>> 14)// XOR the current state with a right shift by 14 bits
             );
         }
 
         function splitmix32(s) {
             s = validateInput(s);// Validate the input
-            return (t) => (
-                s = s + 0x9e3779b9 | 0,
-                t = Math.imul(s ^ s >>> 16, 0x21f0aaad),
-                t = Math.imul(t ^ t >>> 15, 0x735a2d97),
-                (t = t ^ t >>> 15)
-            );
+            return () => {
+                s = s + 0x9e3779b9 | 0;
+                let t = Math.imul(s ^ s >>> 16, 0x21f0aaad);
+                t = Math.imul(t ^ t >>> 15, 0x735a2d97);
+                return t ^ t >>> 15;
+            };
         }
 
 

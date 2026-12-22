@@ -1,27 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import resume from '../fixtures/resume.sample.json';
-
-const widgetUrl = /^https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js(?:\?|$)/;
-
-async function mockTurnstile(page: Page) {
-  await page.route(widgetUrl, (route) => route.fulfill({
-    contentType: 'application/javascript',
-    body: `
-      window.turnstile = {
-        render(target, options) {
-          const container = typeof target === 'string' ? document.querySelector(target) : target;
-          const challenge = document.createElement('button');
-          challenge.textContent = 'Complete test challenge';
-          challenge.style.width = options.size === 'compact' ? '150px' : '300px';
-          challenge.addEventListener('click', () => options.callback('resume-playwright-token'));
-          container.appendChild(challenge);
-          return 'resume-widget';
-        },
-        remove() { document.querySelector('#resume-turnstile button')?.remove(); },
-      };
-    `,
-  }));
-}
+import { mockTurnstile, widgetUrl } from './support/turnstile';
 
 async function unlock(page: Page) {
   await mockTurnstile(page);

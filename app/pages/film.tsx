@@ -1,4 +1,3 @@
-import type { GetServerSideProps } from 'next';
 import Head from 'next/head';
 import { ExternalLink, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
@@ -8,15 +7,10 @@ import type { FilmResume } from '@/types/film-resume';
 
 interface FilmPageProps { siteKey: string }
 
-export const getServerSideProps: GetServerSideProps<FilmPageProps> = async () => ({
-  props: { siteKey: process.env.TURNSTILE_SITE_KEY?.trim() ?? '' },
-});
+export { getTurnstileSiteKeyProps as getServerSideProps } from '@/lib/turnstile-ssr';
 
 const gateClassNames: GateClassNames = {
   access: styles.access,
-  status: styles.status,
-  turnstileHost: styles.turnstileHost,
-  accessButton: styles.accessButton,
 };
 
 const YOUTUBE_IFRAME_API_SRC = 'https://www.youtube.com/iframe_api';
@@ -263,13 +257,13 @@ export default function FilmPage({ siteKey }: FilmPageProps) {
   const modalClassName = isOpen ? `${styles.modal} ${styles.modalOpen}` : styles.modal;
 
   return (
-    <div className={styles.filmRoot}>
+    <div id="film-page" className={styles.filmRoot}>
       <Head>
         <title>Portfolio | Portal</title>
       </Head>
 
       <div id="film" className={filmClassName}>
-        <div className={styles.container}>
+        <div id="film-header" className={styles.container}>
           <div className={styles.left}>
             {/* eslint-disable-next-line @next/next/no-img-element -- static image parity */}
             <img style={{ height: '80px' }} src="/assets/images/all/vis_logo_hex.png" alt="" />
@@ -296,11 +290,11 @@ export default function FilmPage({ siteKey }: FilmPageProps) {
 
         {details
           ? <FilmDetails film={details} experienceHeadingRef={experienceHeadingRef} onOpenVideo={openVideo} />
-          : <ResumeGate<FilmResume> document="film" siteKey={siteKey} onUnlock={setDetails} classNames={gateClassNames} />}
+          : <ResumeGate document="film" siteKey={siteKey} onUnlock={setDetails} classNames={gateClassNames} />}
       </div>
 
       <div id="video-modal" className={modalClassName} role="dialog" aria-modal="true" aria-label="Video player" onClick={handleBackdropClick}>
-        <div className={styles.modalContent}>
+        <div id="film-modal-panel" className={styles.modalContent}>
           <button type="button" className={styles.close} aria-label="Close video" ref={closeButtonRef} onClick={closeVideo}>
             <X size={20} strokeWidth={2.25} aria-hidden="true" focusable="false" />
           </button>

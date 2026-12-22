@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import fs from 'fs';
 import path from 'path';
+import { assertScopedCssModule, extractTopLevelRuleSelectors } from '@/__tests__/support/css-isolation';
 import LandingPage from '@/pages/index';
 import EngineeringPage from '@/pages/engineering';
 import { projects } from '@/lib/engineering/projects';
@@ -22,7 +22,7 @@ jest.mock('@/components/hex/HexGrid', () => ({
     const layout = computeHexGridLayout(props.items, 708, false, props.settings);
     return <div id={props.id} onMouseEnter={props.onGridMouseEnter} onMouseLeave={props.onGridMouseLeave}>
       {props.items.map(({ id }) => props.renderTile({
-        id, slot: layout.slots[id], isMobile: false, hexWidth: 275, hexHeight: 238,
+        id, slot: layout.slots[id], isMobile: false,
         spawnPoint: layout.spawnPoint, spawnReady: true,
       }))}
     </div>;
@@ -37,6 +37,7 @@ jest.mock('@/components/hex/HexTile', () => ({
   </div>,
 }));
 
+const originalFetch = global.fetch;
 beforeEach(() => {
   prefetch.mockClear();
   push.mockClear();
@@ -59,7 +60,7 @@ async function renderLanding() {
   return result;
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { global.fetch = originalFetch; jest.restoreAllMocks(); });
 
 test('reserves the server-rendered grid and reveals one shuffled set after hydration', async () => {
   const initial = renderToString(<LandingPage rng={() => 0} />);
@@ -84,7 +85,7 @@ test('spreads absolute coordinates and prefetches at the callback', async () => 
     { id: 'server' }, { id: 'resume' }, { id: 'programming' }, { id: 'film' },
     { id: 'logo', isLogo: true }, { id: 'livestreaming' }, { id: 'inv-1', isInvisible: true },
     { id: 'engineering' }, { id: 'inv-2', isInvisible: true },
-  ], 708, false, { hexWidth: 275, radius: 10, margin: 10 });
+  ], 708, false, { hexWidth: 275, margin: 10 });
   fireEvent.mouseEnter(grid);
   const expected = computeRadialSpread(layout.slots.server, layout.slots.logo, 25);
   expect(Number(screen.getByTestId('server').dataset.x)).toBe(expected.x);
@@ -184,8 +185,15 @@ test('placeholder panel keeps standalone styling boundary', () => {
 
 test('route CSS scopes ordinary selectors', () => {
   for (const [file, root] of [['Landing.module.css', 'landingRoot'], ['Placeholder.module.css', 'placeholderRoot']]) {
-    const css = fs.readFileSync(path.join(process.cwd(), 'styles', file), 'utf8');
-    const selectors = css.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('@') && !line.startsWith('}'));
-    expect(selectors.every((selector) => selector.startsWith(`:where(.${root})`))).toBe(true);
+    assertScopedCssModule(path.join(process.cwd(), 'styles', file), `:where(.${root})`);
   }
+});
+
+test('CSS selector extraction respects functional commas and skips keyframes', () => {
+  expect(extractTopLevelRuleSelectors(`
+    :where(.root, .other) .item, :where(.root) :is(.a, .b) { color: red; }
+    @media (min-width: 1px) { :where(.root) .nested { color: blue; } }
+    @keyframes fade { from { opacity: 0; } 100% { opacity: 1; } }
+    @-webkit-keyframes fade { 0% { opacity: 0; } to { opacity: 1; } }
+  `)).toEqual([':where(.root, .other) .item', ':where(.root) :is(.a, .b)', ':where(.root) .nested']);
 });

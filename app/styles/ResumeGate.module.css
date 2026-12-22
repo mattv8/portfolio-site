@@ -1,0 +1,32 @@
+.status {
+    min-height: 1.5em;
+}
+
+.turnstileHost {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 65px;
+    max-width: 100%;
+    margin: 8pt 0;
+}
+
+.turnstileHost[data-size="compact"] {
+    min-height: 140px;
+}
+
+@media screen and (max-width: 1000px) {
+    .status {
+        text-align: center;
+    }
+
+    .turnstileHost {
+        justify-content: center;
+    }
+
+    .accessButton.accessButton {
+        display: block;
+        width: fit-content;
+        margin-inline: auto;
+        padding: 6pt;
+    }
+}

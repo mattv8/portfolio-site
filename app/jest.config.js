@@ -3,6 +3,6 @@ const nextJest = require('next/jest'); // eslint-disable-line @typescript-eslint
 module.exports = nextJest({ dir: './' })({
   testEnvironment: 'jest-environment-jsdom',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
-  testPathIgnorePatterns: ['<rootDir>/__tests__/e2e/', '<rootDir>/__tests__/fixtures/', '<rootDir>/.next/', '<rootDir>/node_modules/'],
+  testPathIgnorePatterns: ['<rootDir>/__tests__/e2e/', '<rootDir>/__tests__/fixtures/', '<rootDir>/__tests__/support/', '<rootDir>/.next/', '<rootDir>/node_modules/'],
   moduleNameMapper: { '^@/(.*)$': '<rootDir>/$1' },
 });

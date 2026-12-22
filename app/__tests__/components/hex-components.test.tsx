@@ -13,7 +13,7 @@ afterEach(() => jest.useRealTimers());
 
 test('grid orders visible mobile tiles and reports layout', () => {
   const onLayoutChange = jest.fn();
-  render(<HexGrid desktopWidth={708} settings={{ hexWidth: 200, radius: 5, margin: 10 }}
+  render(<HexGrid desktopWidth={708} settings={{ hexWidth: 200, margin: 10 }}
     items={[{ id: 'a' }, { id: 'hidden', isInvisible: true }, { id: 'logo', isLogo: true }]}
     onLayoutChange={onLayoutChange} renderTile={({ id }) => <span key={id}>{id}</span>} />);
   expect(screen.getByText('logo').compareDocumentPosition(screen.getByText('a')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -284,4 +284,27 @@ test('panel counter-mirrors and closes by escape or button', () => {
   fireEvent.keyDown(window, { key: 'Escape' });
   fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
   expect(close).toHaveBeenCalledTimes(2);
+});
+
+test('panel keeps listeners stable while using the replacement close callback', () => {
+  const windowListener = jest.spyOn(window, 'addEventListener');
+  const documentListener = jest.spyOn(document, 'addEventListener');
+  try {
+    const initial = jest.fn();
+    const replacement = jest.fn();
+    const { rerender } = render(<SquaredModalPanel title="Title" onClose={initial}>Content</SquaredModalPanel>);
+    windowListener.mockClear();
+    documentListener.mockClear();
+    rerender(<SquaredModalPanel title="Title" onClose={replacement}>Content</SquaredModalPanel>);
+    expect(windowListener).not.toHaveBeenCalled();
+    expect(documentListener).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.mouseDown(document.body);
+    fireEvent.click(document.body);
+    expect(replacement).toHaveBeenCalledTimes(2);
+    expect(initial).not.toHaveBeenCalled();
+  } finally {
+    windowListener.mockRestore();
+    documentListener.mockRestore();
+  }
 });

@@ -1,5 +1,6 @@
 export type RGBTuple = [number, number, number];
-export type LandingCategory = 'server' | 'resume' | 'programming' | 'film' | 'livestreaming' | 'engineering';
+export const LANDING_CATEGORIES = ['engineering', 'programming', 'film', 'resume', 'server', 'livestreaming'] as const;
+export type LandingCategory = (typeof LANDING_CATEGORIES)[number];
 
 export interface LandingAssetEntry {
   src: string;
@@ -15,7 +16,6 @@ export interface LandingManifest {
 
 export interface HexGridSettings {
   hexWidth: number;
-  radius: number;
   margin: number;
 }
 
@@ -24,6 +24,20 @@ export interface HexLayoutSlot {
   y: number;
   width: number;
   height: number;
+}
+
+export interface HexGridLayoutInfo {
+  maxCols: number;
+  containerHeight: number;
+  isMobile: boolean;
+}
+
+export interface HexTileRenderContext {
+  id: string;
+  slot: HexLayoutSlot;
+  isMobile: boolean;
+  spawnPoint: { x: number; y: number };
+  spawnReady: boolean;
 }
 
 export interface SquaredDimensions {

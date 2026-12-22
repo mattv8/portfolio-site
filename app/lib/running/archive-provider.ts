@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { RunningActivityDetail, RunningActivityRepository, RunningArchiveFile } from '@/types/running';
+import type { RunningActivityDetail, RunningActivityListItem, RunningActivityRepository, RunningArchiveFile } from '@/types/running';
+import { DEFAULT_ACTIVITY_PAGE_SIZE, isValidActivityId } from './constants';
 
 export class InvalidCursorError extends Error {}
 
@@ -16,7 +17,7 @@ function hasFields(value: Record<string, unknown>, strings: string[], numbers: s
 }
 
 function isActivity(value: unknown): value is RunningActivityDetail {
-  if (!isRecord(value) || typeof value.id !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(value.id) ||
+  if (!isRecord(value) || !isValidActivityId(value.id) ||
       !hasFields(value, ['date', 'time', 'timestamp', 'paceFormatted', 'activityName', 'type'], ['distance', 'duration', 'pace', 'calories']) ||
       !isRecord(value.summary)) return false;
   if (!hasFields(value.summary, ['startTime', 'activityDate', 'durationFormatted', 'paceFormatted'],
@@ -78,12 +79,12 @@ function decodeCursor(cursor: string): { afterId: string; lastCacheDate: string 
   }
 }
 
-export async function listActivitiesSnapshot(limit: number, cursor?: string): Promise<{ activities: RunningActivityDetail[]; nextCursor: string | null; lastCacheDate: string }> {
+export async function listActivitiesSnapshot(limit: number, cursor?: string): Promise<{ activities: RunningActivityListItem[]; nextCursor: string | null; lastCacheDate: string }> {
   const { activities, lastCacheDate } = await loadArchive();
   const decoded = cursor === undefined ? undefined : decodeCursor(cursor);
   const index = decoded === undefined ? -1 : activities.findIndex((item) => item.id === decoded.afterId);
   if (decoded && (decoded.lastCacheDate !== lastCacheDate || index === -1 || index === activities.length - 1)) throw new InvalidCursorError('Invalid cursor');
-  const size = Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.floor(limit))) : 18;
+  const size = Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.floor(limit))) : DEFAULT_ACTIVITY_PAGE_SIZE;
   const page = activities.slice(index + 1, index + 1 + size).map((activity) => ({ ...activity, chartData: null }));
   const hasMore = index + 1 + page.length < activities.length;
   return { activities: page, nextCursor: hasMore ? Buffer.from(JSON.stringify({ afterId: page[page.length - 1].id, lastCacheDate })).toString('base64url') : null, lastCacheDate };

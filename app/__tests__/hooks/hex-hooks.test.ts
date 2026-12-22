@@ -6,7 +6,7 @@ import { useMediaBreakpoint } from '@/hooks/useMediaBreakpoint';
 import { useShardedFetch } from '@/hooks/useShardedFetch';
 import type { RGBTuple } from '@/types/hex';
 
-const settings = { hexWidth: 200, margin: 10, radius: 5 };
+const settings = { hexWidth: 200, margin: 10 };
 const items = [{ id: 'a' }, { id: 'hidden', isInvisible: true }, { id: 'logo', isLogo: true }, { id: 'b' }];
 
 beforeEach(() => {
@@ -89,9 +89,9 @@ test('flip midpoint and rapid reversals settle on intended state', () => {
 test('activates only after the forward midpoint and settles forward', () => {
   const activate = jest.fn();
   const { result } = renderHook(() => useFlipMachine());
-  act(() => result.current.toggleOrActivate(activate));
+  act(() => result.current.flipForwardOrActivate(activate));
   act(() => jest.advanceTimersByTime(250));
-  act(() => result.current.toggleOrActivate(activate));
+  act(() => result.current.flipForwardOrActivate(activate));
   expect(activate).toHaveBeenCalledTimes(1);
   act(() => jest.advanceTimersByTime(250));
   expect(result.current.isFlipped).toBe(true);
@@ -117,15 +117,19 @@ test('bounds mobile initial measurement by the viewport', () => {
   (window.matchMedia as jest.Mock).mockReturnValue({
     matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn(),
   });
-  const originalWidth = window.innerWidth;
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
-  const element = document.createElement('div');
-  Object.defineProperty(element, 'clientWidth', { value: 708 });
-  const { result } = renderHook(() => useHexGrid({
-    items, containerRef: { current: element }, desktopWidth: 1000, settings,
-  }));
-  expect(result.current.layout).toEqual(computeHexGridLayout(items, 370, true, settings));
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+  const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+  try {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const element = document.createElement('div');
+    Object.defineProperty(element, 'clientWidth', { value: 708 });
+    const { result } = renderHook(() => useHexGrid({
+      items, containerRef: { current: element }, desktopWidth: 1000, settings,
+    }));
+    expect(result.current.layout).toEqual(computeHexGridLayout(items, 370, true, settings));
+  } finally {
+    if (originalWidth) Object.defineProperty(window, 'innerWidth', originalWidth);
+    else Reflect.deleteProperty(window, 'innerWidth');
+  }
 });
 
 test('waits for a nonempty committed layout before enabling spawn', () => {
@@ -146,24 +150,27 @@ test('remeasures when the container is observed resizing', () => {
   let notify = () => {};
   const disconnect = jest.fn();
   const observe = jest.fn();
-  global.ResizeObserver = class {
-    constructor(callback: ResizeObserverCallback) { notify = () => callback([], this); }
-    observe = observe;
-    disconnect = disconnect;
-    unobserve = jest.fn();
-  };
-  const element = document.createElement('div');
-  let width = 520;
-  Object.defineProperty(element, 'clientWidth', { get: () => width });
-  const ref = { current: element };
-  const { result, unmount } = renderHook(() => useHexGrid({ items, containerRef: ref, desktopWidth: 520, settings }));
-  expect(observe).toHaveBeenCalledWith(element);
-  width = 360;
-  act(() => { notify(); jest.advanceTimersByTime(100); });
-  expect(result.current.layout.containerWidth).toBe(computeHexGridLayout(items, 360, false, settings).containerWidth);
-  unmount();
-  expect(disconnect).toHaveBeenCalled();
-  global.ResizeObserver = originalObserver;
+  try {
+    global.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) { notify = () => callback([], this); }
+      observe = observe;
+      disconnect = disconnect;
+      unobserve = jest.fn();
+    };
+    const element = document.createElement('div');
+    let width = 520;
+    Object.defineProperty(element, 'clientWidth', { get: () => width });
+    const ref = { current: element };
+    const { result, unmount } = renderHook(() => useHexGrid({ items, containerRef: ref, desktopWidth: 520, settings }));
+    expect(observe).toHaveBeenCalledWith(element);
+    width = 360;
+    act(() => { notify(); jest.advanceTimersByTime(100); });
+    expect(result.current.layout.containerWidth).toBe(computeHexGridLayout(items, 360, false, settings).containerWidth);
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    global.ResizeObserver = originalObserver;
+  }
 });
 
 test('keeps in-flight shards when ids are appended', async () => {
@@ -217,6 +224,34 @@ test('retries only the failed id', async () => {
   await act(async () => { result.current.retry('a'); await jest.runAllTimersAsync(); });
   expect(result.current.states.a.status).toBe('loaded');
   expect(fetcher.mock.calls.filter(([id]) => id === 'b')).toHaveLength(1);
+});
+
+test('deduplicates ids and retries while an id is queued', async () => {
+  const resolvers: Array<(value: string) => void> = [];
+  const fetcher = jest.fn(() => new Promise<string>((resolve) => resolvers.push(resolve)));
+  const { result } = renderHook(() => useShardedFetch({ ids: ['a', 'b', 'b'], fetcher, maxConcurrency: 1 }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+  act(() => { result.current.retry('b'); result.current.retry('b'); });
+  await act(async () => { resolvers[0]('a'); await jest.runAllTimersAsync(); });
+  expect(fetcher.mock.calls).toHaveLength(2);
+  await act(async () => { resolvers[1]('b'); await jest.runAllTimersAsync(); });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(result.current.states.b).toEqual({ status: 'loaded', data: 'b' });
+});
+
+test('requeues an id removed while waiting and later re-added', async () => {
+  const resolvers: Array<(value: string) => void> = [];
+  const fetcher = jest.fn<Promise<string>, [string]>(() => new Promise<string>((resolve) => { resolvers.push(resolve); }));
+  const { result, rerender } = renderHook(({ ids }) => useShardedFetch({ ids, fetcher, maxConcurrency: 1 }), {
+    initialProps: { ids: ['a', 'b'] },
+  });
+  await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+  rerender({ ids: ['a'] });
+  rerender({ ids: ['a', 'b'] });
+  await act(async () => { resolvers[0]('a'); await jest.runAllTimersAsync(); });
+  expect(fetcher.mock.calls.map(([id]) => id)).toEqual(['a', 'b']);
+  await act(async () => { resolvers[1]('b'); await jest.runAllTimersAsync(); });
+  expect(result.current.states.b).toEqual({ status: 'loaded', data: 'b' });
 });
 
 test('stagger delays request starts and disabled requests stay idle', async () => {

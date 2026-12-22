@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { HEX_DIALOG_SHELL_SELECTOR, HEX_GRID_SELECTOR, HOME_HEX_LINK_SELECTOR } from '@/lib/hex-dom';
 
 export interface SquaredModalPanelProps {
   id?: string;
@@ -38,22 +39,24 @@ export function SquaredModalPanel({ id, title, ariaLabel, headerBackground, head
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const pointerDownInsideRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => { closeRef.current?.focus(); }, []);
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
       else if (event.key === 'Tab') trapTabFocus(event, dialogRef.current);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, []);
   useEffect(() => {
-    const getShell = () => dialogRef.current?.closest('.hex_dialog_shell') ?? dialogRef.current;
+    const getShell = () => dialogRef.current?.closest(HEX_DIALOG_SHELL_SELECTOR) ?? dialogRef.current;
     const handleMouseDown = (event: MouseEvent) => {
       pointerDownInsideRef.current = Boolean(event.target instanceof Node && getShell()?.contains(event.target));
     };
     const handleClick = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('#home-hex-link')) {
+      if (event.target instanceof Element && event.target.closest(HOME_HEX_LINK_SELECTOR)) {
         pointerDownInsideRef.current = false;
         return;
       }
@@ -64,8 +67,8 @@ export function SquaredModalPanel({ id, title, ariaLabel, headerBackground, head
       const shell = getShell();
       if (event.target instanceof Node && shell && !shell.contains(event.target)) {
         event.stopPropagation();
-        if (event.target instanceof Element && event.target.closest('[data-hex-grid]')) event.preventDefault();
-        onClose();
+        if (event.target instanceof Element && event.target.closest(HEX_GRID_SELECTOR)) event.preventDefault();
+        onCloseRef.current();
       }
     };
     document.addEventListener('mousedown', handleMouseDown, true);
@@ -74,16 +77,16 @@ export function SquaredModalPanel({ id, title, ariaLabel, headerBackground, head
       document.removeEventListener('mousedown', handleMouseDown, true);
       document.removeEventListener('click', handleClick, true);
     };
-  }, [onClose]);
+  }, []);
   const closeButton = <button ref={closeRef} type="button" className="hex_dialog_close" aria-label={closeLabel || 'Close panel'} onClick={onClose}>
     <X size={20} strokeWidth={2.25} aria-hidden="true" focusable="false"
       style={!title && headerTextColor === 'white' ? { filter: 'drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.6))' } : undefined} />
   </button>;
   return <div ref={dialogRef} id={id} className={className} role="dialog" aria-modal="true" aria-labelledby={title ? headingId : undefined} aria-label={title ? undefined : ariaLabel} style={{ transform: 'scaleX(-1)', position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'auto', color: title ? undefined : headerTextColor }}>
-    {title ? <><div style={{ display: 'flex', alignItems: 'center', background: headerBackground, color: headerTextColor }}>
+    {title ? <><div data-dialog-header style={{ display: 'flex', alignItems: 'center', background: headerBackground, color: headerTextColor }}>
       <h1 id={headingId} style={{ background: headerBackground, color: headerTextColor, flex: 1 }}>{title}</h1>
       {closeButton}
-    </div>{children}</> : <><div className="hex_dialog_close_rail" style={{ color: headerTextColor }}>{closeButton}</div>
+    </div>{children}</> : <><div data-dialog-close-rail className="hex_dialog_close_rail" style={{ color: headerTextColor }}>{closeButton}</div>
       <div className="hex_dialog_body" data-dialog-body>{children}</div></>}
   </div>;
 }

@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
+import { OPTICAL_INSPECTION_HERO_PHOTO } from '@/lib/engineering/projects';
 import styles from '@/styles/OpticalInspection.module.css';
 
 type Photo = {
@@ -56,12 +57,10 @@ export default function OpticalInspectionPage() {
     <Head><title>Optical inspection | Matt Visnovsky</title></Head>
     <Link className={styles.back} href="/engineering">← Engineering projects</Link>
     <article id="optical-inspection-sheet" className={styles.sheet}>
-      <header className={styles.header}><h1>Optical inspection</h1></header>
+      <header id="optical-inspection-header" className={styles.header}><h1>Optical inspection</h1></header>
       <div className={styles.body}>
         <p>I designed and built this fixture to inspect 3D-printed porous titanium with a camera. Before this, inspectors checked the parts by eye under a microscope, which was slow and somewhat subjective.</p>
-        <PhotoFigure name="inspection-finished" width={1200} height={1400} hero
-          alt="Finished inspection fixture with a touchscreen, a sample door and one button"
-          caption="The finished fixture, November 2018" />
+        <PhotoFigure {...OPTICAL_INSPECTION_HERO_PHOTO} hero />
 
         <section id="oi-problem">
           <h2>The problem</h2>
@@ -76,7 +75,7 @@ export default function OpticalInspectionPage() {
           <h2>How it works</h2>
           <div data-block="inspection-operation" className={styles.columns}>
             <InspectionDiagram />
-            <ul>
+            <ul id="optical-inspection-highlights">
               <li><strong>Coupon tray:</strong> holds the coupon in the same place every time. It&apos;s held in by magnets, so it lifts out for cleaning.</li>
               <li><strong>Infrared ring light:</strong> lights the coupon evenly. The camera has an infrared filter that blocks most of the light in the room, so the fixture doesn&apos;t need to be used in the dark.</li>
               <li><strong>Cognex camera:</strong> finds the coupon, checks that it&apos;s positioned correctly and takes the measurements.</li>
@@ -89,17 +88,17 @@ export default function OpticalInspectionPage() {
 
         <section id="oi-evolution">
           <h2>Prototypes</h2>
-          <ol role="list" className={styles.prototypes}>
-            <li><PhotoFigure name="inspection-cad" width={765} height={540}
+          <ol id="optical-inspection-prototypes" role="list" className={styles.prototypes}>
+            <li data-prototype-photo="inspection-cad"><PhotoFigure name="inspection-cad" width={765} height={540}
               alt="Hand holding a blue printed housing beside the same part in CAD"
               caption={<><strong><time dateTime="2017-08">August 2017.</time></strong> The first printed housing, next to its CAD model.</>} /></li>
-            <li><PhotoFigure name="inspection-bench" width={1600} height={900}
+            <li data-prototype-photo="inspection-bench"><PhotoFigure name="inspection-bench" width={1600} height={900}
               alt="Open prototype with a camera housing, ring light, small screen and loose wiring on a black plate"
               caption={<><strong><time dateTime="2017-11">November 2017.</time></strong> An open prototype on my bench. I used this one to work out the camera, lighting and controls before I designed an enclosure.</>} /></li>
-            <li><PhotoFigure name="inspection-wiring" width={1600} height={900}
+            <li data-prototype-photo="inspection-wiring"><PhotoFigure name="inspection-wiring" width={1600} height={900}
               alt="Inside of the black enclosure with a power supply, terminal blocks and colored wires"
               caption={<><strong><time dateTime="2018-03">March 2018.</time></strong> Wiring the power supply and terminal blocks inside the enclosure.</>} /></li>
-            <li><PhotoFigure name="inspection-pass" width={1600} height={900}
+            <li data-prototype-photo="inspection-pass"><PhotoFigure name="inspection-pass" width={1600} height={900}
               alt="Fixture screen showing PASS in green, with the measurements and sample blurred"
               caption={<><strong><time dateTime="2018-04">April 2018.</time></strong> A passing test. The measurements are blurred.</>} /></li>
           </ol>

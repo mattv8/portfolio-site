@@ -7,7 +7,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { InfluxDB } from '@influxdata/influxdb-client';
 import { proxy } from '@/proxy';
 import { formatUptimeHR, getLiveServersSummary, getServerChartSeries, getServersAvailability30d, InvalidHostError } from '@/lib/influx/server-metrics';
-import { isValidHostName } from '@/types/server';
+import { EXCLUDED_HOSTS_FLUX_EXPR, isValidHostName } from '@/lib/influx/host-filter';
 import { getArchiveHealth, listActivitiesSnapshot, runningArchiveRepository } from '@/lib/running/archive-provider';
 import live from '@/pages/api/health/live';
 import ready from '@/pages/api/health/ready';
@@ -54,7 +54,12 @@ function invoke(handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
 }
 
 const originalEnv = { ...process.env };
-afterEach(() => { process.env = { ...originalEnv }; });
+const originalTextDecoder = Object.getOwnPropertyDescriptor(globalThis, 'TextDecoder');
+afterEach(() => {
+  process.env = { ...originalEnv };
+  if (originalTextDecoder) Object.defineProperty(globalThis, 'TextDecoder', originalTextDecoder);
+  else Reflect.deleteProperty(globalThis, 'TextDecoder');
+});
 
 describe('legacy proxy', () => {
   test.each(Object.entries({ landing: '/', server: '/server', running: '/running', film: '/film', resume: '/resume', programming: '/programming', engineering: '/engineering' }))(
@@ -78,9 +83,13 @@ describe('legacy proxy', () => {
 });
 
 test('cache reuses a fresh value', async () => {
-  const cache = new SwrCache<number>({ freshTtlMs: 100, staleTtlMs: 1000 });
-  const fetcher = jest.fn().mockResolvedValue(4);
-  expect(await cache.get(fetcher)).toBe(4);
+  const cache = new SwrCache<number>({ freshTtlMs: 100, staleTtlMs: 1000, now: () => 0 });
+  let resolve!: (value: number) => void;
+  const fetcher = jest.fn(() => new Promise<number>((done) => { resolve = done; }));
+  const first = cache.get(fetcher);
+  await Promise.resolve();
+  resolve(4);
+  expect(await first).toBe(4);
   expect(await cache.get(fetcher)).toBe(4);
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
@@ -101,7 +110,8 @@ test('cache coalesces concurrent requests and refreshes stale values in backgrou
   await Promise.resolve();
   expect(fetcher).toHaveBeenCalledTimes(2);
   resolve(2);
-  await new Promise((done) => setTimeout(done, 0));
+  // A macrotask turn drains every pending microtask, so the background refresh has stored its value.
+  await new Promise<void>((done) => setTimeout(done, 0));
   expect(await cache.get(fetcher)).toBe(2);
   now = 200;
   expect(await cache.get(() => Promise.reject(new Error('offline')))).toBe(2);
@@ -109,7 +119,23 @@ test('cache coalesces concurrent requests and refreshes stale values in backgrou
   await expect(cache.get(() => Promise.reject(new Error('offline')))).rejects.toThrow('offline');
 });
 
+test('clearing a cache prevents an older fetch from repopulating it', async () => {
+  const cache = new SwrCache<number>({ freshTtlMs: 10, staleTtlMs: 100, now: () => 0 });
+  let resolve!: (value: number) => void;
+  const oldFetch = cache.get(() => new Promise<number>((done) => { resolve = done; }));
+  await Promise.resolve();
+  cache.clear();
+  resolve(1);
+  expect(await oldFetch).toBe(1);
+  const fresh = jest.fn().mockResolvedValue(2);
+  expect(await cache.get(fresh)).toBe(2);
+  expect(fresh).toHaveBeenCalledTimes(1);
+});
+
 describe('server metrics', () => {
+  test('preserves the exact Flux exclusion expression', () => {
+    expect(EXCLUDED_HOSTS_FLUX_EXPR).toBe('r.host != "Janeway" and r.host != "Sisko" and r.host != "Picard" and r.host != "ceph" and r.host != "cephfs" and r.host != "shared-nfs"');
+  });
   beforeEach(() => { delete process.env.INFLUX_URL; delete process.env.INFLUX_TOKEN; });
   test('formats legacy uptime and rejects excluded or injected hostnames', () => {
     expect(formatUptimeHR(90061)).toBe('1d 1h 1m');
@@ -252,6 +278,19 @@ describe('API routes', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+  test('rejects duplicate archive IDs', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-duplicates-'));
+    try {
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      archive.activities.push(archive.activities[0]);
+      process.env.RUNNING_ARCHIVE_PATH = path.join(dir, 'archive.json');
+      await writeFile(process.env.RUNNING_ARCHIVE_PATH, JSON.stringify(archive));
+      await expect(runningArchiveRepository.list(18)).rejects.toThrow('Invalid running archive');
+      expect((await invoke(running)).status).toBe(503);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
   test('rejects invalid IDs and malformed telemetry on readiness and load', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-invalid-fields-'));
     try {
@@ -299,13 +338,22 @@ describe('API routes', () => {
   });
   test('rejects malformed, unknown, and repeated cursors', async () => {
     delete process.env.RUNNING_ARCHIVE_PATH;
-    const { lastCacheDate } = await listActivitiesSnapshot(1);
+    const { lastCacheDate, activities } = await listActivitiesSnapshot(100);
     for (const cursor of ['bad!', '', Buffer.from(JSON.stringify({ afterId: 'unknown', lastCacheDate })).toString('base64url'),
-      Buffer.from(JSON.stringify({ afterId: 'unknown', lastCacheDate: 'obsolete' })).toString('base64url')]) {
+      Buffer.from(JSON.stringify({ afterId: activities[0].id, lastCacheDate: 'obsolete' })).toString('base64url'),
+      Buffer.from(JSON.stringify({ afterId: activities[activities.length - 1].id, lastCacheDate })).toString('base64url')]) {
       expect(await invoke(running, { cursor })).toMatchObject({ status: 400, body: { success: false, error: 'Invalid cursor' } });
     }
     const repeated = await invoke(running, { cursor: ['a', 'b'] } as unknown as Record<string, string>);
     expect(repeated).toMatchObject({ status: 400, body: { error: 'Invalid cursor' } });
+  });
+  test.each([
+    ['', 1], [['1', '2'], 18], ['2.9', 2], ['-1', 1], ['101', 24], ['Infinity', 18], ['NaN', 18],
+  ])('preserves limit %p behavior', async (limit, count) => {
+    delete process.env.RUNNING_ARCHIVE_PATH;
+    const response = await invoke(running, { limit } as unknown as Record<string, string>);
+    expect(response.status).toBe(200);
+    expect(response.body!.data).toHaveLength(count);
   });
   test('sanitizes operational failures across routes', async () => {
     process.env.RUNNING_ARCHIVE_PATH = '/private/secret/archive.json';

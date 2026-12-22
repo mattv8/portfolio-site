@@ -1,18 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { hasExactKeys, loadValidatedJson, nonBlankText as text } from '@/lib/resume-validation';
+import type { RecordValue } from '@/lib/resume-validation';
 import type { FullResume } from '@/types/resume';
-
-type RecordValue = Record<string, unknown>;
-
-function hasExactKeys(value: unknown, required: string[], optional: string[] = []): value is RecordValue {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const record = value as RecordValue;
-  return required.every((key) => Object.hasOwn(record, key))
-    && Object.keys(record).every((key) => required.includes(key) || optional.includes(key));
-}
-
-function text(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
 
 function id(value: unknown, prefix: string): boolean {
   return typeof value === 'string' && value.startsWith(prefix)
@@ -51,7 +39,5 @@ function validResume(value: unknown): value is FullResume {
 }
 
 export async function loadResume(path: string): Promise<FullResume> {
-  const value: unknown = JSON.parse(await readFile(path, 'utf8'));
-  if (!validResume(value)) throw new Error('Invalid resume data');
-  return value;
+  return loadValidatedJson(path, validResume, 'Invalid resume data');
 }

@@ -24,13 +24,13 @@ export default function MachineVisionPage() {
     <Head><title>Machine vision for porous titanium | Matt Visnovsky</title></Head>
     <Link href="/programming" className={styles.back}>← Software projects</Link>
     <article id="machine-vision-sheet" className={styles.sheet}>
-      <header className={styles.header}><h1>Machine vision for porous titanium</h1></header>
+      <header id="machine-vision-header" className={styles.header}><h1>Machine vision for porous titanium</h1></header>
       <div className={styles.body}>
         <p>I wrote the software for an optical inspection fixture that checks 3D-printed porous titanium with a camera, and I wrote and ran the studies that verified it. The fixture has since been calibrated and validated, and it&apos;s in use in production.</p>
         <p><Link href="/engineering/optical-inspection">See how the fixture was built</Link></p>
         <section id="mv-reading">
           <h2>How it reads a sample</h2>
-          <ol>
+          <ol id="machine-vision-steps">
             <li><strong>Find the edges.</strong> The software finds two edges of the sample and lines up every measurement to them, so it doesn&apos;t matter if the sample is sitting slightly crooked.</li>
             <li><strong>Find the openings.</strong> From the front, the structure looks like a grid of cells with one opening in each. The software looks for one dark area (called a blob) per cell.</li>
             <li><strong>Check each cell.</strong> If the blob touches the border of its cell, there&apos;s probably a break in the wall, so the software counts that cell as malformed.</li>

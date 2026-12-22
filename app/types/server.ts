@@ -1,10 +1,3 @@
-export const EXCLUDED_PROXMOX_HOSTS = ['Janeway', 'Sisko', 'Picard', 'ceph', 'cephfs', 'shared-nfs'] as const;
-
-export function isValidHostName(host: string): boolean {
-  return /^[A-Za-z0-9._-]{1,64}$/.test(host) &&
-    !EXCLUDED_PROXMOX_HOSTS.some((excluded) => excluded === host);
-}
-
 export interface ServerStatus {
   host: string;
   status: 'running' | 'stopped';

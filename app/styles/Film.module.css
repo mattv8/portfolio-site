@@ -227,23 +227,6 @@
     color: white;
 }
 
-/* Access gate, styled to match the film page (shared ResumeGate class map) */
-:where(.filmRoot) .status {
-    min-height: 1.5em;
-}
-
-:where(.filmRoot) .turnstileHost {
-    display: flex;
-    flex-wrap: wrap;
-    min-height: 65px;
-    max-width: 100%;
-    margin: 8pt 0;
-}
-
-:where(.filmRoot) .turnstileHost[data-size="compact"] {
-    min-height: 140px;
-}
-
 /* Visible focus for links and buttons; programmatic focus targets stay quiet. */
 :where(.filmRoot) a:focus-visible,
 :where(.filmRoot) button:focus-visible {
@@ -272,9 +255,7 @@
     }
 
     :where(.filmRoot) table,
-    :where(.filmRoot) thead,
     :where(.filmRoot) tbody,
-    :where(.filmRoot) th,
     :where(.filmRoot) td,
     :where(.filmRoot) tr {
         display: block;
@@ -282,14 +263,6 @@
 
     :where(.filmRoot) td {
         position: relative;
-    }
-
-    :where(.filmRoot) td:before {
-        position: absolute;
-        left: 6px;
-        content: attr(data-label);
-        text-transform: uppercase;
-        font-weight: bold;
     }
 
     :where(.filmRoot) h1,
@@ -354,20 +327,6 @@
         text-align: center;
     }
 
-    :where(.filmRoot) .status {
-        text-align: center;
-    }
-
-    :where(.filmRoot) .turnstileHost {
-        justify-content: center;
-    }
-
-    :where(.filmRoot) .accessButton {
-        display: block;
-        width: fit-content;
-        margin-inline: auto;
-        padding: 6pt;
-    }
 }
 
 @media print {

@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import fs from 'fs';
 import path from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { TurnstileOptions } from '@/components/resume/ResumeGate';
+import { assertScopedCssModule, extractTopLevelRuleSelectors } from '@/__tests__/support/css-isolation';
+import { lastOptions, makeTurnstile, response, type FakeTurnstile } from '@/__tests__/support/turnstile-test-helpers';
 import FilmPage from '@/pages/film';
 import type { FilmResume } from '@/types/film-resume';
 import fixture from '../fixtures/film-resume.sample.json';
@@ -73,23 +74,6 @@ function openVideoFromButton(label: string): HTMLElement {
   trigger.focus();
   fireEvent.click(trigger);
   return trigger;
-}
-
-function response(status: number, body?: unknown) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
-}
-
-function makeTurnstile() {
-  return {
-    render: jest.fn<string, [HTMLElement, TurnstileOptions]>(() => 'widget-1'),
-    remove: jest.fn(),
-  };
-}
-
-type FakeTurnstile = ReturnType<typeof makeTurnstile>;
-
-function lastOptions(turnstile: FakeTurnstile) {
-  return turnstile.render.mock.calls.at(-1)![1];
 }
 
 function scriptElement() {
@@ -437,26 +421,14 @@ describe('film page CSS isolation', () => {
   const cssPath = path.join(__dirname, '..', '..', 'styles', 'Film.module.css');
   const scopePrefix = ':where(.filmRoot)';
 
-  function extractSelectors(css: string): string[] {
-    const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
-    const blocks = withoutComments.match(/([^{}]+)\{[^{}]*\}/g) ?? [];
-    return blocks.flatMap((block) => {
-      const selectorText = block.slice(0, block.indexOf('{'));
-      return selectorText.split(',').map((selector) => selector.trim()).filter(Boolean);
-    });
-  }
-
   it('scopes every selector under :where(.filmRoot)', () => {
-    const selectors = extractSelectors(fs.readFileSync(cssPath, 'utf8'));
-
-    expect(selectors.length).toBeGreaterThan(0);
-    const unscoped = selectors.filter((selector) => !selector.startsWith(scopePrefix));
-    expect(unscoped).toEqual([]);
+    assertScopedCssModule(cssPath, scopePrefix);
   });
 
   it('has no bare h1, p, button, table or .container rule', () => {
+    // Scope is asserted by the test above; this one only needs the parsed rules.
     const css = fs.readFileSync(cssPath, 'utf8');
-    const selectors = extractSelectors(css);
+    const selectors = extractTopLevelRuleSelectors(css);
 
     const bare = selectors.filter((selector) => /^(h1|h2|h3|h4|p|button|table|tbody|ul|a|td|tr|\.container)\b/.test(selector));
     expect(bare).toEqual([]);

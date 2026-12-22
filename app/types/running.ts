@@ -40,6 +40,8 @@ export interface RunningActivityDetail {
   chartData: RunningChartData | null;
 }
 
+export type RunningActivityListItem = Omit<RunningActivityDetail, 'chartData'> & { chartData: null };
+
 export interface RunningActivityPage {
   activities: RunningActivityDetail[];
   nextCursor: string | null;
@@ -53,8 +55,4 @@ export interface RunningArchiveFile {
 export interface RunningActivityRepository {
   list(limit: number, cursor?: string): Promise<RunningActivityPage>;
   get(id: string): Promise<RunningActivityDetail | null>;
-}
-
-export interface ActivitySyncAdapter {
-  sync(): Promise<RunningArchiveFile>;
 }

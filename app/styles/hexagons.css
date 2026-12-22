@@ -65,16 +65,6 @@
 	}
 }
 
-.inner-text {
-	font-family: var(--font-montserrat), 'Montserrat', sans-serif;
-	font-weight: 700;
-	text-shadow: 2px 2px 5px black;
-	text-align: center;
-	padding-top: 5px;
-	color: white;
-	line-height: 1.5;
-}
-
 .hex .hex_link {
 	cursor: url('/assets/images/cursors/link.svg'), pointer;
 	text-decoration: none;
@@ -232,7 +222,6 @@
 
 /* LAZY LOADING STATES */
 /* Prevent initial flash by ensuring stable starting state */
-.hex[data-lazy-load="true"] .hex_inner,
 .hex[data-server-name] .hex_inner {
 	opacity: 1; /* Start at full opacity to prevent flash */
 	transition: none; /* No initial transition */

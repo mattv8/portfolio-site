@@ -14,6 +14,7 @@
     "pretest": "npm run generate",
     "test": "jest --runInBand",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test __tests__/e2e/resume-page.spec.ts __tests__/e2e/film-resume.spec.ts __tests__/e2e/spa-navigation-and-history.spec.ts __tests__/e2e/css-isolation-and-typography.spec.ts __tests__/e2e/pub-tools-and-wasm.spec.ts __tests__/e2e/hex-text-fit.spec.ts",
     "check:ci": "npm run generate && npm run lint && npm run typecheck"
   },
   "dependencies": {

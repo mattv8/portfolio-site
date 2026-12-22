@@ -161,22 +161,6 @@
     outline: none;
 }
 
-:where(.resumeRoot) .status {
-    min-height: 1.5em;
-}
-
-:where(.resumeRoot) .turnstileHost {
-    display: flex;
-    flex-wrap: wrap;
-    min-height: 65px;
-    max-width: 100%;
-    margin: 8pt 0;
-}
-
-:where(.resumeRoot) .turnstileHost[data-size="compact"] {
-    min-height: 140px;
-}
-
 :where(.resumeRoot) .technologies {
     font-style: italic;
     font-size: 10.5pt;
@@ -225,23 +209,8 @@
         line-height: 1.9;
     }
 
-    :where(.resumeRoot) .status {
-        text-align: center;
-    }
-
-    :where(.resumeRoot) .turnstileHost {
-        justify-content: center;
-    }
-
-    :where(.resumeRoot) .accessButton {
-        display: block;
-        width: fit-content;
-        margin-inline: auto;
-    }
-
     :where(.resumeRoot) .projectTitle a,
-    :where(.resumeRoot) .printButton,
-    :where(.resumeRoot) .accessButton {
+    :where(.resumeRoot) .printButton {
         padding: 6pt;
     }
 

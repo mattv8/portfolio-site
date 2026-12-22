@@ -10,15 +10,15 @@
         body { padding-top: 72px; }
     </style>
     <!-- Add Bootstrap 5 CDN link here -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-alpha2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-alpha2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-DhY6onE6f3zzKbjUPRc2hOzGAdEf4/Dz+WJwBvEYL/lkkIsI3ihufq9hk9K4lVoK" crossorigin="anonymous">
 </head>
 
-<body class="container">
+<body id="sign-builder-page" class="container">
 <a id="home-hex-link" href="/" aria-label="Back to Home" style="position:fixed;top:16px;left:16px;z-index:100;line-height:0;filter:drop-shadow(-5px 5px 10px black);cursor:url('/assets/images/cursors/point.svg'),pointer;"><img src="/assets/images/all/vis_logo_hex.png" alt="" width="40" height="40"></a>
     <h1 class="text-center">Chrome Sign Builder URL Rotator JSON Tool</h1>
     <form id="scheduleForm">
         <div id="urlsContainer">
-            <div class="row mb-3">
+            <div class="row mb-3" data-url-row="1">
                 <div class="col">
                     <label for="url1" class="form-label">URL 1:</label>
                     <input type="text" class="form-control" id="url1" name="urls[]" placeholder="Enter URL" required>
@@ -55,7 +55,7 @@
         <div class="row">
             <div class="col">
                 <label for="jsonOutput" class="form-label">JSON Output:</label>
-                <div class="input-group mb-3">
+                <div id="sign-builder-output-group" class="input-group mb-3">
                     <textarea id="jsonOutput" class="form-control" rows="10" cols="50" readonly></textarea>
                     <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard()">Copy</button>
                 </div>
@@ -73,6 +73,7 @@
 
             const newRow = document.createElement('div');
             newRow.classList.add('row', 'mb-3');
+            newRow.dataset.urlRow = urlCounter;
             newRow.innerHTML = `
                 <div class="col">
                     <label for="url${urlCounter}" class="form-label">URL ${urlCounter}:</label>
@@ -169,8 +170,6 @@
         }
     </script>
 
-    <!-- Add Bootstrap 5 JS and Popper.js CDN links here -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-alpha2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 
 </html>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RESUME_ACCESS } from '@/lib/resume-access';
-import personalStyles from '@/styles/Resume.module.css';
+import gateStyles from '@/styles/ResumeGate.module.css';
+import type { FilmResume } from '@/types/film-resume';
 import type { FullResume } from '@/types/resume';
 
 const WIDGET_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -17,17 +18,13 @@ export type ResumeDocument = keyof typeof RESUME_ACCESS;
 
 export interface GateClassNames {
   access: string;
-  status: string;
-  turnstileHost: string;
-  accessButton: string;
+  accessButton?: string;
 }
 
-const RESUME_CLASS_NAMES: GateClassNames = {
-  access: personalStyles.access,
-  status: personalStyles.status,
-  turnstileHost: personalStyles.turnstileHost,
-  accessButton: personalStyles.accessButton,
-};
+interface ResumePayloadByDocument {
+  personal: FullResume;
+  film: FilmResume;
+}
 
 interface GateCopy {
   name: string;
@@ -147,19 +144,19 @@ function loadWidgetScript(): WidgetScriptLoad {
   return { ready, cancel: () => stop() };
 }
 
-interface ResumeGateProps<T> {
+interface ResumeGateProps<D extends ResumeDocument> {
   siteKey: string;
-  document?: ResumeDocument;
-  onUnlock: (details: T) => void;
-  classNames?: GateClassNames;
+  document: D;
+  onUnlock: (details: ResumePayloadByDocument[D]) => void;
+  classNames: GateClassNames;
 }
 
-export default function ResumeGate<T = FullResume>({
+export default function ResumeGate<D extends ResumeDocument>({
   siteKey,
-  document: kind = 'personal',
+  document: kind,
   onUnlock,
-  classNames = RESUME_CLASS_NAMES,
-}: ResumeGateProps<T>) {
+  classNames,
+}: ResumeGateProps<D>) {
   const { endpoint, action } = RESUME_ACCESS[kind];
   const { copy, ids } = GATE_CONFIG[kind];
   const [notice, setNotice] = useState<Notice>(() => (siteKey
@@ -219,7 +216,7 @@ export default function ResumeGate<T = FullResume>({
         fail('denied', DENIED_TEXT);
         return;
       }
-      const body = result.ok ? (await result.json()) as { data?: T } | null : null;
+      const body = result.ok ? (await result.json()) as { data?: ResumePayloadByDocument[D] } | null : null;
       if (!mountedRef.current) return;
       if (!body?.data) {
         fail('unavailable', copy.unavailable);
@@ -319,16 +316,16 @@ export default function ResumeGate<T = FullResume>({
       aria-label={copy.name}
       data-state={phase}
     >
-      <p id={ids.status} ref={statusRef} role="status" tabIndex={-1} className={classNames.status} hidden={!message}>{message}</p>
-      {showHost && <div id={ids.host} ref={hostRef} className={classNames.turnstileHost} />}
+      <p id={ids.status} ref={statusRef} role="status" tabIndex={-1} className={gateStyles.status} hidden={!message}>{message}</p>
+      {showHost && <div id={ids.host} ref={hostRef} className={gateStyles.turnstileHost} />}
       {showButton && (
-        <button id={ids.button} className={classNames.accessButton} type="button" onClick={handleAction}>
+        <button id={ids.button} className={[gateStyles.accessButton, classNames.accessButton].filter(Boolean).join(' ')} type="button" onClick={handleAction}>
           {phase === 'idle' ? copy.idleButton : 'Try again'}
         </button>
       )}
       <noscript>
         <style>{`#${ids.button} { display: none; }`}</style>
-        <p className={classNames.status}>{copy.noscript}</p>
+        <p className={gateStyles.status}>{copy.noscript}</p>
       </noscript>
     </section>
   );

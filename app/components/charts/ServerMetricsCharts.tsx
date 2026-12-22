@@ -3,6 +3,8 @@ import Chart from 'chart.js/auto';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import styles from '@/styles/Server.module.css';
 import type { ServerChartSeries } from '@/types/server';
+import { fetchApiData } from '@/lib/api-client';
+import { LINE_DATASET_DEFAULTS } from './chart-defaults';
 
 const CACHE_TTL_MS = 60_000;
 const cache = new Map<string, { fetchedAt: number; data: ServerChartSeries }>();
@@ -36,13 +38,7 @@ export function ServerMetricsCharts({ host }: { host: string }) {
     setData(cached ?? null);
     setError(false);
     if (!cached) {
-      fetch(`/api/servers/${encodeURIComponent(host)}/chart`, { signal: controller.signal })
-        .then(async (response) => {
-          if (!response.ok) throw new Error('Chart unavailable');
-          const result: { success: boolean; data: ServerChartSeries } = await response.json();
-          if (!result.success) throw new Error('Chart unavailable');
-          return result.data;
-        })
+      fetchApiData<ServerChartSeries>(`/api/servers/${encodeURIComponent(host)}/chart`, controller.signal, 'Chart unavailable')
         .then((result) => { if (!controller.signal.aborted) { cache.set(host, { fetchedAt: Date.now(), data: result }); setData(result); } })
         .catch(() => { if (!controller.signal.aborted) setError(true); });
     }
@@ -56,9 +52,9 @@ export function ServerMetricsCharts({ host }: { host: string }) {
       if (!canvas) return [];
       return [new Chart(canvas, {
         type: 'line',
-        data: { labels: data[key].map((point) => formatTimestamp(point.timestamp)), datasets: [{
+        data: { labels: data[key].map((point) => formatTimestamp(point.timestamp)), datasets: [{ ...LINE_DATASET_DEFAULTS,
           label: key, data: data[key].map((point) => point.value), backgroundColor: `${color}20`, borderColor: color,
-          fill: false, tension: 0.4, borderWidth: 3, pointRadius: 0, pointHoverRadius: 6,
+          fill: false, pointHoverRadius: 6,
           pointHoverBackgroundColor: color, pointHoverBorderColor: '#ffffff', pointHoverBorderWidth: 2,
         }] },
         options: { responsive: true, plugins: { title: { display: true, text: key.charAt(0).toUpperCase() + key.slice(1) },
@@ -71,7 +67,7 @@ export function ServerMetricsCharts({ host }: { host: string }) {
     return () => charts.forEach((instance) => instance.destroy());
   }, [data]);
 
-  if (error) return <div className={styles.error} role="alert"><h3>Chart Data Unavailable</h3></div>;
+  if (error) return <div className={styles.error} role="alert" data-chart-error><h3>Chart Data Unavailable</h3></div>;
   if (!data) return <LoadingSpinner variant="server" label="Loading chart data..." />;
   return <div className={styles.charts} data-server-charts>
     {metrics.map(({ key }, index) => <canvas id={`dash-chart-${key}`} key={key} ref={(element) => { canvases.current[index] = element; }} />)}

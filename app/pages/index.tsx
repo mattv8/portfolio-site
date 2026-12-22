@@ -6,10 +6,12 @@ import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
 import { computeHexGridLayout, computeRadialSpread } from '@/lib/hex-math';
-import type { LandingCategory, RGBTuple } from '@/types/hex';
+import { DEFAULT_ACTIVITY_PAGE_SIZE } from '@/lib/running/constants';
+import { HEX_GRID_PRESETS, MOBILE_BREAKPOINT_PX } from '@/lib/ui-constants';
+import { LANDING_CATEGORIES, type LandingCategory, type RGBTuple } from '@/types/hex';
 import styles from '@/styles/Landing.module.css';
 
-const settings = { hexWidth: 275, radius: 10, margin: 10 };
+const settings = HEX_GRID_PRESETS.large;
 const tiles = [
   { id: 'server', title: 'Homelab', text: 'Live dashboard of my homelab.', route: '/server' },
   { id: 'resume', title: 'About Me', text: 'View my resume.', route: '/resume' },
@@ -21,9 +23,13 @@ const tiles = [
   { id: 'engineering', title: 'Engineering', text: 'Medical instruments, machine vision and circuit boards.', route: '/engineering' },
   { id: 'inv-2', isInvisible: true },
 ] as const;
-const categories: LandingCategory[] = ['server', 'resume', 'programming', 'film', 'livestreaming', 'engineering'];
-type Selection = Record<LandingCategory, { image: number; palette: number }>;
-const initialSelection = Object.fromEntries(categories.map((category) => [category, { image: 0, palette: 0 }])) as Selection;
+const categories = tiles.flatMap((tile) => 'title' in tile ? [tile.id] : []);
+type Selection = Map<LandingCategory, { image: number; palette: number }>;
+const initialSelection: Selection = new Map(LANDING_CATEGORIES.map((category) => [category, { image: 0, palette: 0 }]));
+const emptySelection = { image: 0, palette: 0 };
+function selectionFor(map: Selection, category: LandingCategory) {
+  return map.get(category) ?? emptySelection;
+}
 const logoSlot = computeHexGridLayout(tiles, 708, false, settings).slots.logo;
 const fallbackColor: RGBTuple = [0, 0, 0];
 const fallbackBackground = '#181818';
@@ -35,7 +41,6 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
   const [requested, setRequested] = useState<Selection | null>(null);
   const [displayed, setDisplayed] = useState<{ selection: Selection; ready: ReadonlySet<string> } | null>(null);
   const [spread, setSpread] = useState(false);
-  const [spreadEngaged, setSpreadEngaged] = useState(false);
   const prefetched = useRef(new Set<string>());
   const selectionGeneration = useRef(0);
 
@@ -43,15 +48,15 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
     selectionGeneration.current += 1;
     setRequested((current) => {
       const previous = current ?? initialSelection;
-      const next = { ...previous };
+      const next = new Map(previous);
       for (const category of categories) {
         const entries = LANDING_MANIFEST.categories[category] ?? [];
         const count = entries.length;
         const image = count > 1
-          ? (previous[category].image + 1 + Math.floor(rng() * (count - 1))) % count
+          ? (selectionFor(previous, category).image + 1 + Math.floor(rng() * (count - 1))) % count
           : 0;
         const paletteCount = entries[image]?.palette.length ?? 0;
-        next[category] = { image, palette: paletteCount ? Math.floor(rng() * paletteCount) : 0 };
+        next.set(category, { image, palette: paletteCount ? Math.floor(rng() * paletteCount) : 0 });
       }
       return next;
     });
@@ -67,7 +72,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
     if (!requested) return;
     const generation = selectionGeneration.current;
     const sources = new Set([logoSrc, ...categories.flatMap((category) => {
-      const src = LANDING_MANIFEST.categories[category]?.[requested[category].image]?.src;
+      const src = LANDING_MANIFEST.categories[category]?.[selectionFor(requested, category).image]?.src;
       return src ? [src] : [];
     })]);
     const ready = new Set<string>();
@@ -109,7 +114,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
   }, [requested]);
 
   useEffect(() => {
-    const reset = () => { setSpread(false); setSpreadEngaged(false); };
+    const reset = () => setSpread(false);
     window.addEventListener('resize', reset);
     return () => window.removeEventListener('resize', reset);
   }, []);
@@ -119,7 +124,7 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
     prefetched.current.add(route);
     void router.prefetch(route);
     if (id === 'server') void fetch('/api/servers').catch(() => {});
-    if (id === 'livestreaming') void fetch('/api/running?limit=18').catch(() => {});
+    if (id === 'livestreaming') void fetch(`/api/running?limit=${DEFAULT_ACTIVITY_PAGE_SIZE}`).catch(() => {});
   }
 
   const logoReady = displayed?.ready.has(logoSrc);
@@ -127,8 +132,8 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
     <Head><title>Portfolio | Portal</title></Head>
     <HexGrid id="landing-grid" className={styles.landing} desktopWidth={708} desktopHeight={736}
       settings={settings} items={tiles} spawnEnabled={displayed !== null}
-      onGridMouseEnter={() => { if (window.innerWidth > 1000) { setSpread(true); setSpreadEngaged(true); } }}
-      onGridMouseLeave={() => { setSpread(false); setSpreadEngaged(false); }}
+      onGridMouseEnter={() => { if (window.innerWidth > MOBILE_BREAKPOINT_PX) setSpread(true); }}
+      onGridMouseLeave={() => setSpread(false)}
       renderTile={({ id, slot, isMobile, spawnPoint, spawnReady }) => {
         if (!displayed) return null;
         const tile = tiles.find((item) => item.id === id)!;
@@ -138,14 +143,13 @@ export default function LandingPage({ rng = Math.random }: { rng?: () => number 
           backgroundColor={logoReady ? undefined : fallbackBackground}
           title={logoReady ? undefined : <span aria-hidden="true">V</span>} onActivate={shuffle} />;
         if (!('title' in tile)) return null;
-        const category = id as LandingCategory;
-        const selected = displayed.selection[category];
-        const asset = LANDING_MANIFEST.categories[category]?.[selected.image];
+        const selected = selectionFor(displayed.selection, tile.id);
+        const asset = LANDING_MANIFEST.categories[tile.id]?.[selected.image];
         const flipRgb = asset?.palette[selected.palette] ?? fallbackColor;
         const route = tile.route;
         return <HexTile key={id} id={id} slot={slot} spawnPoint={spawnPoint} spawnReady={spawnReady}
           offsetOverride={spread && !isMobile ? computeRadialSpread(slot, logoSlot, 25) : undefined}
-          transitionDurationMs={spreadEngaged ? 1000 : 400} roundedRadius={10} title={tile.title} backContent={tile.text}
+          transitionDurationMs={spread ? 1000 : 400} roundedRadius={10} title={tile.title} backContent={tile.text}
           backgroundImage={asset && displayed.ready.has(asset.src) ? asset.src : undefined} backgroundColor={fallbackBackground} flipColor={flipRgb}
           onActivate={() => { void router.push(route); }}
           onMidpointForward={() => prefetch(id, route)} />;

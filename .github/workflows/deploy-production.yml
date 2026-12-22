@@ -136,7 +136,7 @@ jobs:
           export PORTFOLIO_IMAGE="$NEW_IMAGE"
           if compose pull && compose up -d; then
             PORTFOLIO_HOST_PORT="$(compose port portfolio 3000 | sed 's/.*://')" || PORTFOLIO_HOST_PORT=3080
-            for attempt in $(seq 1 45); do
+            for _ in $(seq 1 45); do
               if RESPONSE="$(curl --silent --max-time 1 --write-out '\n%{http_code}' "http://127.0.0.1:${PORTFOLIO_HOST_PORT:-3080}/api/health/ready")" &&
                 [ "${RESPONSE##*$'\n'}" = 200 ] &&
                 BODY="${RESPONSE%$'\n'*}" &&
@@ -156,7 +156,7 @@ jobs:
             if compose up -d; then
               PORTFOLIO_HOST_PORT="$(compose port portfolio 3000 | sed 's/.*://')" || PORTFOLIO_HOST_PORT=3080
               recovered=false
-              for attempt in $(seq 1 45); do
+              for _ in $(seq 1 45); do
                 if [ "$(curl --silent --output /dev/null --max-time 1 --write-out '%{http_code}' "http://127.0.0.1:${PORTFOLIO_HOST_PORT:-3080}/api/health/ready" || true)" = 200 ]; then
                   recovered=true
                   break

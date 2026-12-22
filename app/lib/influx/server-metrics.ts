@@ -1,6 +1,6 @@
-import { InfluxDB, flux } from '@influxdata/influxdb-client';
+import { InfluxDB, flux, fluxExpression } from '@influxdata/influxdb-client';
+import { EXCLUDED_HOSTS_FLUX_EXPR, getInfluxBucket, isValidHostName } from '@/lib/influx/host-filter';
 import { SwrCache } from '@/lib/swr-cache';
-import { isValidHostName } from '@/types/server';
 import type { ServerAvailabilityMap, ServerChartSeries, ServerLiveSummary, ServerStatus } from '@/types/server';
 
 export class ServerMetricsConfigError extends Error {}
@@ -45,11 +45,11 @@ function sampleSummary(): ServerLiveSummary {
 export async function getLiveServersSummary(): Promise<ServerLiveSummary> {
   if (isSampleMode()) return sampleSummary();
   return liveCache.get(async () => {
-    const bucket = process.env.INFLUX_BUCKET || 'proxmox';
+    const bucket = getInfluxBucket();
     const rows = await queryApi().collectRows<MetricRow>(flux`from(bucket: ${bucket})
       |> range(start: -5m)
       |> filter(fn: (r) => r._measurement == "system")
-      |> filter(fn: (r) => r.host != "Janeway" and r.host != "Sisko" and r.host != "Picard" and r.host != "ceph" and r.host != "cephfs" and r.host != "shared-nfs")
+      |> filter(fn: (r) => ${fluxExpression(EXCLUDED_HOSTS_FLUX_EXPR)})
       |> last()`);
     const hosts = new Map<string, ServerStatus>();
     for (const row of rows) {
@@ -74,7 +74,7 @@ export async function getLiveServersSummary(): Promise<ServerLiveSummary> {
 export async function getServersAvailability30d(): Promise<ServerAvailabilityMap> {
   if (isSampleMode()) return Object.fromEntries(sampleHosts.map((host) => [host, { host, availability: host === 'Buildserver1' ? 0.72 : 0.999 }]));
   return availabilityCache.get(async () => {
-    const bucket = process.env.INFLUX_BUCKET || 'proxmox';
+    const bucket = getInfluxBucket();
     const now = Date.now();
     const day = 86_400_000;
     const api = queryApi();
@@ -84,7 +84,7 @@ export async function getServersAvailability30d(): Promise<ServerAvailabilityMap
       return api.collectRows<MetricRow>(flux`from(bucket: ${bucket})
         |> range(start: time(v: ${start}), stop: time(v: ${stop}))
         |> filter(fn: (r) => r._measurement == "system" and r._field == "status")
-        |> filter(fn: (r) => r.host != "Janeway" and r.host != "Sisko" and r.host != "Picard" and r.host != "ceph" and r.host != "cephfs" and r.host != "shared-nfs")
+        |> filter(fn: (r) => ${fluxExpression(EXCLUDED_HOSTS_FLUX_EXPR)})
         |> duplicate(column: "_value", as: "state")
         |> group(columns: ["host", "state"])
         |> count()`);
@@ -117,7 +117,7 @@ export async function getServerChartSeries(host: string): Promise<ServerChartSer
     chartCaches.set(host, cache);
   }
   return cache.get(async () => {
-    const bucket = process.env.INFLUX_BUCKET || 'proxmox';
+    const bucket = getInfluxBucket();
     const rows = await queryApi().collectRows<MetricRow>(flux`from(bucket: ${bucket})
       |> range(start: -1h)
       |> filter(fn: (r) => r._measurement == "system" and r.host == ${host})`);

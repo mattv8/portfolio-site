@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useHexGrid } from '@/hooks/useHexGrid';
 import { useHexTextFit } from '@/hooks/useHexTextFit';
 import type { HexItemDescriptor } from '@/lib/hex-math';
-import type { HexGridSettings, HexLayoutSlot } from '@/types/hex';
+import type { HexGridLayoutInfo, HexGridSettings, HexTileRenderContext } from '@/types/hex';
 
 export interface HexGridProps {
   id?: string;
@@ -16,11 +16,8 @@ export interface HexGridProps {
   spawnEnabled?: boolean;
   onGridMouseEnter?: () => void;
   onGridMouseLeave?: () => void;
-  onLayoutChange?: (info: { maxCols: number; containerHeight: number; isMobile: boolean }) => void;
-  renderTile: (context: {
-    id: string; slot: HexLayoutSlot; isMobile: boolean; hexWidth: number; hexHeight: number;
-    spawnPoint: { x: number; y: number }; spawnReady: boolean;
-  }) => ReactNode;
+  onLayoutChange?: (info: HexGridLayoutInfo) => void;
+  renderTile: (context: HexTileRenderContext) => ReactNode;
 }
 
 export function HexGrid({ id, className, desktopWidth, desktopHeight, settings, items, squaredId, spawnEnabled,
@@ -36,6 +33,6 @@ export function HexGrid({ id, className, desktopWidth, desktopHeight, settings, 
   return <div id={id} ref={containerRef} data-hex-grid className={className}
     onMouseEnter={onGridMouseEnter} onMouseLeave={onGridMouseLeave}
     style={{ width: isMobile ? '100%' : desktopWidth, height: isMobile ? containerHeight : desktopHeight ?? containerHeight }}>
-    {orderedVisibleIds.map((tileId) => renderTile({ id: tileId, slot: slots[tileId], isMobile, hexWidth, hexHeight, spawnPoint, spawnReady }))}
+    {orderedVisibleIds.map((tileId) => renderTile({ id: tileId, slot: slots[tileId], isMobile, spawnPoint, spawnReady }))}
   </div>;
 }

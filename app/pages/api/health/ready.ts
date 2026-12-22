@@ -3,11 +3,13 @@ import path from 'node:path';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getArchiveHealth } from '@/lib/running/archive-provider';
 import { isInfluxConfigured } from '@/lib/influx/server-metrics';
+import { getReleaseSha, requireGetMethod } from '@/lib/api-route';
+import type { HealthNotReadyResponse, HealthReadyResponse } from '@/types/api';
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse<HealthReadyResponse | HealthNotReadyResponse>) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'GET') return res.status(405).end();
-  const release = process.env.RELEASE_SHA || 'dev';
+  if (!requireGetMethod(req, res)) return;
+  const release = getReleaseSha();
   try {
     const archive = await getArchiveHealth();
     if (!archive.ok) throw new Error(archive.error);
