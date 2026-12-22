@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { fitHexText, medianCap } from '@/lib/fit-hex-text';
+import { HEX_SELECTOR, HEX_TEXT_SELECTOR, isStatListElement } from '@/lib/hex-dom';
 import type { TextFit } from '@/lib/fit-hex-text';
 
 const FALLBACK_HEIGHT_RATIO = 0.1;
@@ -37,12 +38,12 @@ function capForKind(entries: CachedFit[], kind: string, height: number): number 
 }
 
 function fitGrid(host: HTMLElement, cache: Map<string, CachedFit>, size: HexSize) {
-  const tileIds = new Set(Array.from(host.querySelectorAll('.hex'), ({ id }) => id));
+  const tileIds = new Set(Array.from(host.querySelectorAll(HEX_SELECTOR), ({ id }) => id));
   // An opened tile has no text element, but its entry stays so its neighbours keep their size.
   for (const [key, { tileId }] of cache) if (!tileIds.has(tileId)) cache.delete(key);
   const elements = new Map<string, HTMLElement>();
-  for (const element of host.querySelectorAll<HTMLElement>('[data-hex-text]')) {
-    const tileId = element.closest('.hex')?.id ?? '';
+  for (const element of host.querySelectorAll<HTMLElement>(HEX_TEXT_SELECTOR)) {
+    const tileId = element.closest(HEX_SELECTOR)?.id ?? '';
     const kind = element.dataset.hexText ?? '';
     const key = `${tileId}:${kind}`;
     if (!element.textContent?.trim()) {
@@ -54,7 +55,7 @@ function fitGrid(host: HTMLElement, cache: Map<string, CachedFit>, size: HexSize
     const signature = JSON.stringify([element.innerHTML, size.width, size.height]);
     if (cache.get(key)?.signature === signature) continue;
     const result = fitOrFallback(element, host, size, { fontSize: size.height * FALLBACK_HEIGHT_RATIO, width: size.width });
-    cache.set(key, { tileId, kind, isList: element.querySelector('br') !== null, measured: result.success,
+    cache.set(key, { tileId, kind, isList: isStatListElement(element), measured: result.success,
       signature: result.success ? signature : '', height: size.height, solved: result.fit, applied: result.fit, cap: Infinity });
   }
   const entries = [...cache.values()];

@@ -7,9 +7,10 @@ import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
 import { ProjectGallery } from '@/components/engineering/ProjectGallery';
 import { projects } from '@/lib/engineering/projects';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
+import { hexButtonSelector } from '@/lib/hex-dom';
 import styles from '@/styles/Engineering.module.css';
 
-const settings = { hexWidth: 230, radius: 5, margin: 10 };
+const settings = { hexWidth: 230, margin: 10 };
 const colors = ['#176b69', '#304c73', '#7a3a45', '#623e68', '#4a5560', '#87502e', '#506633'];
 const items = projects.map(({ slug }) => ({ id: slug }));
 
@@ -35,7 +36,7 @@ export default function EngineeringPage() {
   const close = useCallback(() => {
     setSelectedId(null);
     syncUrl(null);
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#project-${selectedId} .hex_button`)?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(hexButtonSelector(`project-${selectedId}`))?.focus());
   }, [selectedId, syncUrl]);
 
   return <main id="engineering-page" className={styles.engineeringRoot}>

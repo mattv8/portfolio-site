@@ -40,9 +40,9 @@ export function useFlipMachine(options: FlipMachineOptions = {}) {
   }, [clearTimers, durationMs]);
   const flipForward = useCallback(() => move(true), [move]);
   const flipBack = useCallback(() => move(false), [move]);
-  const toggleOrActivate = useCallback((onActivate?: () => void) => {
+  const flipForwardOrActivate = useCallback((onActivate?: () => void) => {
     if (intended.current && shown.current) onActivate?.();
     else flipForward();
   }, [flipForward]);
-  return { phase, showBack, isFlipped: phase === 'flipped', flipForward, flipBack, toggleOrActivate };
+  return { phase, showBack, isFlipped: phase === 'flipped', flipForward, flipBack, flipForwardOrActivate };
 }

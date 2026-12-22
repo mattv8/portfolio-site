@@ -36,10 +36,11 @@ export function computeHexGridLayout(
   ordered.forEach((item, index) => {
     const row = Math.floor(index / maxCols);
     const col = index % maxCols;
+    const staggerColumn = col % 2 === 0 ? 1 : 0;
     const x = (isMobile ? settings.margin : 0) + col * stepX;
     const y = isMobile
       ? row * (hexHeight + settings.margin * 2) + col * (hexHeight / 2 + settings.margin)
-      : row * (hexHeight + settings.margin) + (1 ^ (col % 2)) * (hexHeight / 2 + settings.margin / 2);
+      : row * (hexHeight + settings.margin) + staggerColumn * (hexHeight / 2 + settings.margin / 2);
     slots[item.id] = { x, y, width: hexWidth, height: hexHeight };
     if (!item.isInvisible) containerHeight = Math.max(containerHeight, y + hexHeight);
   });

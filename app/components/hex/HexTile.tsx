@@ -3,7 +3,9 @@ import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import { useFlipMachine } from '@/hooks/useFlipMachine';
+import { HEX_BUTTON_CLASS, HEX_CLASS, HEX_DIALOG_SHELL_CLASS } from '@/lib/hex-dom';
 import { getReadableTextColorForRgb, hexToRgbTuple, rgbToCss } from '@/lib/hex-math';
+import { HEX_FLIP_DURATION_MS, HEX_MORPH_DURATION_MS } from '@/lib/ui-constants';
 import type { HexLayoutSlot, RGBTuple, SquaredDimensions } from '@/types/hex';
 
 const HOVER_LEAVE_GRACE_MS = 35;
@@ -47,7 +49,7 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
   loadState = 'idle', isLogo, isInvisible, isInertBackground, isSquared, squaredDimensions, squaredMode,
   squaredBackgroundColor, squaredContent, onActivate, onMidpointForward, onRetry, extraClassName,
   dataAttributes, buttonTitle, href, linkLabel }: HexTileProps) {
-  const { phase, showBack, flipForward, flipBack, toggleOrActivate } = useFlipMachine({ durationMs: 500, onMidpointForward });
+  const { phase, showBack, flipForward, flipBack, flipForwardOrActivate } = useFlipMachine({ durationMs: HEX_FLIP_DURATION_MS, onMidpointForward });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -94,7 +96,7 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     shell.style.transition = 'none';
     shell.style.transform = `translate(${-x}px, ${y}px)`;
     const frame = requestAnimationFrame(() => {
-      shell.style.transition = 'transform 500ms ease-in-out';
+      shell.style.transition = `transform ${HEX_MORPH_DURATION_MS}ms ease-in-out`;
       shell.style.transform = 'translate(0px, 0px)';
     });
     return () => {
@@ -116,9 +118,9 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     zIndex: isSquared ? 10 : undefined,
     visibility: isInvisible ? 'hidden' : undefined,
     transition: isSquared && squaredMode === 'landing-instant'
-      ? 'left 500ms ease-in-out, top 500ms ease-in-out, width 500ms ease-in-out, translate 500ms ease-in-out'
+      ? `left ${HEX_MORPH_DURATION_MS}ms ease-in-out, top ${HEX_MORPH_DURATION_MS}ms ease-in-out, width ${HEX_MORPH_DURATION_MS}ms ease-in-out, translate ${HEX_MORPH_DURATION_MS}ms ease-in-out`
       : isSquared && squaredMode === 'metric-morph'
-        ? 'left 500ms ease-in-out, top 500ms ease-in-out, width 500ms ease-in-out, height 500ms ease-in-out, translate 500ms ease-in-out'
+        ? `left ${HEX_MORPH_DURATION_MS}ms ease-in-out, top ${HEX_MORPH_DURATION_MS}ms ease-in-out, width ${HEX_MORPH_DURATION_MS}ms ease-in-out, height ${HEX_MORPH_DURATION_MS}ms ease-in-out, translate ${HEX_MORPH_DURATION_MS}ms ease-in-out`
         : `left ${transitionDurationMs}ms ${POSITION_EASING}, top ${transitionDurationMs}ms ${POSITION_EASING}`,
   };
   const spreadStyle: CSSProperties = {
@@ -129,18 +131,18 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     width: '100%', height: '100%',
     backgroundImage: backgroundImage && !isSquared ? `url("${backgroundImage}")` : undefined,
     backgroundColor: isSquared ? squaredBackgroundColor ?? backgroundColor : backgroundColor,
-    transition: isSquared ? squaredMode === 'landing-instant' ? 'none' : 'all 500ms ease-in-out' : undefined,
+    transition: isSquared ? squaredMode === 'landing-instant' ? 'none' : `all ${HEX_MORPH_DURATION_MS}ms ease-in-out` : undefined,
   };
   const flipRgb = typeof flipColor === 'string' ? hexToRgbTuple(flipColor) : flipColor;
   const backTextColor = flipRgb ? getReadableTextColorForRgb(flipRgb) : 'white';
-  const inner = <div className={`hex_inner${isSquared ? ' squared' : ''}`} style={innerStyle}>
+  const inner = <div data-hex-face="front" className={`hex_inner${isSquared ? ' squared' : ''}`} style={innerStyle}>
     {fadingBg && !isSquared && <div key={fadingBg.key} className="hex_bg_fade" aria-hidden="true"
       style={{ backgroundImage: `url("${fadingBg.src}")` }} onAnimationEnd={() => setFadingBg(null)} />}
     <div className="inner-span">
       {isSquared ? squaredContent : <div className="inner-title"><span data-hex-text="title">{title}</span></div>}
     </div>
   </div>;
-  const back = !isLogo && !isSquared && <div className="hex_back" style={{ backgroundColor: flipColor ? rgbToCss(flipColor) : backgroundColor }}>
+  const back = !isLogo && !isSquared && <div data-hex-face="back" className="hex_back" style={{ backgroundColor: flipColor ? rgbToCss(flipColor) : backgroundColor }}>
         <div className="inner-text-flipped"
           style={{ visibility: showBack ? 'visible' : 'hidden', color: backTextColor }}>
           <div data-hex-text="back" style={{ textShadow: backTextColor === 'black' ? 'none' : undefined }}>{backContent}</div>
@@ -161,9 +163,9 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
     onFocus: () => { if (!isLogo && !isInertBackground && !restoringFocusRef.current) flipForward(); },
     onBlur: () => { clearTimeout(leaveTimerRef.current); if (!isLogo) flipBack(); },
   };
-  return <div {...dataAttributes} id={id} className={['hex', radiusClass, phaseClass, loadState !== 'idle' && `hex-${loadState}`, extraClassName].filter(Boolean).join(' ')}
+  return <div {...dataAttributes} id={id} className={[HEX_CLASS, radiusClass, phaseClass, loadState !== 'idle' && `hex-${loadState}`, extraClassName].filter(Boolean).join(' ')}
     aria-hidden={isInertBackground || undefined} style={outerStyle}>
-    {isSquared ? <div ref={shellRef} className="hex_dialog_shell" style={{ width: '100%', height: '100%' }}>{inner}</div>
+    {isSquared ? <div ref={shellRef} data-hex-dialog-shell className={HEX_DIALOG_SHELL_CLASS} style={{ width: '100%', height: '100%' }}>{inner}</div>
       : isInvisible ? inner : href ? <Link ref={linkRef} href={href} className="hex_link" aria-label={linkLabel} title={buttonTitle}
         tabIndex={isInertBackground ? -1 : undefined}
         style={{ width: '100%', height: '100%', display: 'inline-block', position: 'relative', pointerEvents: 'none', overflow: 'visible' }}
@@ -171,19 +173,19 @@ export function HexTile({ id, slot, spawnPoint, spawnReady = true, offsetOverrid
         onClick={(event) => {
           if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           let activate = false;
-          toggleOrActivate(() => { activate = true; });
+          flipForwardOrActivate(() => { activate = true; });
           if (!activate) event.preventDefault();
         }}>
         {tileBody}
-      </Link> : <button ref={buttonRef} type="button" className="hex_button" title={buttonTitle}
+      </Link> : <button ref={buttonRef} type="button" className={HEX_BUTTON_CLASS} title={buttonTitle}
         tabIndex={isInertBackground ? -1 : undefined}
         style={{ width: '100%', height: '100%' }}
         {...interactionHandlers}
-        onClick={() => isLogo ? onActivate?.() : toggleOrActivate(onActivate)}>
+        onClick={() => isLogo ? onActivate?.() : flipForwardOrActivate(onActivate)}>
         {tileBody}
       </button>}
     {loadState === 'error' && onRetry && !isSquared && !isInvisible &&
-      <button type="button" style={{ position: 'absolute', left: '50%', top: '75%', translate: '-50% -50%', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+      <button data-hex-retry type="button" style={{ position: 'absolute', left: '50%', top: '75%', translate: '-50% -50%', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
         onClick={(event) => { event.stopPropagation(); onRetry(); }}><RotateCcw size={14} strokeWidth={2.25} aria-hidden="true" />Retry</button>}
   </div>;
 }

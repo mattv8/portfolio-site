@@ -13,5 +13,3 @@ export function LoadingSpinner({ variant = 'running', label = 'Loading...' }: Lo
     </div>
   );
 }
-
-export default LoadingSpinner;

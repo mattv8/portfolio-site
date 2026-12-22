@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { HOME_HEX_LINK_ID } from '@/lib/hex-dom';
 
-export function HomeHexBadge() {
+function HomeHexBadge() {
   return (
-    <Link href="/" id="home-hex-link" aria-label="Back to Home" style={{
+    <Link href="/" id={HOME_HEX_LINK_ID} aria-label="Back to Home" style={{
       position: 'fixed', top: 16, left: 16, zIndex: 100, lineHeight: 0,
       filter: 'drop-shadow(-5px 5px 10px black)',
       cursor: "url('/assets/images/cursors/point.svg'), pointer",

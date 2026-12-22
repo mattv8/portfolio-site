@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Router, { useRouter } from 'next/router';
+import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
 import HomeHexBadge from './HomeHexBadge';
 
-const TRANSITION_MS = 500;
 const COLOR_MATRIX = '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9';
 
 export interface AppShellProps {
@@ -10,7 +10,7 @@ export interface AppShellProps {
   fontClassName?: string;
 }
 
-export function AppShell({ children, fontClassName }: AppShellProps) {
+function AppShell({ children, fontClassName }: AppShellProps) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [transitionState, setTransitionState] = useState<'in' | 'out'>('in');
@@ -95,7 +95,7 @@ export function AppShell({ children, fontClassName }: AppShellProps) {
         setDisplayedPathname(pathnameRef.current);
         setTransitionState('in');
         window.scrollTo(0, restore ? (scrollPositionsRef.current[url] ?? 0) : 0);
-      }, Math.max(0, TRANSITION_MS - (Date.now() - startedAtRef.current)));
+      }, Math.max(0, PAGE_TRANSITION_MS - (Date.now() - startedAtRef.current)));
     };
     const error = () => {
       clearTimeout(timerRef.current);
@@ -140,7 +140,7 @@ export function AppShell({ children, fontClassName }: AppShellProps) {
           </filter>
         </defs>
       </svg>
-      <div id="page-content" data-transition-state={transitionState} style={{ opacity: transitionState === 'out' ? 0 : 1, transition: 'opacity 500ms ease' }}>
+      <div id="page-content" data-transition-state={transitionState} style={{ opacity: transitionState === 'out' ? 0 : 1, transition: `opacity ${PAGE_TRANSITION_MS}ms ease` }}>
           {displayedPathname !== '/' && <HomeHexBadge />}
         {transitionState === 'out' ? outgoingChildren : children}
       </div>

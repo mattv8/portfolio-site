@@ -6,10 +6,12 @@ import { HexTile } from '@/components/hex/HexTile';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
 import { CaseStudy } from '@/components/programming/CaseStudy';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
+import { hexButtonSelector, SCREENSHOT_THUMBNAIL_SELECTOR } from '@/lib/hex-dom';
 import { findProject, PROJECTS } from '@/lib/projects';
+import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
 import styles from '@/styles/Programming.module.css';
 
-const settings = { hexWidth: 275, radius: 10, margin: 10 };
+const settings = HEX_GRID_PRESETS.large;
 const items = PROJECTS.map(({ slug }) => ({ id: slug }));
 
 function measurePanel(isMobile: boolean) {
@@ -29,7 +31,7 @@ export default function ProgrammingPage() {
   const previous = PROJECTS[(index - 1 + PROJECTS.length) % PROJECTS.length];
   const next = PROJECTS[(index + 1) % PROJECTS.length];
 
-  const measure = useCallback(() => setDimensions(measurePanel(window.matchMedia?.('(max-width: 1000px)').matches ?? false)), []);
+  const measure = useCallback(() => setDimensions(measurePanel(window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false)), []);
   useEffect(() => {
     if (!router.isReady) return;
     const linked = findProject(router.query.project);
@@ -49,14 +51,14 @@ export default function ProgrammingPage() {
   const close = useCallback(() => {
     const focusSlug = shownSlug;
     setAnchorSlug(null); setShownSlug(null); syncUrl(null);
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#project-${focusSlug} .hex_button`)?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(hexButtonSelector(`project-${focusSlug}`))?.focus());
   }, [shownSlug, syncUrl]);
   const navigate = useCallback((slug: string) => { setShownSlug(slug); syncUrl(slug); }, [syncUrl]);
   useEffect(() => {
     if (!project) return;
     const handleKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.target instanceof Element && event.target.closest('[data-screenshot-thumbnail]')) return;
+      if (event.target instanceof Element && event.target.closest(SCREENSHOT_THUMBNAIL_SELECTOR)) return;
       if (event.key === 'ArrowLeft') { event.preventDefault(); navigate(previous.slug); }
       if (event.key === 'ArrowRight') { event.preventDefault(); navigate(next.slug); }
     };
@@ -68,7 +70,7 @@ export default function ProgrammingPage() {
     <Head><title>Software projects | Matt Visnovsky</title></Head>
     <header id="programming-header" className={styles.header}>
       <h1>Software projects</h1>
-      <nav aria-label="Code profiles"><a href="https://github.com/mattv8" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://git.visnovsky.us/Matt" target="_blank" rel="noopener noreferrer">GitLab</a></nav>
+      <nav id="programming-profiles-nav" aria-label="Code profiles"><a href="https://github.com/mattv8" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://git.visnovsky.us/Matt" target="_blank" rel="noopener noreferrer">GitLab</a></nav>
     </header>
     <HexGrid id="programming-grid" className={styles.grid} desktopWidth={924} settings={settings} items={items} squaredId={anchorSlug}
       renderTile={({ id, slot, spawnPoint, spawnReady }) => {
@@ -78,10 +80,10 @@ export default function ProgrammingPage() {
           flipColor={tile.accent} buttonTitle={`${tile.name}: ${tile.tagline}`} isSquared={anchorSlug === id}
           isInertBackground={Boolean(anchorSlug && anchorSlug !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
           squaredDimensions={dimensions} onActivate={() => { measure(); setAnchorSlug(id); setShownSlug(id); syncUrl(id); }}
-          squaredContent={project && <SquaredModalPanel id="project-details" title={project.name} headerBackground={project.accent}
+          squaredContent={project && anchorSlug === id ? <SquaredModalPanel id="project-details" title={project.name} headerBackground={project.accent}
             headerTextColor={getReadableTextColorForRgb(hexToRgbTuple(project.accent) ?? [255, 255, 255])} onClose={close}>
             <CaseStudy project={project} previous={previous} next={next} onNavigate={navigate} />
-          </SquaredModalPanel>} />;
+          </SquaredModalPanel> : undefined} />;
       }} />
     <nav id="programming-experiments" className={styles.experiments} aria-label="Experiments">
       <span>Experiments:</span> <a href="/pub/chrome-sign-builder.html">Chrome Sign Builder</a> <a href="/pub/prng-tests.html">Random number tests</a>
