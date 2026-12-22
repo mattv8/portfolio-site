@@ -218,7 +218,20 @@
 	pointer-events: none;
 }
 .hex_dialog_close_rail > .hex_dialog_close { width: 30px; height: 30px; margin: 12px 12px 0 0; pointer-events: auto; }
-#home-hex-link:focus-visible { outline: 2px solid white; outline-offset: 3px; border-radius: 6px; }
+#home-hex-link {
+	position: fixed; top: 16px; left: 16px; z-index: 100; line-height: 0;
+	cursor: url('/assets/images/cursors/point.svg'), pointer;
+	filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)) drop-shadow(-5px 5px 10px rgba(0, 0, 0, 0.85));
+	transition: filter 200ms ease-in-out, transform 150ms ease-in-out;
+}
+#home-hex-link img { filter: invert(1) brightness(1.1); transition: filter 200ms ease-in-out; }
+#home-hex-link[data-variant="dark"] { filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)) drop-shadow(-5px 5px 10px rgba(0, 0, 0, 0.45)); }
+#home-hex-link[data-variant="dark"] img { filter: invert(0) brightness(1); }
+#home-hex-link:hover { transform: scale(1.06); }
+#home-hex-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 6px; box-shadow: 0 0 0 3px #111; }
+#home-hex-link[data-variant="dark"]:focus-visible { outline-color: #111; box-shadow: 0 0 0 3px #fff; }
+@media (prefers-reduced-motion: reduce) { #home-hex-link, #home-hex-link img { transition: none; } }
+@media (forced-colors: active) { #home-hex-link:focus-visible { outline-color: CanvasText; box-shadow: none; } }
 
 /* LAZY LOADING STATES */
 /* Prevent initial flash by ensuring stable starting state */

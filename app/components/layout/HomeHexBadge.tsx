@@ -1,13 +1,17 @@
 import Link from 'next/link';
+import { useRef } from 'react';
+import { useBadgeVariant } from '@/hooks/useBadgeVariant';
 import { HOME_HEX_LINK_ID } from '@/lib/hex-dom';
 
-function HomeHexBadge() {
+export interface HomeHexBadgeProps {
+  pathname?: string;
+}
+
+function HomeHexBadge({ pathname }: HomeHexBadgeProps) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const variant = useBadgeVariant(linkRef, pathname);
   return (
-    <Link href="/" id={HOME_HEX_LINK_ID} aria-label="Back to Home" style={{
-      position: 'fixed', top: 16, left: 16, zIndex: 100, lineHeight: 0,
-      filter: 'drop-shadow(-5px 5px 10px black)',
-      cursor: "url('/assets/images/cursors/point.svg'), pointer",
-    }}>
+    <Link href="/" id={HOME_HEX_LINK_ID} aria-label="Back to Home" ref={linkRef} data-variant={variant}>
       {/* The legacy logo must retain its original pixel dimensions. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/assets/images/all/vis_logo_hex.png" alt="" width={40} height={40} />
