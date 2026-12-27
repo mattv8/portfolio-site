@@ -1,9 +1,15 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { ExternalLink } from 'lucide-react';
 import type { EngineeringProject } from '@/lib/engineering/projects';
 import { isInternalHref } from '@/lib/links';
 import styles from '@/styles/ProjectGallery.module.css';
+
+const ModelViewer = dynamic(() => import('./ModelViewer'), {
+  ssr: false,
+  loading: () => <div className={styles.modelCanvas} role="status">Loading 3D model…</div>,
+});
 
 export function ProjectGallery({ project }: { project: EngineeringProject }) {
   return <GalleryContent key={project.slug} project={project} />;
@@ -12,7 +18,18 @@ export function ProjectGallery({ project }: { project: EngineeringProject }) {
 function GalleryContent({ project }: { project: EngineeringProject }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<string[]>([]);
+  const [mode, setMode] = useState<'photos' | 'model'>('photos');
+  const [focusModel, setFocusModel] = useState(false);
+  const modelActivated = useRef(false);
+  const photosButton = useRef<HTMLButtonElement>(null);
   const image = project.images[selectedIndex] ?? project.images[0];
+
+  function showModel(activatedByKeyboard: boolean) {
+    if (mode !== 'photos') return;
+    setFocusModel(!modelActivated.current && activatedByKeyboard);
+    modelActivated.current = true;
+    setMode('model');
+  }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (project.images.length < 2 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
@@ -25,26 +42,38 @@ function GalleryContent({ project }: { project: EngineeringProject }) {
 
   return (
     <section data-gallery={project.slug} className={styles.gallery} aria-label={`${project.title} gallery`}>
-      {image ? (
+      {!!project.models?.length && (
+        <div data-gallery-mode role="group" aria-label="View" className={styles.segmented}>
+          <button ref={photosButton} type="button" aria-pressed={mode === 'photos'} onClick={() => setMode('photos')}>Photos</button>
+          <button type="button" aria-pressed={mode === 'model'} onClick={(event) => showModel(event.detail === 0)}>3D model</button>
+        </div>
+      )}
+      {image || (mode === 'model' && project.models?.length) ? (
         <>
-          <figure data-gallery-image={image.src} className={styles.figure}>
-            <div data-gallery-viewer className={styles.viewer}>
-              {failedImages.includes(image.src) ? (
-                <p role="status">This image could not be loaded.</p>
-              ) : (
-                // Local project images have varied dimensions and must remain uncropped.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  className={styles.image}
-                  src={image.src}
-                  alt={image.alt}
-                  onError={() => setFailedImages((failed) => [...failed, image.src])}
-                />
-              )}
-            </div>
-            <figcaption className={styles.caption} aria-live="polite">{image.caption}</figcaption>
+          <figure data-gallery-image={mode === 'photos' ? image?.src : undefined} data-gallery-model={mode === 'model' ? project.slug : undefined} className={styles.figure}>
+            {mode === 'model' && project.models ? (
+              <ModelViewer projectTitle={project.title} models={project.models} focusOnLoad={focusModel} onShowPhotos={() => { setMode('photos'); photosButton.current?.focus(); }} />
+            ) : image && (
+              <>
+                <div data-gallery-viewer className={styles.viewer}>
+                  {failedImages.includes(image.src) ? (
+                    <p role="status">This image could not be loaded.</p>
+                  ) : (
+                    // Local project images have varied dimensions and must remain uncropped.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      className={styles.image}
+                      src={image.src}
+                      alt={image.alt}
+                      onError={() => setFailedImages((failed) => [...failed, image.src])}
+                    />
+                  )}
+                </div>
+                <figcaption className={styles.caption} aria-live="polite">{image.caption}</figcaption>
+              </>
+            )}
           </figure>
-          {project.images.length > 1 && (
+          {mode === 'photos' && project.images.length > 1 && (
             <div data-gallery-thumbnails className={styles.thumbnails} role="group" aria-label="Choose an image" onKeyDown={handleKeyDown}>
               {project.images.map((item, index) => (
                 <button
@@ -63,7 +92,7 @@ function GalleryContent({ project }: { project: EngineeringProject }) {
               ))}
             </div>
           )}
-          {!failedImages.includes(image.src) && (
+          {mode === 'photos' && image && !failedImages.includes(image.src) && (
             <a className={styles.link} href={image.src} target="_blank" rel="noopener noreferrer">
               View full size<NewTabHint />
             </a>

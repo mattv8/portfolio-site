@@ -15,6 +15,26 @@ const project: EngineeringProject = {
 };
 
 describe('ProjectGallery', () => {
+  it('preserves the selected photo when switching to a model and back', async () => {
+    render(<ProjectGallery project={{ ...project, models: [{ label: 'Assembly', src: '/assembly.glb' }] }} />);
+    expect(screen.getByRole('button', { name: 'Photos' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /second view/i }));
+    fireEvent.click(screen.getByRole('button', { name: '3D model' }));
+    expect(screen.getByRole('button', { name: '3D model' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelector('figure')).not.toHaveAttribute('data-gallery-image');
+    expect(screen.queryByRole('group', { name: 'Choose an image' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Photos' }));
+    expect(screen.getByText('Second caption')).toBeInTheDocument();
+  });
+  it('omits the mode control for projects without models', () => {
+    render(<ProjectGallery project={project} />);
+    expect(screen.queryByRole('group', { name: 'View' })).not.toBeInTheDocument();
+  });
+  it('allows viewing a model when no photos are supplied', () => {
+    render(<ProjectGallery project={{ ...project, images: [], models: [{ label: 'Assembly', src: '/assembly.glb' }] }} />);
+    fireEvent.click(screen.getByRole('button', { name: '3D model' }));
+    expect(screen.queryByText('No images available.')).not.toBeInTheDocument();
+  });
   it('opens internal links in the same tab and external links in a new tab', () => {
     render(<ProjectGallery project={{ ...project, links: [
       { label: 'Trace case study', href: '/programming?project=trace' },
