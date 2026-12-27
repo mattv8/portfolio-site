@@ -314,6 +314,11 @@
 
 /* RESPONSIVE */
 @media (max-width: 1000px) { /* <- 3-2  hexagons per row */
+	/* Swipes on a project header or margin must not move the grid behind it. */
+	html:has(:is(#programming-grid, #engineering-grid) [data-hex-dialog-shell]) {
+		overflow: hidden;
+	}
+
 	.hex_dialog_close { margin-right: 8px; }
 	.hex_dialog_body { padding: 64px 16px 16px; }
 	.hex_dialog_close_rail > .hex_dialog_close { margin: 8px 8px 0 0; }
