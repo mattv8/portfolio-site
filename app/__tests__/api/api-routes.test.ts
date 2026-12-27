@@ -282,14 +282,50 @@ describe('archive repository', () => {
       await utimes(file, timestamp, timestamp);
       process.env.RUNNING_ARCHIVE_PATH = file;
       expect((await runningArchiveRepository.list(100)).activities).toHaveLength(24);
+      const ids = archive.activities.map((activity: { id: string }) => activity.id);
+      const originalDate = archive.lastCacheDate;
+      const replacementDate = 'replacement-revision';
+      const cursor = (afterId: string, lastCacheDate = originalDate) =>
+        Buffer.from(JSON.stringify({ afterId, lastCacheDate })).toString('base64url');
+      const checkSnapshot = async (expectedIds: string[], revision = originalDate) => {
+        for (const index of [0, 12, expectedIds.length - 1]) {
+          expect((await invoke(detail, { id: expectedIds[index] })).body).toMatchObject({ data: { id: expectedIds[index] } });
+        }
+        expect((await invoke(detail, { id: 'unknown' })).status).toBe(404);
+        const first = await invoke(running, { limit: '1' });
+        expect(first.body).toMatchObject({ data: [{ id: expectedIds[0] }], nextCursor: cursor(expectedIds[0], revision) });
+        expect((await invoke(running, { limit: '1', cursor: cursor(expectedIds[12], revision) })).body)
+          .toMatchObject({ data: [{ id: expectedIds[13] }], nextCursor: cursor(expectedIds[13], revision) });
+        for (const invalid of [cursor(expectedIds[expectedIds.length - 1], revision), cursor('unknown', revision), cursor(expectedIds[0], 'stale')]) {
+          expect((await invoke(running, { cursor: invalid })).status).toBe(400);
+        }
+      };
+      await checkSnapshot(ids);
+      const oldCursor = (await runningArchiveRepository.list(13)).nextCursor!;
+      expect(oldCursor).toBe(cursor(ids[12]));
+      archive.activities.reverse();
       archive.activities.pop();
+      archive.lastCacheDate = replacementDate;
       await writeFile(replacement, JSON.stringify(archive));
       await utimes(replacement, timestamp, timestamp);
       await rename(replacement, file);
       expect((await runningArchiveRepository.list(100)).activities).toHaveLength(24);
+      await checkSnapshot(ids);
+      expect(await invoke(running, { limit: '1', cursor: oldCursor })).toMatchObject({
+        status: 200, body: { data: [{ id: ids[13] }] },
+      });
       const later = new Date(timestamp.getTime() + 10000);
       await utimes(file, later, later);
       expect((await runningArchiveRepository.list(100)).activities).toHaveLength(23);
+      const replacementIds = [...ids].reverse().slice(0, -1);
+      await checkSnapshot(replacementIds, replacementDate);
+      expect((await invoke(running, { cursor: oldCursor })).status).toBe(400);
+      const newCursor = (await runningArchiveRepository.list(13)).nextCursor!;
+      expect(newCursor).toBe(cursor(replacementIds[12], replacementDate));
+      expect(await invoke(running, { limit: '1', cursor: newCursor })).toMatchObject({
+        status: 200, body: { data: [{ id: replacementIds[13] }] },
+      });
+      expect((await invoke(detail, { id: ids[0] })).status).toBe(404);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

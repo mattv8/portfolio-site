@@ -6,7 +6,8 @@ import { isRunningArchive } from '../../sync/archive-schema.ts';
 
 export class InvalidCursorError extends Error {}
 
-let cached: { path: string; mtimeMs: number; archive: RunningArchiveFile } | undefined;
+type ArchiveSnapshot = { archive: RunningArchiveFile; positions: Map<string, number> };
+let cached: ({ path: string; mtimeMs: number } & ArchiveSnapshot) | undefined;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
@@ -57,19 +58,21 @@ function archivePath(): string {
   return path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json');
 }
 
-async function loadArchive(): Promise<RunningArchiveFile> {
+async function loadArchive(): Promise<ArchiveSnapshot> {
   const resolvedPath = archivePath();
   const info = await stat(/*turbopackIgnore: true*/ resolvedPath);
-  if (cached?.path === resolvedPath && cached.mtimeMs === info.mtimeMs) return cached.archive;
+  if (cached?.path === resolvedPath && cached.mtimeMs === info.mtimeMs) return cached;
   const archive: unknown = JSON.parse(await readFile(/*turbopackIgnore: true*/ resolvedPath, 'utf8'));
   if (!isRunningArchive(archive)) {
     throw new Error('Invalid running archive');
   }
-  cached = { path: resolvedPath, mtimeMs: info.mtimeMs, archive: {
+  const projectedArchive: RunningArchiveFile = {
     lastCacheDate: archive.lastCacheDate, activities: archive.activities.map(projectActivity),
     ...(archive.schemaVersion !== undefined && { schemaVersion: archive.schemaVersion as number }),
-  } };
-  return cached.archive;
+  };
+  const positions = new Map(projectedArchive.activities.map((activity, index) => [activity.id, index]));
+  cached = { path: resolvedPath, mtimeMs: info.mtimeMs, archive: projectedArchive, positions };
+  return cached;
 }
 
 function decodeCursor(cursor: string): { afterId: string; lastCacheDate: string } {
@@ -86,9 +89,9 @@ function decodeCursor(cursor: string): { afterId: string; lastCacheDate: string 
 }
 
 export async function listActivitiesSnapshot(limit: number, cursor?: string): Promise<{ activities: RunningActivityListItem[]; nextCursor: string | null; lastCacheDate: string }> {
-  const { activities, lastCacheDate } = await loadArchive();
+  const { archive: { activities, lastCacheDate }, positions } = await loadArchive();
   const decoded = cursor === undefined ? undefined : decodeCursor(cursor);
-  const index = decoded === undefined ? -1 : activities.findIndex((item) => item.id === decoded.afterId);
+  const index = decoded === undefined ? -1 : positions.get(decoded.afterId) ?? -1;
   if (decoded && (decoded.lastCacheDate !== lastCacheDate || index === -1 || index === activities.length - 1)) throw new InvalidCursorError('Invalid cursor');
   const size = Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.floor(limit))) : DEFAULT_ACTIVITY_PAGE_SIZE;
   const page = activities.slice(index + 1, index + 1 + size).map(projectListItem);
@@ -102,13 +105,15 @@ export const runningArchiveRepository: RunningActivityRepository = {
     return { activities, nextCursor };
   },
   async get(id) {
-    return (await loadArchive()).activities.find((item) => item.id === id) ?? null;
+    const { archive, positions } = await loadArchive();
+    const index = positions.get(id);
+    return index === undefined ? null : archive.activities[index];
   },
 };
 
 export async function getArchiveHealth(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   try {
-    const archive = await loadArchive();
+    const { archive } = await loadArchive();
     return { ok: true, count: archive.activities.length };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Archive unavailable' };

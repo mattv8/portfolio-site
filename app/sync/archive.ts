@@ -90,25 +90,42 @@ export function mergeActivities({ existing, fetched, removableSince }: {
   const used = new Set<number>();
   const matches = new Map<number, number>();
   const fetchedIds = new Set(uniqueFetched.map((activity) => activity.id));
+  const existingById = new Map<string, number>();
+  existing.forEach((activity, index) => {
+    if (!existingById.has(activity.id)) existingById.set(activity.id, index);
+  });
   uniqueFetched.forEach((activity, fetchedIndex) => {
-    const index = existing.findIndex((item, i) => !used.has(i) && item.id === activity.id);
-    if (index >= 0) {
+    const index = existingById.get(activity.id);
+    if (index !== undefined) {
       used.add(index);
       matches.set(fetchedIndex, index);
     }
   });
+  const legacy = matches.size === uniqueFetched.length ? [] : existing.flatMap((item, index) => {
+    if (used.has(index) || item.id.startsWith('gh-')) return [];
+    const timestamp = Date.parse(item.timestamp);
+    return Number.isNaN(timestamp) ? [] : [{ index, timestamp }];
+  }).sort((a, b) => a.timestamp - b.timestamp || a.index - b.index);
   const pairs: { fetchedIndex: number; existingIndex: number; difference: number }[] = [];
   uniqueFetched.forEach((activity, fetchedIndex) => {
     if (matches.has(fetchedIndex)) return;
-    existing.forEach((item, existingIndex) => {
-      if (used.has(existingIndex) || item.id.startsWith('gh-')) return;
-      const difference = Math.abs(Date.parse(item.timestamp) - Date.parse(activity.timestamp));
-      if (difference <= MAX_MATCH_DIFFERENCE_MS) pairs.push({ fetchedIndex, existingIndex, difference });
-    });
+    const timestamp = Date.parse(activity.timestamp);
+    if (Number.isNaN(timestamp)) return;
+    let low = 0;
+    let high = legacy.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (legacy[middle].timestamp < timestamp - MAX_MATCH_DIFFERENCE_MS) low = middle + 1;
+      else high = middle;
+    }
+    for (let i = low; i < legacy.length && legacy[i].timestamp <= timestamp + MAX_MATCH_DIFFERENCE_MS; i++) {
+      pairs.push({ fetchedIndex, existingIndex: legacy[i].index, difference: Math.abs(legacy[i].timestamp - timestamp) });
+    }
   });
   pairs.sort((a, b) => a.difference - b.difference ||
     uniqueFetched[a.fetchedIndex].id.localeCompare(uniqueFetched[b.fetchedIndex].id) ||
-    existing[a.existingIndex].id.localeCompare(existing[b.existingIndex].id));
+    existing[a.existingIndex].id.localeCompare(existing[b.existingIndex].id) ||
+    a.fetchedIndex - b.fetchedIndex || a.existingIndex - b.existingIndex);
   for (const pair of pairs) {
     if (matches.has(pair.fetchedIndex) || used.has(pair.existingIndex)) continue;
     matches.set(pair.fetchedIndex, pair.existingIndex);
