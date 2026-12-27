@@ -176,7 +176,7 @@ export default function ModelViewer({ projectTitle, models, focusOnLoad, onShowP
           <span>Drag to rotate · Ctrl/⌘+scroll or pinch to zoom</span>
         </div>
       )}
-      <p className={styles.caption} aria-live="polite">{model.label} · 3D model, simplified</p>
+      <p className={styles.caption} aria-live="polite">{model.label}</p>
     </div>
   );
 }

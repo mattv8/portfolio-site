@@ -72,7 +72,7 @@ export const projects: EngineeringProject[] = [
   {
     slug: "optical-inspection",
     title: "Optical inspection",
-    summary: "Automated inspection of porous titanium parts. Full write-up.",
+    summary: "Automated inspection of porous titanium parts.",
     description:
       "I designed and built a fixture that inspects 3D-printed porous titanium with a camera.",
     page: "/engineering/optical-inspection",
@@ -103,13 +103,13 @@ export const projects: EngineeringProject[] = [
       },
       {
         src: "/assets/images/engineering/augment-detail.webp",
-        alt: "Close-up of the steel tool's cup end holding a purple and red augment, with the engraving hidden",
-        caption: "The cup end of the finished tool. The engraving is hidden.",
+        alt: "Close-up of the steel tool's cup end holding a purple and red augment",
+        caption: "The cup holds the augment in place as the clamp closes.",
       },
       {
         src: "/assets/images/engineering/augment-drawing.webp",
-        alt: "Simplified illustration of the augment assembly tool",
-        caption: "Side view from my assembly drawing, with the engraving removed",
+        alt: "Drawing of the clamp with the jaws open",
+        caption: "Side view from my assembly drawing",
       },
     ],
   },
@@ -137,7 +137,7 @@ export const projects: EngineeringProject[] = [
       {
         src: "/assets/images/engineering/porous-batch-tool.webp",
         alt: "Diagram of the batch tool: pick a folder, find the parts, skip finished ones, convert the rest",
-        caption: "Simplified diagram of the batch tool",
+        caption: "How the batch tool skips parts it's already converted",
       },
       {
         src: "/assets/images/engineering/porous-sample.webp",
@@ -160,7 +160,7 @@ export const projects: EngineeringProject[] = [
       {
         src: "/assets/images/engineering/garage-board.webp",
         alt: "Front view of the garage controller board design",
-        caption: "KiCad preview of the draft layout. The ESP32 footprint is visible without its 3D model.",
+        caption: "KiCad preview of the board layout",
       },
       {
         src: "/assets/images/engineering/garage-top.webp",
@@ -170,7 +170,7 @@ export const projects: EngineeringProject[] = [
       {
         src: "/assets/images/engineering/garage-outputs.webp",
         alt: "Diagram of ESP32 outputs connected to door, light and lock PhotoMOS relays",
-        caption: "Simplified relay output diagram",
+        caption: "Relay outputs for the door, light and lock buttons",
       },
     ],
     links: [{ label: "Trace case study", href: "/programming?project=trace" }],
