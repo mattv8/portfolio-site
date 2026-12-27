@@ -19,6 +19,7 @@ export default function EngineeringPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [squaredTop, setSquaredTop] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
+  const redirectedPage = useRef<string | null>(null);
 
   const measure = useCallback(() => {
     const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
@@ -26,10 +27,19 @@ export default function EngineeringPage() {
   }, []);
   useEffect(() => {
     if (!router.isReady) return;
-    const linked = projects.find((project) => project.slug === router.query.project && !project.page);
+    const linked = projects.find((project) => project.slug === router.query.project);
+    if (linked?.page) {
+      setSelectedId(null);
+      if (redirectedPage.current !== linked.page) {
+        redirectedPage.current = linked.page;
+        void router.replace(linked.page);
+      }
+      return;
+    }
+    redirectedPage.current = null;
     if (linked) measure();
     setSelectedId(linked?.slug ?? null);
-  }, [router.isReady, router.query.project, measure]);
+  }, [router, router.isReady, router.query.project, measure]);
   const syncUrl = useCallback((slug: string | null) => {
     void router.replace({ pathname: '/engineering', query: slug ? { project: slug } : {} }, undefined, { shallow: true, scroll: false });
   }, [router]);

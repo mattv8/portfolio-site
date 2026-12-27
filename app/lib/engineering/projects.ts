@@ -119,8 +119,8 @@ export const projects: EngineeringProject[] = [
     summary: "An instrument for sizing a knee replacement.",
     description:
       "After the surgeon cuts the femur and tibia to fit the implants, the space between the bones has to be set correctly (this is called gap balancing). A surgeon asked for an instrument that worked like another company's sizer but fit our knee system, so I designed this one to show both the implant size and the gap. I made two rounds of 3D-printed prototypes in 2017, and then a metal one.",
+    page: "/engineering/gap-balancing-sizer",
     images: sizerPhotos,
-    links: [{ label: "Read the sizer write-up", href: "/engineering/gap-balancing-sizer" }],
   },
   {
     slug: "porous-structure-tools",
