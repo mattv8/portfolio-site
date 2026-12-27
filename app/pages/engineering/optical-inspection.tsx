@@ -1,33 +1,8 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { PhotoFigure } from '@/components/engineering/PhotoFigure';
 import { OPTICAL_INSPECTION_HERO_PHOTO } from '@/lib/engineering/projects';
 import styles from '@/styles/OpticalInspection.module.css';
-
-type Photo = {
-  name: string;
-  alt: string;
-  width: number;
-  height: number;
-  caption: ReactNode;
-  hero?: boolean;
-};
-
-function PhotoFigure({ name, alt, width, height, caption, hero }: Photo) {
-  const [failed, setFailed] = useState(false);
-  const src = `/assets/images/engineering/${name}.webp`;
-
-  return <figure data-figure={name} className={styles.figure}>
-    <div className={styles.imageBox}>
-      {failed ? <p role="status">This image could not be loaded.</p> : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} width={width} height={height} loading={hero ? 'eager' : 'lazy'} onError={() => setFailed(true)} />
-      )}
-    </div>
-    <figcaption>{caption}</figcaption>
-    {!failed && <a href={src} target="_blank" rel="noreferrer">View full size</a>}
-  </figure>;
-}
 
 function InspectionDiagram() {
   return <svg data-diagram="inspection" className={styles.diagram} viewBox="0 0 400 390" role="img"
@@ -84,10 +59,14 @@ export default function OpticalInspectionPage() {
             </ul>
           </div>
           <p>I also wrote the software for the camera and the Arduino. <Link href="/programming/machine-vision">Read how the software works</Link></p>
+          <PhotoFigure name="inspection-drawing" width={1200} height={900}
+            alt="Simplified illustration of the optical inspection fixture"
+            caption="Simplified illustration of the fixture" />
         </section>
 
         <section id="oi-evolution">
           <h2>Prototypes</h2>
+          <p>The final enclosure started as an off-the-shelf housing that I modified for the fixture.</p>
           <ol id="optical-inspection-prototypes" role="list" className={styles.prototypes}>
             <li data-prototype-photo="inspection-cad"><PhotoFigure name="inspection-cad" width={765} height={540}
               alt="Hand holding a blue printed housing beside the same part in CAD"

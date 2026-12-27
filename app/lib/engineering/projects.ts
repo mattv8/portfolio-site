@@ -10,6 +10,33 @@ export const OPTICAL_INSPECTION_HERO_PHOTO = {
   caption: 'The finished fixture, November 2018',
 };
 
+export const sizerPhotos = [
+  {
+    src: "/assets/images/engineering/gap-balancing-sizer-side.webp",
+    width: 787, height: 669,
+    alt: "Side view of the blue Gap Balancing Sizer on a femoral bone model",
+    caption: "Sizer on the bone model, side view",
+  },
+  {
+    src: "/assets/images/engineering/gap-balancing-sizer-front.webp",
+    width: 660, height: 880,
+    alt: "Front view of the blue Gap Balancing Sizer on a femoral bone model",
+    caption: "Sizer on the bone model, front view",
+  },
+  {
+    src: "/assets/images/engineering/gap-balancing-sizer-prototype.webp",
+    width: 1200, height: 1600,
+    alt: "Hand holding the blue 3D-printed Gap Balancing Sizer prototype",
+    caption: "3D-printed prototype, May 2017",
+  },
+  {
+    src: "/assets/images/engineering/sizer-print.webp",
+    width: 1189, height: 1100,
+    alt: "Blue printed sizer standing on its base with the arm extended",
+    caption: "The prototype from the other side, May 2017",
+  },
+];
+
 export const projects: EngineeringProject[] = [
   {
     slug: "open-tally",
@@ -61,7 +88,7 @@ export const projects: EngineeringProject[] = [
     title: "Augment Assembly Tool",
     summary: "A hand clamp for assembling knee implants.",
     description:
-      "Augments are metal spacers that snap onto the tibial and femoral parts of a knee implant. We needed a way to install them for the second version of our knee system, so I modeled this tool on an existing tool for patella implants. It works like a clamp and applies even pressure until the augment snaps into place. I 3D printed the first one to check the design, and the final version is stainless steel.",
+      "Augments are metal spacers that snap onto the tibial and femoral parts of a knee implant. We needed a way to install them for the second version of our knee system, so I modeled this clamp on a tool we already had for patella implants. The cup holds the augment in place while the clamp applies even pressure. I 3D printed the first one in January 2017 to check the fit. By May we had a stainless steel version.",
     images: [
       {
         src: "/assets/images/engineering/augment-finished.webp",
@@ -78,6 +105,11 @@ export const projects: EngineeringProject[] = [
         alt: "Close-up of the steel tool's cup end holding a purple and red augment, with the engraving hidden",
         caption: "The cup end of the finished tool. The engraving is hidden.",
       },
+      {
+        src: "/assets/images/engineering/augment-drawing.webp",
+        alt: "Simplified illustration of the augment assembly tool",
+        caption: "Side view from my assembly drawing, with the engraving removed",
+      },
     ],
   },
   {
@@ -86,23 +118,8 @@ export const projects: EngineeringProject[] = [
     summary: "An instrument for sizing a knee replacement.",
     description:
       "After the surgeon cuts the femur and tibia to fit the implants, the space between the bones has to be set correctly (this is called gap balancing). A surgeon asked for an instrument that worked like another company's sizer but fit our knee system, so I designed this one to show both the implant size and the gap. I made two rounds of 3D-printed prototypes in 2017, and then a metal one.",
-    images: [
-      {
-        src: "/assets/images/engineering/gap-balancing-sizer-side.webp",
-        alt: "Side view of the blue Gap Balancing Sizer on a femoral bone model",
-        caption: "Sizer on the bone model, side view",
-      },
-      {
-        src: "/assets/images/engineering/gap-balancing-sizer-front.webp",
-        alt: "Front view of the blue Gap Balancing Sizer on a femoral bone model",
-        caption: "Sizer on the bone model, front view",
-      },
-      {
-        src: "/assets/images/engineering/gap-balancing-sizer-prototype.webp",
-        alt: "Hand holding the blue 3D-printed Gap Balancing Sizer prototype",
-        caption: "3D-printed prototype, May 2017",
-      },
-    ],
+    images: sizerPhotos,
+    links: [{ label: "Read the sizer write-up", href: "/engineering/gap-balancing-sizer" }],
   },
   {
     slug: "porous-structure-tools",
@@ -121,6 +138,15 @@ export const projects: EngineeringProject[] = [
         alt: "Diagram of the batch tool: pick a folder, find the parts, skip finished ones, convert the rest",
         caption: "Simplified diagram of the batch tool",
       },
+      {
+        src: "/assets/images/engineering/porous-sample.webp",
+        alt: "Hand holding a porous metal sample",
+        caption: "A porous metal sample",
+      },
+    ],
+    links: [
+      { label: "Optical inspection", href: "/engineering/optical-inspection" },
+      { label: "Machine vision software", href: "/programming/machine-vision" },
     ],
   },
   {
