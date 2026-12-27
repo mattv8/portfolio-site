@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import ModelViewer from '@/components/engineering/ModelViewer';
+import { createModelScene } from '@/components/engineering/modelScene';
 
 jest.mock('three', () => {
   class Vector3 { x = 0; y = 0; z = 0; set(x: number, y: number, z: number) { Object.assign(this, { x, y, z }); return this; } copy(vector: Vector3) { return this.set(vector.x, vector.y, vector.z); } }
@@ -17,9 +18,14 @@ jest.mock('three', () => {
 });
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   scenes: [],
+  pending: null,
   GLTFLoader: class {
     load(src: string, onLoad: (value: unknown) => void, _progress?: unknown, onError?: () => void) {
       if (src === '/broken.glb') { onError?.(); return; }
+      if (src === '/pending.glb') {
+        jest.requireMock('three/examples/jsm/loaders/GLTFLoader.js').pending = onLoad;
+        return;
+      }
       const THREE = jest.requireMock('three');
       const scene = new THREE.Group();
       for (const name of ['Top', 'Bottom']) {
@@ -138,6 +144,65 @@ test('does not move focus back to the canvas when changing variants', () => {
   expect(variant).toHaveFocus();
 });
 
+test('ArrowRight is consumed while loading and rotates the camera when ready', () => {
+  const pending = render(<ModelViewer projectTitle="Example" models={[{ label: 'Pending', src: '/pending.glb' }]} focusOnLoad={false} onShowPhotos={() => {}} />);
+  const pendingRenderer = jest.mocked(jest.requireMock('three').WebGLRenderer).mock.results.at(-1)?.value;
+  const pendingEvent = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+  const parentKeyDown = jest.fn();
+  document.addEventListener('keydown', parentKeyDown);
+  screen.getByRole('application').dispatchEvent(pendingEvent);
+  document.removeEventListener('keydown', parentKeyDown);
+  expect(pendingEvent.defaultPrevented).toBe(true);
+  expect(parentKeyDown).not.toHaveBeenCalled();
+  expect(pendingRenderer.render).not.toHaveBeenCalled();
+  pending.unmount();
+
+  render(<ModelViewer projectTitle="Example" models={models} focusOnLoad={false} onShowPhotos={() => {}} />);
+  const renderer = jest.mocked(jest.requireMock('three').WebGLRenderer).mock.results.at(-1)?.value;
+  const camera = renderer.render.mock.calls.at(-1)[1];
+  const initialX = camera.position.x;
+  const count = renderer.render.mock.calls.length;
+  const readyEvent = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+  screen.getByRole('application').dispatchEvent(readyEvent);
+  expect(readyEvent.defaultPrevented).toBe(true);
+  expect(camera.position.x).toBeGreaterThan(initialX);
+  expect(renderer.render).toHaveBeenCalledTimes(count + 1);
+});
+
+test('a model arriving after disposal releases its meshes without drawing or becoming ready', () => {
+  const onReady = jest.fn();
+  const onError = jest.fn();
+  const dispose = createModelScene({
+    canvas: document.createElement('canvas'),
+    model: { label: 'Pending', src: '/pending.glb' },
+    onReady,
+    onError,
+  });
+  const renderer = jest.mocked(jest.requireMock('three').WebGLRenderer).mock.results.at(-1)?.value;
+  const complete = jest.requireMock('three/examples/jsm/loaders/GLTFLoader.js').pending;
+  dispose();
+  const THREE = jest.requireMock('three');
+  const scene = new THREE.Group();
+  const mesh = new THREE.Mesh();
+  const secondMesh = new THREE.Mesh();
+  secondMesh.material = [{ dispose: jest.fn() }, { dispose: jest.fn() }];
+  const geometryDispose = jest.spyOn(mesh.geometry, 'dispose');
+  const materialDispose = jest.spyOn(mesh.material, 'dispose');
+  const secondGeometryDispose = jest.spyOn(secondMesh.geometry, 'dispose');
+  scene.add(mesh);
+  scene.add(secondMesh);
+  complete({ scene });
+  expect(renderer.dispose).toHaveBeenCalledTimes(1);
+  expect(geometryDispose).toHaveBeenCalledTimes(1);
+  expect(materialDispose).toHaveBeenCalledTimes(1);
+  expect(secondGeometryDispose).toHaveBeenCalledTimes(1);
+  expect(secondMesh.material[0].dispose).toHaveBeenCalledTimes(1);
+  expect(secondMesh.material[1].dispose).toHaveBeenCalledTimes(1);
+  expect(renderer.render).not.toHaveBeenCalled();
+  expect(onReady).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+});
+
 test('resizes and refits the model when the canvas aspect ratio changes', () => {
   render(<ModelViewer projectTitle="Example" models={models} focusOnLoad={false} onShowPhotos={() => {}} />);
   const canvas = screen.getByRole('application');
@@ -151,17 +216,48 @@ test('resizes and refits the model when the canvas aspect ratio changes', () => 
   expect(Math.hypot(camera.position.x, camera.position.y, camera.position.z)).toBeGreaterThan(originalDistance);
 });
 
-test('pinch zoom prevents the browser gesture and renders the model', () => {
+test('a combined pinch and rotation draws zoom before rotation', () => {
   render(<ModelViewer projectTitle="Example" models={models} focusOnLoad={false} onShowPhotos={() => {}} />);
   const canvas = screen.getByRole('application');
   const renderer = jest.mocked(jest.requireMock('three').WebGLRenderer).mock.results.at(-1)?.value;
+  const camera = renderer.render.mock.calls.at(-1)[1];
+  const initialDistance = Math.hypot(camera.position.x, camera.position.y, camera.position.z);
+  const positions: { x: number; y: number; z: number }[] = [];
+  renderer.render.mockImplementation((_scene: unknown, currentCamera: typeof camera) => {
+    positions.push({ ...currentCamera.position });
+  });
   fireEvent.touchStart(canvas, { touches: [{ clientX: 0, clientY: 0 }, { clientX: 100, clientY: 0 }] });
   const count = renderer.render.mock.calls.length;
   const event = new Event('touchmove', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'touches', { value: [{ clientX: 0, clientY: 0 }, { clientX: 150, clientY: 0 }] });
+  Object.defineProperty(event, 'touches', { value: [{ clientX: 10, clientY: 20 }, { clientX: 130, clientY: 20 }] });
   canvas.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  expect(renderer.render.mock.calls.length).toBeGreaterThan(count);
+  expect(camera.position.x).toBeCloseTo(initialDistance * 5 / 6 * Math.cos(0.55) * Math.sin(Math.PI / 4 - 0.2));
+  expect(camera.position.y).toBeCloseTo(initialDistance * 5 / 6 * Math.sin(0.55));
+  expect(camera.position.z).toBeCloseTo(initialDistance * 5 / 6 * Math.cos(0.55) * Math.cos(Math.PI / 4 - 0.2));
+  expect(renderer.render).toHaveBeenCalledTimes(count + 2);
+  expect(positions[0].x).toBeCloseTo(initialDistance * 5 / 6 * Math.cos(0.35) * Math.sin(Math.PI / 4));
+  expect(positions[0].y).toBeCloseTo(initialDistance * 5 / 6 * Math.sin(0.35));
+  expect(positions[1].x).toBeCloseTo(camera.position.x);
+  expect(positions[1].y).toBeCloseTo(camera.position.y);
+  expect(positions[1].z).toBeCloseTo(camera.position.z);
+});
+
+test('a two-finger move from zero distance rotates without zooming', () => {
+  render(<ModelViewer projectTitle="Example" models={models} focusOnLoad={false} onShowPhotos={() => {}} />);
+  const canvas = screen.getByRole('application');
+  const renderer = jest.mocked(jest.requireMock('three').WebGLRenderer).mock.results.at(-1)?.value;
+  const camera = renderer.render.mock.calls.at(-1)[1];
+  const initialDistance = Math.hypot(camera.position.x, camera.position.y, camera.position.z);
+  fireEvent.touchStart(canvas, { touches: [{ clientX: 0, clientY: 0 }, { clientX: 0, clientY: 0 }] });
+  const count = renderer.render.mock.calls.length;
+  const event = new Event('touchmove', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'touches', { value: [{ clientX: 10, clientY: 20 }, { clientX: 30, clientY: 20 }] });
+  canvas.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(Math.hypot(camera.position.x, camera.position.y, camera.position.z)).toBeCloseTo(initialDistance);
+  expect(camera.position.y).toBeCloseTo(initialDistance * Math.sin(0.55));
+  expect(renderer.render).toHaveBeenCalledTimes(count + 1);
 });
 
 test('hides separation when explode is not requested', () => {
