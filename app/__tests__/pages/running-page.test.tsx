@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'fs';
 import RunningPage from '@/pages/running';
 import type { RunningActivityDetail } from '@/types/running';
@@ -21,12 +21,12 @@ jest.mock('@/components/hex/HexGrid', () => ({
   },
 }));
 jest.mock('@/components/hex/HexTile', () => ({
-  HexTile: ({ id, title, backContent, backgroundColor, isSquared, squaredContent, onActivate, loadState, squaredDimensions, squaredBackgroundColor }: {
+  HexTile: ({ id, title, backContent, backgroundColor, isSquared, isInertBackground, squaredContent, onActivate, loadState, squaredDimensions, squaredBackgroundColor }: {
     id: string; title: React.ReactNode; backContent: React.ReactNode; backgroundColor: string;
-    isSquared: boolean; squaredContent: React.ReactNode; onActivate: () => void; loadState: string;
+    isSquared: boolean; isInertBackground: boolean; squaredContent: React.ReactNode; onActivate: () => void; loadState: string;
     squaredDimensions: object; squaredBackgroundColor: string;
   }) => <div id={id} data-testid={id} data-color={backgroundColor} data-state={loadState}
-    data-squared-dimensions={JSON.stringify(squaredDimensions)} data-squared-bg={squaredBackgroundColor}>
+    data-squared-dimensions={JSON.stringify(squaredDimensions)} data-squared-bg={squaredBackgroundColor} data-inert={String(isInertBackground)}>
     {isSquared ? squaredContent : <button onClick={onActivate}>{title}{backContent}</button>}
   </div>,
 }));
@@ -271,6 +271,106 @@ test('load more 400 drops the stale cursor and reloads page one', async () => {
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   const pageOneCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/running?limit=18');
   expect(pageOneCalls).toHaveLength(2);
+});
+
+test.each(['removed', 'surviving', 'failed'] as const)('selection during a stale cursor restart: %s', async (outcome) => {
+  let releaseCursor!: (value: Response) => void;
+  let pageCalls = 0;
+  const oldRevision = '2026-01-01T00:00:00Z';
+  const newRevision = '2026-02-01T00:00:00Z';
+  const oldDetail = activity('a', { chartData });
+  const newSummary = activity('a', { activityName: 'Revised run', distance: 7,
+    summary: { ...activity('a').summary, distanceMiles: 7 } });
+  const fetchMock = jest.spyOn(global, 'fetch').mockImplementation((input) => {
+    const url = String(input);
+    if (url === '/api/running?limit=18') {
+      pageCalls++;
+      if (pageCalls === 1) return Promise.resolve(response({ data: [activity('a'), activity('b')], hasMore: true, nextCursor: 'stale', lastCacheDate: oldRevision }) as Response);
+      if (outcome === 'failed') return Promise.reject(new Error('offline'));
+      const ids = outcome === 'removed' ? ['b', 'c'] : ['a', 'c'];
+      return Promise.resolve(response({ data: ids.map(id => id === 'a' ? newSummary : activity(id)), hasMore: false, nextCursor: null, lastCacheDate: newRevision }) as Response);
+    }
+    if (url.includes('cursor=stale')) return new Promise(resolve => { releaseCursor = resolve; });
+    if (url === '/api/running/a') return Promise.resolve(response({ success: true, data: oldDetail }) as Response);
+    return new Promise<Response>(() => {});
+  });
+  render(<RunningPage />);
+  await screen.findByTestId('activity-b');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/running/a', expect.anything()));
+  await waitFor(() => expect(screen.getByTestId('activity-a')).toHaveAttribute('data-state', 'idle'));
+  fireEvent.click(screen.getByRole('button', { name: 'Load More Activities' }));
+  fireEvent.click(within(screen.getByTestId('activity-a')).getByRole('button'));
+  expect(document.querySelector('#activity-details')).toBeInTheDocument();
+  await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  await act(async () => releaseCursor({ ok: false, status: 400 } as Response));
+  await waitFor(() => expect(pageCalls).toBe(2));
+  if (outcome === 'failed') {
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load activities');
+    expect(screen.getByTestId('activity-a')).toContainElement(document.querySelector('#activity-details'));
+    expect(screen.getByTestId('activity-b')).toBeInTheDocument();
+    expect(document.querySelector('#running-cache-info')).toHaveTextContent(new Date(oldRevision).toLocaleString());
+    const loadMore = screen.getByRole('button', { name: 'Load More Activities' });
+    expect(loadMore).toBeEnabled();
+    const callsBeforeClick = fetchMock.mock.calls.length;
+    fireEvent.click(loadMore);
+    expect(fetchMock).toHaveBeenCalledTimes(callsBeforeClick);
+  } else {
+    await screen.findByTestId('activity-c');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(Boolean(document.querySelector('#activity-details'))).toBe(outcome === 'surviving');
+    expect(Array.from(document.querySelector('#running-grid')!.children, node => node.id))
+      .toEqual(outcome === 'removed' ? ['activity-b', 'activity-c'] : ['activity-a', 'activity-c']);
+    expect(document.querySelector('#running-cache-info')).toHaveTextContent(new Date(newRevision).toLocaleString());
+    if (outcome === 'removed') {
+      expect(screen.getByTestId('activity-b')).toHaveAttribute('data-inert', 'true');
+      expect(screen.getByTestId('activity-c')).toHaveAttribute('data-inert', 'true');
+    } else {
+      expect(document.querySelector('#activity-details [data-summary-card="distance"]')).toHaveTextContent('3 mi');
+      expect(chart.mock.calls[0][1].data.datasets[0].data).toEqual(chartData.heartRate);
+      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      expect(screen.getByTestId('activity-a')).toHaveTextContent('Revised run');
+      expect(screen.getByTestId('activity-a')).toHaveTextContent('Distance: 7 mi');
+      expect(fetchMock.mock.calls.filter(([url]) => url === '/api/running/a')).toHaveLength(1);
+    }
+  }
+  expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('cursor=stale'))).toHaveLength(1);
+});
+
+test('foreground failure remains visible after a queued warm succeeds', async () => {
+  const warmResolvers = new Map<string, (value: Response) => void>();
+  const starts: string[] = [];
+  let targetCalls = 0;
+  jest.spyOn(global, 'fetch').mockImplementation((input) => {
+    const url = String(input);
+    if (url.includes('?limit=18')) return Promise.resolve(response({
+      data: ['a', 'b', 'c', 'd'].map(id => activity(id)), hasMore: false, nextCursor: null,
+    }) as Response);
+    const id = url.split('/').pop()!;
+    starts.push(id);
+    if (id === 'd' && ++targetCalls === 1) return Promise.reject(new Error('offline'));
+    return new Promise(resolve => warmResolvers.set(id, resolve));
+  });
+  render(<RunningPage />);
+  await screen.findByTestId('activity-d');
+  await waitFor(() => expect(starts).toEqual(['a', 'b', 'c']));
+  fireEvent.click(within(screen.getByTestId('activity-d')).getByRole('button'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load activity data');
+  expect(starts).toEqual(['a', 'b', 'c', 'd']);
+  await act(async () => warmResolvers.get('a')!(response({ success: true, data: activity('a') }) as Response));
+  await waitFor(() => expect(targetCalls).toBe(2));
+  await act(async () => warmResolvers.get('d')!(response({ success: true, data: activity('d', { chartData }) }) as Response));
+  await waitFor(() => expect(screen.getByTestId('activity-d')).toHaveAttribute('data-state', 'idle'));
+  expect(chart).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Failed to load activity data');
+  expect(screen.getByTestId('activity-d')).toContainElement(document.querySelector('#activity-details'));
+  expect(starts).toEqual(['a', 'b', 'c', 'd', 'd']);
+  fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+  fireEvent.click(within(screen.getByTestId('activity-d')).getByRole('button'));
+  await waitFor(() => expect(chart).toHaveBeenCalledTimes(3));
+  expect(chart.mock.calls[0][1].data.datasets[0].data).toEqual(chartData.heartRate);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(targetCalls).toBe(2);
+  expect(starts).toEqual(['a', 'b', 'c', 'd', 'd']);
 });
 
 test('initial failure exposes a retry', async () => {

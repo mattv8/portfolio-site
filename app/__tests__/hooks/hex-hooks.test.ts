@@ -211,6 +211,30 @@ test('caps concurrent fetches and aborts on unmount', async () => {
   expect(signals[2].aborted).toBe(true);
 });
 
+test('three held shards start in order at 80ms intervals before the queued fourth', async () => {
+  const starts: Array<[string, number]> = [];
+  const resolvers = new Map<string, (value: string) => void>();
+  const fetcher = jest.fn((id: string) => {
+    starts.push([id, Date.now()]);
+    return new Promise<string>(resolve => resolvers.set(id, resolve));
+  });
+  const { result } = renderHook(() => useShardedFetch({
+    ids: ['a', 'b', 'c', 'd'], fetcher, maxConcurrency: 3, staggerMs: 80,
+  }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(160); });
+  expect(starts.map(([id]) => id)).toEqual(['a', 'b', 'c']);
+  expect(starts[1][1] - starts[0][1]).toBe(80);
+  expect(starts[2][1] - starts[1][1]).toBe(80);
+  await act(async () => { await jest.advanceTimersByTimeAsync(161); });
+  expect(starts.map(([id]) => id)).toEqual(['a', 'b', 'c']);
+  expect(result.current.states.d.status).toBe('idle');
+  await act(async () => { resolvers.get('a')!('a'); await jest.advanceTimersByTimeAsync(1); });
+  expect(starts.map(([id]) => id)).toEqual(['a', 'b', 'c', 'd']);
+  expect(starts[3][1] - starts[2][1]).toBeGreaterThanOrEqual(80);
+  expect(result.current.states.a).toEqual({ status: 'loaded', data: 'a' });
+  expect(result.current.states.d.status).toBe('loading');
+});
+
 test('retries only the failed id', async () => {
   let attempts = 0;
   const fetcher = jest.fn((id: string): Promise<string> => {
