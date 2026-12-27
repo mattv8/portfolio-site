@@ -37,38 +37,42 @@ export const sizerPhotos = [
   },
 ];
 
+export const wiredTally: EngineeringProject = {
+  slug: "open-tally",
+  title: "Wired lights",
+  summary: "Camera tally lights for the FanX livestreams.",
+  description: "I wired four lights together so the cameras could share one USB connection.",
+  images: [
+    { src: "/assets/images/engineering/tally-wired.webp", alt: "Four wired tally lights on a desk, one red and one green", caption: "Testing all four lights together in July 2020." },
+    { src: "/assets/images/engineering/tally-controller.webp", alt: "Gray Arduino enclosure with a USB cable at one end and an audio cable at the other", caption: "The Arduino plugs into the computer on one end and the first light on the other." },
+    { src: "/assets/images/engineering/tally-obs.webp", alt: "Camera 1 live and camera 4 in preview in OBS, with the matching lights below the screen", caption: "Camera 1 is live and camera 4 is in preview." },
+  ],
+  models: [
+    { label: "Camera light", src: "/assets/models/tally-light.glb", explode: true },
+    { label: "Arduino enclosure", src: "/assets/models/tally-controller.glb", explode: true },
+  ],
+  links: [
+    { label: "How the C# app works", href: "/programming?project=open-tally" },
+    { label: "USB firmware and CAD", href: "https://github.com/mattv8/open-tally-usb-client" },
+  ],
+};
+
+export const wirelessTally: EngineeringProject = {
+  slug: "open-tally-wireless",
+  title: "Wireless prototype",
+  summary: "A Wi-Fi tally light for TallyArbiter.",
+  description: "I designed a board with an LED at each corner.",
+  images: [
+    { src: "/assets/images/engineering/tally-board.webp", alt: "USB cable connected to the wireless prototype board with an LED at each corner", caption: "Testing the wireless board on USB power." },
+    { src: "/assets/images/engineering/tally-meter.webp", alt: "Multimeter probes touching the wireless board while a green LED is lit", caption: "Checking the voltage with the battery connected." },
+    { src: "/assets/images/engineering/tally-red.webp", alt: "Red LED lit on the wireless prototype board", caption: "Testing the red LED." },
+  ],
+  models: [{ label: "Wireless prototype housing", src: "/assets/models/tally.glb", explode: true }],
+  links: [{ label: "Wi-Fi client", href: "https://github.com/mattv8/open-tally-wifi-client" }],
+};
+
 export const projects: EngineeringProject[] = [
-  {
-    slug: "open-tally",
-    title: "OpenTally",
-    summary: "Camera on-air cues for live production.",
-    description:
-      "I built OpenTally around 2020 for the FanX livestreams, so presenters could tell which camera was live (tally lights are the red lights on top of each camera). The systems you could buy were all expensive at the time, so I wrote my own C# app and designed the wired lights and their C++ firmware. It works with TallyArbiter, an open-source project by Joseph Adams that I also contributed to. I started a wireless version on a custom board, but I ran out of time and money before I finished it. Cheaper systems have come out since, but I'd still like to do more with TallyArbiter.",
-    images: [
-      {
-        src: "/assets/images/engineering/tally-board.webp",
-        alt: "USB cable connected to a square board with an LED at each corner",
-        caption: "Bench test with USB power",
-      },
-      {
-        src: "/assets/images/engineering/tally-meter.webp",
-        alt: "Multimeter probes touching the board while a green LED is lit",
-        caption: "Testing the tally hardware",
-      },
-      {
-        src: "/assets/images/engineering/tally-red.webp",
-        alt: "OpenTally light illuminated red",
-        caption: "Testing the red on-air signal",
-      },
-    ],
-    models: [{ label: "Wireless prototype housing", src: "/assets/models/tally.glb", explode: true }],
-    links: [
-      { label: "OpenTally repository", href: "https://github.com/mattv8/open-tally" },
-      { label: "Wi-Fi client", href: "https://github.com/mattv8/open-tally-wifi-client" },
-      { label: "USB client", href: "https://github.com/mattv8/open-tally-usb-client" },
-      { label: "Watch the video", href: "https://www.youtube.com/watch?v=zPsItWoxoUQ" },
-    ],
-  },
+  { ...wiredTally, title: "OpenTally", page: "/engineering/open-tally" },
   {
     slug: "optical-inspection",
     title: "Optical inspection",

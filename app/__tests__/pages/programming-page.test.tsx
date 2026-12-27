@@ -30,7 +30,7 @@ beforeEach(() => { router.isReady = true; router.query = {}; router.replace.mock
 test('renders projects in order and opens with a shallow URL', () => {
   render(<ProgrammingPage />);
   expect([...document.querySelector('#programming-grid')!.children].map((element) => element.id))
-    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal', 'project-inspection-software', 'project-trace']);
+    .toEqual(['project-ragtime', 'project-peppy', 'project-rescue-mission', 'project-textaurant', 'project-openchamber', 'project-post-portal', 'project-open-tally', 'project-inspection-software', 'project-trace']);
   fireEvent.click(screen.getByTitle(/RAGtime:/));
   expect(screen.getByRole('dialog', { name: 'RAGtime' })).toBeInTheDocument();
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/programming', query: { project: 'ragtime' } }, undefined, { shallow: true, scroll: false });
@@ -88,6 +88,12 @@ test('project links distinguish internal navigation from external links', () => 
     expect(link).not.toHaveAttribute('target');
     expect(link.querySelector('svg')).toBeNull();
   }
+  router.query = { project: 'open-tally' };
+  rerender(<ProgrammingPage />);
+  const hardware = screen.getByRole('link', { name: 'How I built the lights' });
+  expect(hardware).toHaveAttribute('href', '/engineering/open-tally');
+  expect(hardware).not.toHaveAttribute('target');
+  expect(screen.getByRole('link', { name: /Source.*opens in new tab/ })).toHaveAttribute('href', 'https://github.com/mattv8/open-tally');
   router.query = { project: 'trace' };
   rerender(<ProgrammingPage />);
   const internal = screen.getByRole('link', { name: 'Garage door controller' });
