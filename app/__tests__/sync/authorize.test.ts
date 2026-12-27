@@ -77,8 +77,9 @@ it.each(['success', 'denied', 'missing-scope', 'missing-refresh', 'unlinked', 'b
         const mismatch = await fetch(redirect + '/?code=bad&state=bad');
         const query = new URLSearchParams({ state, [scenario === 'denied' ? 'error' : 'code']: 'test' });
         const callback = await fetch(redirect + '/?' + query);
+        const callbackText = await callback.text();
         const error = await result;
-        process.stdout.write(JSON.stringify({ malformed, favicon: favicon.status, mismatch: mismatch.status, callback: callback.status, error, logs }));
+        process.stdout.write(JSON.stringify({ malformed, favicon: favicon.status, mismatch: mismatch.status, callback: callback.status, callbackText, error, logs }));
       `;
       const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, clientPath, output, scenario], {
         encoding: 'utf8', timeout: 10000,
@@ -89,6 +90,10 @@ it.each(['success', 'denied', 'missing-scope', 'missing-refresh', 'unlinked', 'b
       expect(result.favicon).toBe(404);
       expect(result.mismatch).toBe(400);
       expect(result.callback).toBe(scenario === 'denied' ? 400 : 200);
+      if (scenario === 'missing-scope' || scenario === 'unlinked') {
+        expect(result.callbackText).toMatch(/authorization complete/i);
+        expect(result.error).not.toBe('');
+      }
       expect(JSON.stringify(result.logs)).not.toContain('fake-client-secret');
       expect(JSON.stringify(result.logs)).not.toContain('fake-refresh-token');
       expect(JSON.stringify(result.logs)).not.toContain('fake-access-token');

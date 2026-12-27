@@ -50,6 +50,21 @@ test('preserves pace when a heart-rate-only refresh arrives', () => {
   expect(result[0].chartData).toEqual({ ...chart, pace });
 });
 
+test.each([0, 30])('retains stored pace with a %i second start shift and missing fetched pace', (shift) => {
+  const base = activity('gh-1', '2026-01-01T00:00:00Z');
+  const pace = { labels: ['0:00', '1:00'], paceMinPerMile: [10, null] };
+  const old = { labels: ['old'], heartRate: [120], spo2: [null], temperature: [null], pace };
+  const refreshed = { labels: ['new'], heartRate: [140], spo2: [null], temperature: [null] };
+  const timestamp = new Date(Date.parse(base.timestamp) + shift * 1000).toISOString();
+  const result = mergeActivities({
+    existing: [{ ...base, chartData: old }],
+    fetched: [{ ...base, timestamp, chartData: refreshed }],
+    removableSince: null,
+  });
+  expect(result[0].timestamp).toBe(timestamp);
+  expect(result[0].chartData).toEqual({ ...refreshed, pace });
+});
+
 test('preserves stored spo2 and temperature when a heart-rate-only refresh has matching labels', () => {
   const base = activity('gh-1', '2026-01-01T00:00:00Z');
   const old = { labels: ['0:00'], elapsedLabels: ['0:00'], heartRate: [120], spo2: [97], temperature: [36.5] };

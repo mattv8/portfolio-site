@@ -70,6 +70,27 @@ test('renders live tiles before availability and inserts it silently', async () 
   expect(await screen.findByText(/Availability: 98.76%/)).toBeInTheDocument();
 });
 
+test('shows zero availability while a missing host has no availability entry', async () => {
+  global.fetch = jest.fn((url) => url === '/api/servers'
+    ? Promise.resolve(response({ servers }))
+    : url === '/api/servers/availability'
+      ? Promise.resolve(response({ alpha: { host: 'alpha', availability: 0 } }))
+      : new Promise(() => {})) as jest.Mock;
+  render(<ServerPage />);
+  expect(await screen.findByText(/Availability: 0.00%/)).toBeInTheDocument();
+  expect(screen.getByTestId('server-beta')).not.toHaveTextContent('Availability:');
+  fireEvent.click(screen.getByRole('button', { name: /beta/ }));
+  expect(document.querySelector('[data-summary-item="Availability"]')).toHaveTextContent('N/A');
+});
+
+test('characterizes a sparse availability lookup for a hostname inherited from Object', async () => {
+  global.fetch = jest.fn((url) => url === '/api/servers'
+    ? Promise.resolve(response({ servers: [{ ...servers[0], host: 'constructor' }] }))
+    : Promise.resolve(response({}))) as jest.Mock;
+  render(<ServerPage />);
+  expect(await screen.findByText(/Availability: NaN%/)).toBeInTheDocument();
+});
+
 test('squares a server with a pending availability spinner', async () => {
   global.fetch = jest.fn((url) => url === '/api/servers' ? Promise.resolve(response({ servers })) : new Promise(() => {})) as jest.Mock;
   render(<ServerPage />);
@@ -98,8 +119,14 @@ test('destroys all charts and aborts the chart request on unmount', async () => 
   (['cpu', 'mempercent', 'diskpercent'] as const).forEach((key, index) => {
     const [canvas, config] = chart.mock.calls[index];
     expect(canvas.id).toBe(`dash-chart-${key}`);
+    expect(canvas).toBeInstanceOf(HTMLCanvasElement);
     expect(canvas.parentElement).toHaveAttribute('data-server-chart', key);
+    expect(config.type).toBe('line');
+    expect(config.options.responsive).toBe(true);
     expect(config.options.maintainAspectRatio).toBe(false);
+    expect(config.options.plugins.legend.display).toBe(false);
+    expect(config.options.plugins.title).toEqual({ display: true, text: key.charAt(0).toUpperCase() + key.slice(1) });
+    expect(config.options.interaction).toEqual({ intersect: false, mode: 'index' });
     expect(config.data.labels).toEqual(['2000-01-01 10:00:00 AM', '2000-01-02 03:30:45 PM']);
     expect(config.data.datasets).toEqual([expect.objectContaining({ label: key, data: data[key].map((point) => point.value) })]);
     const expected = key === 'cpu' ? '12' : key === 'mempercent' ? '21.00%' : '67.00%';
