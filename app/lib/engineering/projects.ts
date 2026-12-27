@@ -72,7 +72,7 @@ export const projects: EngineeringProject[] = [
   {
     slug: "optical-inspection",
     title: "Optical inspection",
-    summary: "Automated inspection of porous titanium parts. Full write-up.",
+    summary: "Automated inspection of porous titanium parts.",
     description:
       "I designed and built a fixture that inspects 3D-printed porous titanium with a camera.",
     page: "/engineering/optical-inspection",
@@ -103,13 +103,13 @@ export const projects: EngineeringProject[] = [
       },
       {
         src: "/assets/images/engineering/augment-detail.webp",
-        alt: "Close-up of the steel tool's cup end holding a purple and red augment, with the engraving hidden",
-        caption: "The cup end of the finished tool. The engraving is hidden.",
+        alt: "Close-up of the steel tool's cup end holding a purple and red augment",
+        caption: "The cup holds the augment in place as the clamp closes.",
       },
       {
         src: "/assets/images/engineering/augment-drawing.webp",
-        alt: "Simplified illustration of the augment assembly tool",
-        caption: "Side view from my assembly drawing, with the engraving removed",
+        alt: "Drawing of the clamp with the jaws open",
+        caption: "Side view from my assembly drawing",
       },
     ],
   },
@@ -119,8 +119,8 @@ export const projects: EngineeringProject[] = [
     summary: "An instrument for sizing a knee replacement.",
     description:
       "After the surgeon cuts the femur and tibia to fit the implants, the space between the bones has to be set correctly (this is called gap balancing). A surgeon asked for an instrument that worked like another company's sizer but fit our knee system, so I designed this one to show both the implant size and the gap. I made two rounds of 3D-printed prototypes in 2017, and then a metal one.",
+    page: "/engineering/gap-balancing-sizer",
     images: sizerPhotos,
-    links: [{ label: "Read the sizer write-up", href: "/engineering/gap-balancing-sizer" }],
   },
   {
     slug: "porous-structure-tools",
@@ -137,7 +137,7 @@ export const projects: EngineeringProject[] = [
       {
         src: "/assets/images/engineering/porous-batch-tool.webp",
         alt: "Diagram of the batch tool: pick a folder, find the parts, skip finished ones, convert the rest",
-        caption: "Simplified diagram of the batch tool",
+        caption: "How the batch tool skips parts it's already converted",
       },
       {
         src: "/assets/images/engineering/porous-sample.webp",
@@ -160,7 +160,7 @@ export const projects: EngineeringProject[] = [
       {
         src: "/assets/images/engineering/garage-board.webp",
         alt: "Front view of the garage controller board design",
-        caption: "KiCad preview of the draft layout. The ESP32 footprint is visible without its 3D model.",
+        caption: "KiCad preview of the board layout",
       },
       {
         src: "/assets/images/engineering/garage-top.webp",
@@ -170,7 +170,7 @@ export const projects: EngineeringProject[] = [
       {
         src: "/assets/images/engineering/garage-outputs.webp",
         alt: "Diagram of ESP32 outputs connected to door, light and lock PhotoMOS relays",
-        caption: "Simplified relay output diagram",
+        caption: "Relay outputs for the door, light and lock buttons",
       },
     ],
     links: [{ label: "Trace case study", href: "/programming?project=trace" }],
@@ -198,6 +198,9 @@ export const projects: EngineeringProject[] = [
     summary: "An Arduino controller and housing for a treadmill.",
     description: "I wanted to control the treadmill with three buttons (faster, slower and stop), so I wrote an Arduino sketch to read the buttons and send a speed signal to the motor controller. Holding a button down changes the speed in bigger steps. I designed the enclosure in two pieces so the buttons and display mount in the lid.",
     images: [
+      { src: "/assets/images/engineering/treadmill-finished.webp", alt: "Finished black treadmill controller with a four-digit display above red, yellow and turquoise buttons", caption: "The finished controller in its 3D-printed case" },
+      { src: "/assets/images/engineering/treadmill-inside.webp", alt: "Open case showing the switches, display and controller board wired together", caption: "I fit all the electronics in the lid." },
+      { src: "/assets/images/engineering/treadmill-wiring.webp", alt: "Close-up of the white breadboard and jumper wires beside the display", caption: "The breadboard and resistors inside the case" },
       { src: "/assets/images/engineering/treadmill-buttons.webp", alt: "Three colored buttons and a display laid out on a table", caption: "Buttons and display" },
       { src: "/assets/images/engineering/treadmill-bench.webp", alt: "Working display connected to a breadboard", caption: "Display on the breadboard" },
     ],
@@ -212,6 +215,7 @@ export const projects: EngineeringProject[] = [
       { src: "/assets/images/engineering/sony-handshake.webp", alt: "Oscilloscope capture of a Sony Multi-Terminal handshake", caption: "Sony Multi-Terminal handshake on the scope" },
       { src: "/assets/images/engineering/sony-startup.webp", alt: "Oscilloscope trace with a sequence of decoded bytes at power-up", caption: "A closer look at the signal when the camera powers on" },
     ],
+    links: [{ label: "Arduino sketch on GitHub", href: "https://github.com/mattv8/sony-boom-remote" }],
   },
   {
     slug: "other-builds",

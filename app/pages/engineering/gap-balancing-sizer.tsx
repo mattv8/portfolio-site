@@ -7,7 +7,7 @@ import styles from '@/styles/OpticalInspection.module.css';
 export default function GapBalancingSizerPage() {
   return <main id="gap-balancing-sizer-page" className={styles.page}>
     <Head><title>Gap balancing sizer | Matt Visnovsky</title></Head>
-    <Link className={styles.back} href="/engineering?project=gap-balancing-sizer">← Gap balancing sizer gallery</Link>
+    <Link className={styles.back} href="/engineering">← Engineering projects</Link>
     <article id="gap-balancing-sizer-sheet" className={styles.sheet}>
       <header id="gap-balancing-sizer-header" className={styles.header}><h1>Gap balancing sizer</h1></header>
       <div className={styles.body}>
@@ -27,7 +27,7 @@ export default function GapBalancingSizerPage() {
           <h2>Reading the sizer</h2>
           <p>The two measurements are at right angles to each other. The arm across the top slides in and out to indicate the implant size, and the vertical scale shows the gap.</p>
           <PhotoFigure name="sizer-drawing" alt="Exterior view of the gap balancing sizer" width={1200} height={900}
-            caption="Exterior view from the 2019 assembly drawing. I removed the scale markings and part numbers." />
+            caption="Exterior view from the 2019 assembly drawing." />
         </section>
       </div>
     </article>

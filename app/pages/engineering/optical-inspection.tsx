@@ -42,8 +42,8 @@ export default function OpticalInspectionPage() {
           <p>The structure is too small to measure with calipers, and it looks random to a person, so it&apos;s hard for two inspectors to make the same call every time.</p>
           <p>Implants have complicated shapes that are difficult to photograph consistently, so the fixture measures a small test sample instead (this is called a coupon). The coupon is printed on the same build plate with the same settings as the implants, so a problem with the print should show up in the coupon too.</p>
           <PhotoFigure name="inspection-tray" width={1600} height={900}
-            alt="Small square titanium sample sitting in a round steel tray, with its details blurred"
-            caption="A coupon in the tray. Some details are blurred." />
+            alt="Small square titanium sample sitting in a round steel tray"
+            caption="A coupon in the tray." />
         </section>
 
         <section id="oi-how">
@@ -60,8 +60,8 @@ export default function OpticalInspectionPage() {
           </div>
           <p>I also wrote the software for the camera and the Arduino. <Link href="/programming/machine-vision">Read how the software works</Link></p>
           <PhotoFigure name="inspection-drawing" width={1200} height={900}
-            alt="Simplified illustration of the optical inspection fixture"
-            caption="Simplified illustration of the fixture" />
+            alt="Illustration of the optical inspection fixture"
+            caption="Illustration of the fixture" />
         </section>
 
         <section id="oi-evolution">
@@ -78,15 +78,15 @@ export default function OpticalInspectionPage() {
               alt="Inside of the black enclosure with a power supply, terminal blocks and colored wires"
               caption={<><strong><time dateTime="2018-03">March 2018.</time></strong> Wiring the power supply and terminal blocks inside the enclosure.</>} /></li>
             <li data-prototype-photo="inspection-pass"><PhotoFigure name="inspection-pass" width={1600} height={900}
-              alt="Fixture screen showing PASS in green, with the measurements and sample blurred"
-              caption={<><strong><time dateTime="2018-04">April 2018.</time></strong> A passing test. The measurements are blurred.</>} /></li>
+              alt="Fixture screen showing PASS in green"
+              caption={<><strong><time dateTime="2018-04">April 2018.</time></strong> A passing test.</>} /></li>
           </ol>
         </section>
 
         <section id="oi-validation">
           <h2>Validation</h2>
           <p>I wrote and ran the installation qualification, the operational qualification and the gauge R&amp;R study. A gauge R&amp;R checks how much a measurement changes when it&apos;s repeated, or when a different person takes it.</p>
-          <p>The fixture has since been calibrated and validated, and it&apos;s in use in production. I left the results out because they&apos;re internal to the company.</p>
+          <p>The fixture has since been calibrated and validated, and it&apos;s in use in production.</p>
         </section>
       </div>
     </article>

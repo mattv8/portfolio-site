@@ -4,6 +4,7 @@ import path from 'path';
 import { assertScopedCssModule, extractTopLevelRuleSelectors } from '@/__tests__/support/css-isolation';
 import LandingPage from '@/pages/index';
 import EngineeringPage from '@/pages/engineering';
+import GapBalancingSizerPage from '@/pages/engineering/gap-balancing-sizer';
 import { projects } from '@/lib/engineering/projects';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
@@ -32,7 +33,9 @@ jest.mock('@/components/hex/HexTile', () => ({
   HexTile: (props: HexTileProps) => <div data-testid={props.id} data-image={props.backgroundImage}
     data-x={props.offsetOverride?.x} data-y={props.offsetOverride?.y} data-duration={props.transitionDurationMs}
     data-height={props.squaredDimensions?.height} data-top={props.squaredDimensions?.top} data-href={props.href} data-link-label={props.linkLabel}>
-    <button title={props.buttonTitle} onClick={props.onActivate} onMouseEnter={props.onMidpointForward}>{props.buttonTitle ?? props.title ?? props.id}</button>
+    {props.href
+      ? <a href={props.href} onClick={(event) => event.preventDefault()}>{props.title}</a>
+      : <button title={props.buttonTitle} onClick={props.onActivate} onMouseEnter={props.onMidpointForward}>{props.buttonTitle ?? props.title ?? props.id}</button>}
     {props.isSquared && props.squaredContent}
   </div>,
 }));
@@ -159,6 +162,32 @@ test('engineering projects route optical inspection to its full page', () => {
   ]);
   expect(screen.getByTestId('project-optical-inspection')).toHaveAttribute('data-href', '/engineering/optical-inspection');
   expect(screen.getByTestId('project-optical-inspection')).toHaveAttribute('data-link-label', 'Optical inspection, full project page');
+});
+
+test('sizer tile links directly to its case study without opening a dialog', () => {
+  render(<EngineeringPage />);
+  expect(screen.getByTestId('project-gap-balancing-sizer')).toHaveAttribute('data-href', '/engineering/gap-balancing-sizer');
+  fireEvent.click(screen.getByText('Gap Balancing Sizer'));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('legacy sizer query replaces the URL only after the router is ready', () => {
+  router.isReady = false;
+  router.query = { project: 'gap-balancing-sizer' };
+  const { rerender } = render(<EngineeringPage />);
+  expect(replace).not.toHaveBeenCalled();
+  router.isReady = true;
+  rerender(<EngineeringPage />);
+  expect(replace).toHaveBeenCalledTimes(1);
+  expect(replace).toHaveBeenCalledWith('/engineering/gap-balancing-sizer');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  rerender(<EngineeringPage />);
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
+test('sizer case study returns to the engineering grid', () => {
+  render(<GapBalancingSizerPage />);
+  expect(screen.getByRole('link', { name: /engineering projects/i })).toHaveAttribute('href', '/engineering');
 });
 
 test('the gallery tab loop skips unselected thumbnails', () => {
