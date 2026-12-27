@@ -198,6 +198,9 @@ export const projects: EngineeringProject[] = [
     summary: "An Arduino controller and housing for a treadmill.",
     description: "I wanted to control the treadmill with three buttons (faster, slower and stop), so I wrote an Arduino sketch to read the buttons and send a speed signal to the motor controller. Holding a button down changes the speed in bigger steps. I designed the enclosure in two pieces so the buttons and display mount in the lid.",
     images: [
+      { src: "/assets/images/engineering/treadmill-finished.webp", alt: "Finished black treadmill controller with a four-digit display above red, yellow and turquoise buttons", caption: "The finished controller in its 3D-printed case" },
+      { src: "/assets/images/engineering/treadmill-inside.webp", alt: "Open case showing the switches, display and controller board wired together", caption: "I fit all the electronics in the lid." },
+      { src: "/assets/images/engineering/treadmill-wiring.webp", alt: "Close-up of the white breadboard and jumper wires beside the display", caption: "The breadboard and resistors inside the case" },
       { src: "/assets/images/engineering/treadmill-buttons.webp", alt: "Three colored buttons and a display laid out on a table", caption: "Buttons and display" },
       { src: "/assets/images/engineering/treadmill-bench.webp", alt: "Working display connected to a breadboard", caption: "Display on the breadboard" },
     ],
