@@ -215,6 +215,7 @@ export const projects: EngineeringProject[] = [
       { src: "/assets/images/engineering/sony-handshake.webp", alt: "Oscilloscope capture of a Sony Multi-Terminal handshake", caption: "Sony Multi-Terminal handshake on the scope" },
       { src: "/assets/images/engineering/sony-startup.webp", alt: "Oscilloscope trace with a sequence of decoded bytes at power-up", caption: "A closer look at the signal when the camera powers on" },
     ],
+    links: [{ label: "Arduino sketch on GitHub", href: "https://github.com/mattv8/sony-boom-remote" }],
   },
   {
     slug: "other-builds",
