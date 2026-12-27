@@ -5,6 +5,7 @@
 # Local development tools
 /.codegraph/
 /.sessions/
+/docs/
 
 # Logs
 /logs/
