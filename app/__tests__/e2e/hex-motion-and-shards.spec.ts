@@ -215,6 +215,19 @@ test('engineering tile routes to projects and keyboard opens and closes a projec
   await expect(project).toBeFocused();
 });
 
+test('camera boom tile opens the case study and links to its firmware', async ({ page }) => {
+  await page.goto('/engineering');
+  const tile = page.locator('#project-sony-remote');
+  const link = tile.getByRole('link');
+  await link.focus();
+  await expect(tile).toHaveClass(/flipped/);
+  await link.press('Enter');
+  await expect(page).toHaveURL(/\/engineering\/sony-remote$/);
+  await expect(page.getByRole('link', { name: /camera control sketch/i })).toHaveAttribute('href', 'https://github.com/mattv8/sony-boom-remote');
+  await page.getByRole('link', { name: /engineering projects/i }).click();
+  await expect(page).toHaveURL(/\/engineering$/);
+});
+
 test('optical inspection tile flips on first tap and navigates on second', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
   try {

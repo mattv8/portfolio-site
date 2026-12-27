@@ -210,14 +210,13 @@ export const projects: EngineeringProject[] = [
   },
   {
     slug: "sony-remote",
-    title: "Sony camera remote",
-    summary: "Arduino firmware for a camera boom remote.",
-    description: "I used an oscilloscope to see what the camera and remote said to each other when I turned the camera on (Sony calls the connector a Multi Terminal). I wrote an Arduino sketch for a boom remote that handles that initial exchange and checks the camera's reply to each command. The sketch supports focus and eight zoom speeds in each direction.",
+    title: "Camera boom controller",
+    page: "/engineering/sony-remote",
+    summary: "Joystick controls for a Sony camera and MōVI gimbal.",
+    description: "I built a controller for zoom, focus, pan and tilt at the other end of a camera boom.",
     images: [
-      { src: "/assets/images/engineering/sony-handshake.webp", alt: "Oscilloscope capture of a Sony Multi-Terminal handshake", caption: "Sony Multi-Terminal handshake on the scope" },
-      { src: "/assets/images/engineering/sony-startup.webp", alt: "Oscilloscope trace with a sequence of decoded bytes at power-up", caption: "A closer look at the signal when the camera powers on" },
+      { src: "/assets/images/engineering/sony-gimbal.webp", alt: "JST connector on the Freefly MōVI M10 gimbal", caption: "The connection I planned to use for the controller." },
     ],
-    links: [{ label: "Arduino sketch on GitHub", href: "https://github.com/mattv8/sony-boom-remote" }],
   },
   {
     slug: "other-builds",
