@@ -1,17 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import GapBalancingSizerPage from '@/pages/engineering/gap-balancing-sizer';
-import OpticalInspectionPage from '@/pages/engineering/optical-inspection';
 import { AssemblyView } from '@/components/engineering/AssemblyView';
-
-test('inspection has its own assembled view and separation control', () => {
-  render(<OpticalInspectionPage />);
-  const image = screen.getByAltText('Optical inspection fixture, assembled');
-  expect(image).toHaveAttribute('src', '/assets/images/engineering/inspection-assembly.webp');
-  fireEvent.load(image);
-  fireEvent.change(screen.getByRole('slider', { name: 'Separate parts' }), { target: { value: '24' } });
-  expect(image).toHaveAccessibleName(/touchscreen.*tray.*camera.*base/i);
-});
 
 test('compact augment view uses its own sprite and controls', () => {
   render(<AssemblyView name="augment" compact />);
@@ -69,7 +59,7 @@ test('shows an error if the sprite failed before hydration', () => {
   const complete = jest.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
   const naturalWidth = jest.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
   try {
-    render(<AssemblyView name="inspection" />);
+    render(<AssemblyView name="sizer" />);
     expect(screen.getByRole('status')).toHaveTextContent('This image could not be loaded.');
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
   } finally {

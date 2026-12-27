@@ -9,6 +9,12 @@ describe('OpticalInspectionPage', () => {
     expect(screen.getByRole('link', { name: 'Read how the software works' })).toHaveAttribute('href', '/programming/machine-vision');
   });
 
+  it('shows the lid-open drawing without an assembly viewer', () => {
+    const { container } = render(<OpticalInspectionPage />);
+    expect(container.querySelector('[data-figure="inspection-drawing"] img')).toHaveAttribute('src', '/assets/images/engineering/inspection-drawing.webp');
+    expect(screen.queryByRole('slider', { name: 'Separate parts' })).not.toBeInTheDocument();
+  });
+
   it('presents prototypes in chronological order', () => {
     render(<OpticalInspectionPage />);
     const section = screen.getByRole('heading', { name: 'Prototypes' }).closest('section')!;
