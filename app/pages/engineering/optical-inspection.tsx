@@ -1,7 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { PhotoFigure } from '@/components/engineering/PhotoFigure';
-import { AssemblyView } from '@/components/engineering/AssemblyView';
 import { OPTICAL_INSPECTION_HERO_PHOTO } from '@/lib/engineering/projects';
 import styles from '@/styles/OpticalInspection.module.css';
 
@@ -60,10 +59,9 @@ export default function OpticalInspectionPage() {
             </ul>
           </div>
           <p>I also wrote the software for the camera and the Arduino. <Link href="/programming/machine-vision">Read how the software works</Link></p>
-          <AssemblyView name="inspection" />
           <PhotoFigure name="inspection-drawing" width={1200} height={900}
             alt="Illustration of the optical inspection fixture"
-            caption="Illustration of the fixture" />
+            caption="Fixture with the lid open." />
         </section>
 
         <section id="oi-evolution">

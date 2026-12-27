@@ -37,38 +37,42 @@ export const sizerPhotos = [
   },
 ];
 
+export const wiredTally: EngineeringProject = {
+  slug: "open-tally",
+  title: "Wired lights",
+  summary: "Camera tally lights for the FanX livestreams.",
+  description: "I wired four lights together so the cameras could share one USB connection.",
+  images: [
+    { src: "/assets/images/engineering/tally-wired.webp", alt: "Four wired tally lights on a desk, one red and one green", caption: "Testing all four lights together in July 2020." },
+    { src: "/assets/images/engineering/tally-controller.webp", alt: "Gray Arduino enclosure with a USB cable at one end and an audio cable at the other", caption: "The Arduino plugs into the computer on one end and the first light on the other." },
+    { src: "/assets/images/engineering/tally-obs.webp", alt: "Camera 1 live and camera 4 in preview in OBS, with the matching lights below the screen", caption: "Camera 1 is live and camera 4 is in preview." },
+  ],
+  models: [
+    { label: "Camera light", src: "/assets/models/tally-light.glb", explode: true },
+    { label: "Arduino enclosure", src: "/assets/models/tally-controller.glb", explode: true },
+  ],
+  links: [
+    { label: "How the C# app works", href: "/programming?project=open-tally" },
+    { label: "USB firmware and CAD", href: "https://github.com/mattv8/open-tally-usb-client" },
+  ],
+};
+
+export const wirelessTally: EngineeringProject = {
+  slug: "open-tally-wireless",
+  title: "Wireless prototype",
+  summary: "A Wi-Fi tally light for TallyArbiter.",
+  description: "I designed a board with an LED at each corner.",
+  images: [
+    { src: "/assets/images/engineering/tally-board.webp", alt: "USB cable connected to the wireless prototype board with an LED at each corner", caption: "Testing the wireless board on USB power." },
+    { src: "/assets/images/engineering/tally-meter.webp", alt: "Multimeter probes touching the wireless board while a green LED is lit", caption: "Checking the voltage with the battery connected." },
+    { src: "/assets/images/engineering/tally-red.webp", alt: "Red LED lit on the wireless prototype board", caption: "Testing the red LED." },
+  ],
+  models: [{ label: "Wireless prototype housing", src: "/assets/models/tally.glb", explode: true }],
+  links: [{ label: "Wi-Fi client", href: "https://github.com/mattv8/open-tally-wifi-client" }],
+};
+
 export const projects: EngineeringProject[] = [
-  {
-    slug: "open-tally",
-    title: "OpenTally",
-    summary: "Camera on-air cues for live production.",
-    description:
-      "I built OpenTally around 2020 for the FanX livestreams, so presenters could tell which camera was live (tally lights are the red lights on top of each camera). The systems you could buy were all expensive at the time, so I wrote my own C# app and designed the wired lights and their C++ firmware. It works with TallyArbiter, an open-source project by Joseph Adams that I also contributed to. I started a wireless version on a custom board, but I ran out of time and money before I finished it. Cheaper systems have come out since, but I'd still like to do more with TallyArbiter.",
-    images: [
-      {
-        src: "/assets/images/engineering/tally-board.webp",
-        alt: "USB cable connected to a square board with an LED at each corner",
-        caption: "Bench test with USB power",
-      },
-      {
-        src: "/assets/images/engineering/tally-meter.webp",
-        alt: "Multimeter probes touching the board while a green LED is lit",
-        caption: "Testing the tally hardware",
-      },
-      {
-        src: "/assets/images/engineering/tally-red.webp",
-        alt: "OpenTally light illuminated red",
-        caption: "Testing the red on-air signal",
-      },
-    ],
-    models: [{ label: "Wireless prototype housing", src: "/assets/models/tally.glb", explode: true }],
-    links: [
-      { label: "OpenTally repository", href: "https://github.com/mattv8/open-tally" },
-      { label: "Wi-Fi client", href: "https://github.com/mattv8/open-tally-wifi-client" },
-      { label: "USB client", href: "https://github.com/mattv8/open-tally-usb-client" },
-      { label: "Watch the video", href: "https://www.youtube.com/watch?v=zPsItWoxoUQ" },
-    ],
-  },
+  { ...wiredTally, title: "OpenTally", page: "/engineering/open-tally" },
   {
     slug: "optical-inspection",
     title: "Optical inspection",
@@ -192,6 +196,7 @@ export const projects: EngineeringProject[] = [
       { label: "Surface Book", src: "/assets/models/book.glb" },
       { label: "Surface Book with case", src: "/assets/models/book-case.glb" },
     ],
+    links: [{ label: "Stand print files on Thingiverse", href: "https://www.thingiverse.com/thing:4847172" }],
   },
   {
     slug: "treadmill-controller",
@@ -209,34 +214,39 @@ export const projects: EngineeringProject[] = [
   },
   {
     slug: "sony-remote",
-    title: "Sony camera remote",
-    summary: "Arduino firmware for a camera boom remote.",
-    description: "I used an oscilloscope to see what the camera and remote said to each other when I turned the camera on (Sony calls the connector a Multi Terminal). I wrote an Arduino sketch for a boom remote that handles that initial exchange and checks the camera's reply to each command. The sketch supports focus and eight zoom speeds in each direction.",
+    title: "Camera boom controller",
+    page: "/engineering/sony-remote",
+    summary: "Joystick controls for a Sony camera and MōVI gimbal.",
+    description: "I built a controller for zoom, focus, pan and tilt at the other end of a camera boom.",
     images: [
-      { src: "/assets/images/engineering/sony-handshake.webp", alt: "Oscilloscope capture of a Sony Multi-Terminal handshake", caption: "Sony Multi-Terminal handshake on the scope" },
-      { src: "/assets/images/engineering/sony-startup.webp", alt: "Oscilloscope trace with a sequence of decoded bytes at power-up", caption: "A closer look at the signal when the camera powers on" },
+      { src: "/assets/images/engineering/sony-gimbal.webp", alt: "JST connector on the Freefly MōVI M10 gimbal", caption: "The connection I planned to use for the controller." },
     ],
-    links: [{ label: "Arduino sketch on GitHub", href: "https://github.com/mattv8/sony-boom-remote" }],
   },
   {
     slug: "other-builds",
     title: "Other builds",
-    summary: "A doorbell mount and a blender part.",
+    summary: "A UniFi reader mount and a blender part.",
     description:
-      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients. I also printed a threaded blender base, shown alongside the original and installed on the blender.",
+      "The stock bracket for the UniFi G3 Reader Pro didn't angle the reader far enough, so I designed a steeper wedge for my former colleagues at Webguy. It's installed at Intermountain Christian School (one of my former IT clients). I made the print files for three angles: 45°, 55° and 65°. I also printed a replacement threaded base for a blender.",
     images: [
       {
         src: "/assets/images/engineering/reader-mount.webp",
-        alt: "UniFi doorbell camera on a printed angled mount",
-        caption: "Angled doorbell mount",
+        alt: "UniFi G3 Reader Pro on a black printed wedge",
+        caption: "Angled UniFi reader mount",
       },
       {
         src: "/assets/images/engineering/reader-rear.webp",
-        alt: "Rear of the printed doorbell mount",
-        caption: "Rear of the doorbell mount",
+        alt: "Cable opening and mounting holes on the back of the UniFi wedge",
+        caption: "Back of the reader mount",
       },
       { src: "/assets/images/engineering/blender-pair.webp", alt: "White printed threaded blender base beside the clear original", caption: "Printed base beside the original" },
       { src: "/assets/images/engineering/blender-installed.webp", alt: "Assembled blender with the printed base installed", caption: "The assembled blender" },
     ],
+    models: [
+      { label: "45° wedge", src: "/assets/models/unifi-45.glb" },
+      { label: "55° wedge", src: "/assets/models/unifi-55.glb" },
+      { label: "65° wedge", src: "/assets/models/unifi-65.glb" },
+    ],
+    links: [{ label: "UniFi wedge on Thingiverse", href: "https://www.thingiverse.com/thing:7293263" }],
   },
 ];

@@ -10,7 +10,7 @@ export interface ProjectLink {
   href: string;
 }
 
-export type AssemblyName = 'sizer' | 'inspection' | 'augment';
+export type AssemblyName = 'sizer' | 'augment';
 
 export type EngineeringProject = {
   slug: string;

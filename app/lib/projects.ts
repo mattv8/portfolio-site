@@ -74,6 +74,24 @@ export const PROJECTS: readonly Project[] = [
     links: [{ label: 'Live demo', href: 'https://postportal.dev.visnovsky.us' }, { label: 'Source', href: 'https://github.com/mattv8/postportal' }],
   },
   {
+    slug: 'open-tally', name: 'OpenTally', accent: '#176b69',
+    tagline: 'Tally lights that follow the live camera',
+    role: 'Creator', status: 'Open source, Windows',
+    tileImage: '/assets/images/projects/open-tally-tile.webp',
+    screenshots: [
+      { src: '/assets/images/engineering/tally-obs.webp', alt: '2020 demo of the original Windows client above OBS, with the four wired tally lights below the screen', width: 1560, height: 1040 },
+      { src: '/assets/images/projects/open-tally-client.webp', alt: 'Detail from the demo: the four numbered indicators above OBS show camera 1 live and camera 4 in preview', width: 768, height: 384 },
+    ],
+    problem: "For the FanX livestreams, I needed a way to tell the presenters which camera to look at each time I switched cameras in OBS.",
+    decision: 'I wrote a Windows app in C# (Windows Forms) that reads the live and preview sources from OBS over a WebSocket and sends them to an Arduino over USB.',
+    outcome: "The little window above OBS in the 2020 demo is my original app. The numbers match the four wired lights (camera 1 is live and camera 4 is in preview). I later added the option to get the same information from TallyArbiter.",
+    links: [
+      { label: 'Source', href: 'https://github.com/mattv8/open-tally' },
+      { label: 'How I built the lights', href: '/engineering/open-tally' },
+      { label: 'Original OBS client', href: 'https://github.com/mattv8/obs-wired-tally' },
+    ],
+  },
+  {
     slug: 'inspection-software', name: 'Inspection Software', accent: '#0f5f63',
     tagline: 'Machine vision for 3D-printed titanium',
     role: 'Developer', status: 'Used in production',
