@@ -10,22 +10,12 @@ import styles from '@/styles/Server.module.css';
 import type { ServerAvailabilityMap, ServerLiveSummary, ServerStatus } from '@/types/server';
 import { fetchApiData } from '@/lib/api-client';
 import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
+import { metricPanelDimensions } from '@/lib/metric-panel';
 
 const STAGGER_MS = 100;
 
 function percentage(value: number, maximum: number) {
   return maximum > 0 ? value / maximum * 100 : 0;
-}
-
-function measurePanel(isMobile: boolean) {
-  const inset = isMobile ? 10 : 24;
-  const gridTop = document.getElementById('server-grid')?.getBoundingClientRect().top ?? 0;
-  const available = Math.max(320, window.innerHeight - 2 * inset);
-  return {
-    top: inset - gridTop,
-    width: isMobile ? '100%' : Math.min(880, window.innerWidth - 2 * inset),
-    height: isMobile ? available : Math.min(860, available),
-  };
 }
 
 export default function ServerPage() {
@@ -38,7 +28,9 @@ export default function ServerPage() {
   const [squaredId, setSquaredId] = useState<string | null>(null);
   const [dimensions, setDimensions] = useState<{ top: number; width: number | string; height: number }>({ top: 0, width: '100%', height: 600 });
   const measure = useCallback(() => {
-    const next = measurePanel(window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
+    const isMobile = window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false;
+    const gridTop = document.getElementById('server-grid')?.getBoundingClientRect().top ?? 0;
+    const next = metricPanelDimensions({ gridTop, viewportHeight: window.innerHeight, viewportWidth: isMobile ? 0 : window.innerWidth, isMobile });
     setDimensions((previous) => previous.top === next.top && previous.width === next.width && previous.height === next.height ? previous : next);
   }, []);
   const items = useMemo(() => servers.map((server) => ({ id: server.host })), [servers]);
