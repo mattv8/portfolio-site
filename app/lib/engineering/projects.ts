@@ -192,6 +192,7 @@ export const projects: EngineeringProject[] = [
       { label: "Surface Book", src: "/assets/models/book.glb" },
       { label: "Surface Book with case", src: "/assets/models/book-case.glb" },
     ],
+    links: [{ label: "Stand print files on Thingiverse", href: "https://www.thingiverse.com/thing:4847172" }],
   },
   {
     slug: "treadmill-controller",
@@ -221,22 +222,28 @@ export const projects: EngineeringProject[] = [
   {
     slug: "other-builds",
     title: "Other builds",
-    summary: "A doorbell mount and a blender part.",
+    summary: "A UniFi reader mount and a blender part.",
     description:
-      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients. I also printed a threaded blender base, shown alongside the original and installed on the blender.",
+      "The stock bracket for the UniFi G3 Reader Pro didn't angle the reader far enough, so I designed a steeper wedge for my former colleagues at Webguy. It's installed at Intermountain Christian School (one of my former IT clients). I made the print files for three angles: 45°, 55° and 65°. I also printed a replacement threaded base for a blender.",
     images: [
       {
         src: "/assets/images/engineering/reader-mount.webp",
-        alt: "UniFi doorbell camera on a printed angled mount",
-        caption: "Angled doorbell mount",
+        alt: "UniFi G3 Reader Pro on a black printed wedge",
+        caption: "Angled UniFi reader mount",
       },
       {
         src: "/assets/images/engineering/reader-rear.webp",
-        alt: "Rear of the printed doorbell mount",
-        caption: "Rear of the doorbell mount",
+        alt: "Cable opening and mounting holes on the back of the UniFi wedge",
+        caption: "Back of the reader mount",
       },
       { src: "/assets/images/engineering/blender-pair.webp", alt: "White printed threaded blender base beside the clear original", caption: "Printed base beside the original" },
       { src: "/assets/images/engineering/blender-installed.webp", alt: "Assembled blender with the printed base installed", caption: "The assembled blender" },
     ],
+    models: [
+      { label: "45° wedge", src: "/assets/models/unifi-45.glb" },
+      { label: "55° wedge", src: "/assets/models/unifi-55.glb" },
+      { label: "65° wedge", src: "/assets/models/unifi-65.glb" },
+    ],
+    links: [{ label: "UniFi wedge on Thingiverse", href: "https://www.thingiverse.com/thing:7293263" }],
   },
 ];
