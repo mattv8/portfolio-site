@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
 import { LANDING_CATEGORIES } from '@/types/hex';
 
@@ -51,4 +53,44 @@ test('formats the build date override in UTC without changing the manifest', () 
     encoding: 'utf8',
   });
   expect(result.trim()).toBe('July 4, 2026');
+});
+
+test('isolated generation retains removed images and override date until rebuilt', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'landing-manifest-'));
+  try {
+    const images = path.join(root, 'public/assets/images/landing');
+    mkdirSync(images, { recursive: true });
+    mkdirSync(path.join(root, 'scripts'));
+    copyFileSync('scripts/build-landing-manifest.mjs', path.join(root, 'scripts/build-landing-manifest.mjs'));
+    symlinkSync(path.join(process.cwd(), 'node_modules'), path.join(root, 'node_modules'), 'dir');
+    for (const name of ['server_10.jpg', 'server_2.jpg']) {
+      await sharp({ create: { width: 2, height: 2, channels: 3, background: '#336699' } }).jpeg().toFile(path.join(images, name));
+    }
+    const bin = path.join(root, 'bin');
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, 'git'), '#!/bin/sh\n[ "$*" = "log -1 --format=%cI" ] || exit 1\nprintf "2020-01-02T12:00:00Z\\n"\n', { mode: 0o755 });
+    const build = (date?: string) => {
+      execFileSync(process.execPath, ['scripts/build-landing-manifest.mjs'], {
+        cwd: root, env: { ...process.env, PATH: bin, BUILD_UPDATED_AT: date },
+      });
+    };
+    const manifestPath = path.join(root, 'generated/landing-manifest.ts');
+    build('2026-07-04T12:00:00Z');
+    const original = readFileSync(manifestPath, 'utf8');
+    expect(original).toContain("updatedAt: 'July 4, 2026'");
+    expect([...original.matchAll(/src: '[^']*\/(server_\d+\.jpg)'/g)].map(match => match[1])).toEqual(['server_2.jpg', 'server_10.jpg']);
+    expect(existsSync(path.join(images, 'server_2.webp'))).toBe(true);
+    expect(existsSync(path.join(images, 'server_2.avif'))).toBe(true);
+    rmSync(path.join(images, 'server_2.jpg'));
+    build();
+    expect(readFileSync(manifestPath, 'utf8')).toBe(original);
+    rmSync(manifestPath);
+    build();
+    const rebuilt = readFileSync(manifestPath, 'utf8');
+    expect(rebuilt).toContain("updatedAt: 'January 2, 2020'");
+    expect(rebuilt).not.toContain('server_2.jpg');
+    expect(rebuilt).toContain('server_10.jpg');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

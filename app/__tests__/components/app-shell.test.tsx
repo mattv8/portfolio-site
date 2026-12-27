@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import Router, { useRouter } from 'next/router';
 import AppShell from '@/components/layout/AppShell';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -48,6 +48,21 @@ test('keeps its fade timer across fresh router objects and moves the badge with 
   act(() => jest.advanceTimersByTime(500));
   expect(content).toHaveAttribute('data-transition-state', 'in');
   expect(content).toContainElement(screen.getByRole('link', { name: 'Back to Home' }));
+});
+
+test('a video error leaves readiness polling active until the shell unmounts', () => {
+  const setIntervalSpy = jest.spyOn(window, 'setInterval');
+  const { container, unmount } = render(<AppShell><p>Page</p></AppShell>);
+  const video = container.querySelector('video')!;
+  const timersBeforeError = jest.getTimerCount();
+  expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 100);
+  expect(timersBeforeError).toBeGreaterThan(0);
+  fireEvent.error(video);
+  act(() => jest.advanceTimersByTime(500));
+  expect(video).toHaveStyle({ opacity: '0' });
+  expect(jest.getTimerCount()).toBe(timersBeforeError);
+  unmount();
+  expect(jest.getTimerCount()).toBe(0);
 });
 
 afterEach(() => {
