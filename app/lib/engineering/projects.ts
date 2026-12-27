@@ -10,6 +10,33 @@ export const OPTICAL_INSPECTION_HERO_PHOTO = {
   caption: 'The finished fixture, November 2018',
 };
 
+export const sizerPhotos = [
+  {
+    src: "/assets/images/engineering/gap-balancing-sizer-side.webp",
+    width: 787, height: 669,
+    alt: "Side view of the blue Gap Balancing Sizer on a femoral bone model",
+    caption: "Sizer on the bone model, side view",
+  },
+  {
+    src: "/assets/images/engineering/gap-balancing-sizer-front.webp",
+    width: 660, height: 880,
+    alt: "Front view of the blue Gap Balancing Sizer on a femoral bone model",
+    caption: "Sizer on the bone model, front view",
+  },
+  {
+    src: "/assets/images/engineering/gap-balancing-sizer-prototype.webp",
+    width: 1200, height: 1600,
+    alt: "Hand holding the blue 3D-printed Gap Balancing Sizer prototype",
+    caption: "3D-printed prototype, May 2017",
+  },
+  {
+    src: "/assets/images/engineering/sizer-print.webp",
+    width: 1189, height: 1100,
+    alt: "Blue printed sizer standing on its base with the arm extended",
+    caption: "The prototype from the other side, May 2017",
+  },
+];
+
 export const projects: EngineeringProject[] = [
   {
     slug: "open-tally",
@@ -34,6 +61,7 @@ export const projects: EngineeringProject[] = [
         caption: "Testing the red on-air signal",
       },
     ],
+    models: [{ label: "Wireless prototype housing", src: "/assets/models/tally.glb", explode: true }],
     links: [
       { label: "OpenTally repository", href: "https://github.com/mattv8/open-tally" },
       { label: "Wi-Fi client", href: "https://github.com/mattv8/open-tally-wifi-client" },
@@ -61,7 +89,7 @@ export const projects: EngineeringProject[] = [
     title: "Augment Assembly Tool",
     summary: "A hand clamp for assembling knee implants.",
     description:
-      "Augments are metal spacers that snap onto the tibial and femoral parts of a knee implant. We needed a way to install them for the second version of our knee system, so I modeled this tool on an existing tool for patella implants. It works like a clamp and applies even pressure until the augment snaps into place. I 3D printed the first one to check the design, and the final version is stainless steel.",
+      "Augments are metal spacers that snap onto the tibial and femoral parts of a knee implant. We needed a way to install them for the second version of our knee system, so I modeled this clamp on a tool we already had for patella implants. The cup holds the augment in place while the clamp applies even pressure. I 3D printed the first one in January 2017 to check the fit. By May we had a stainless steel version.",
     images: [
       {
         src: "/assets/images/engineering/augment-finished.webp",
@@ -78,6 +106,11 @@ export const projects: EngineeringProject[] = [
         alt: "Close-up of the steel tool's cup end holding a purple and red augment, with the engraving hidden",
         caption: "The cup end of the finished tool. The engraving is hidden.",
       },
+      {
+        src: "/assets/images/engineering/augment-drawing.webp",
+        alt: "Simplified illustration of the augment assembly tool",
+        caption: "Side view from my assembly drawing, with the engraving removed",
+      },
     ],
   },
   {
@@ -86,23 +119,8 @@ export const projects: EngineeringProject[] = [
     summary: "An instrument for sizing a knee replacement.",
     description:
       "After the surgeon cuts the femur and tibia to fit the implants, the space between the bones has to be set correctly (this is called gap balancing). A surgeon asked for an instrument that worked like another company's sizer but fit our knee system, so I designed this one to show both the implant size and the gap. I made two rounds of 3D-printed prototypes in 2017, and then a metal one.",
-    images: [
-      {
-        src: "/assets/images/engineering/gap-balancing-sizer-side.webp",
-        alt: "Side view of the blue Gap Balancing Sizer on a femoral bone model",
-        caption: "Sizer on the bone model, side view",
-      },
-      {
-        src: "/assets/images/engineering/gap-balancing-sizer-front.webp",
-        alt: "Front view of the blue Gap Balancing Sizer on a femoral bone model",
-        caption: "Sizer on the bone model, front view",
-      },
-      {
-        src: "/assets/images/engineering/gap-balancing-sizer-prototype.webp",
-        alt: "Hand holding the blue 3D-printed Gap Balancing Sizer prototype",
-        caption: "3D-printed prototype, May 2017",
-      },
-    ],
+    images: sizerPhotos,
+    links: [{ label: "Read the sizer write-up", href: "/engineering/gap-balancing-sizer" }],
   },
   {
     slug: "porous-structure-tools",
@@ -121,6 +139,15 @@ export const projects: EngineeringProject[] = [
         alt: "Diagram of the batch tool: pick a folder, find the parts, skip finished ones, convert the rest",
         caption: "Simplified diagram of the batch tool",
       },
+      {
+        src: "/assets/images/engineering/porous-sample.webp",
+        alt: "Hand holding a porous metal sample",
+        caption: "A porous metal sample",
+      },
+    ],
+    links: [
+      { label: "Optical inspection", href: "/engineering/optical-inspection" },
+      { label: "Machine vision software", href: "/programming/machine-vision" },
     ],
   },
   {
@@ -149,11 +176,49 @@ export const projects: EngineeringProject[] = [
     links: [{ label: "Trace case study", href: "/programming?project=trace" }],
   },
   {
+    slug: "surface-stands",
+    title: "Laptop stands",
+    summary: "Printed stands for Surface laptops.",
+    description: "I designed and printed vertical stands for the Surface Laptop, Laptop Studio and Surface Book. They look pretty much the same from the front, but if you turn one sideways you can see where I changed the slot to fit the hinge. I made two versions for the Surface Book (one with a case and one without).",
+    images: [
+      { src: "/assets/images/engineering/stand-desk.webp", alt: "Surface laptop on a desk in a stand", caption: "Surface laptop on the desk" },
+      { src: "/assets/images/engineering/stand-side.webp", alt: "End view of a vertical laptop stand", caption: "End view of the stand" },
+      { src: "/assets/images/engineering/stand-laptop.webp", alt: "MacBook in a vertical laptop stand", caption: "I also tried the stand with a MacBook." },
+    ],
+    models: [
+      { label: "Surface Laptop", src: "/assets/models/stand.glb" },
+      { label: "Surface Laptop Studio", src: "/assets/models/studio.glb" },
+      { label: "Surface Book", src: "/assets/models/book.glb" },
+      { label: "Surface Book with case", src: "/assets/models/book-case.glb" },
+    ],
+  },
+  {
+    slug: "treadmill-controller",
+    title: "Treadmill controller",
+    summary: "An Arduino controller and housing for a treadmill.",
+    description: "I wanted to control the treadmill with three buttons (faster, slower and stop), so I wrote an Arduino sketch to read the buttons and send a speed signal to the motor controller. Holding a button down changes the speed in bigger steps. I designed the enclosure in two pieces so the buttons and display mount in the lid.",
+    images: [
+      { src: "/assets/images/engineering/treadmill-buttons.webp", alt: "Three colored buttons and a display laid out on a table", caption: "Buttons and display" },
+      { src: "/assets/images/engineering/treadmill-bench.webp", alt: "Working display connected to a breadboard", caption: "Display on the breadboard" },
+    ],
+    models: [{ label: "Controller housing", src: "/assets/models/treadmill.glb", explode: true }],
+  },
+  {
+    slug: "sony-remote",
+    title: "Sony camera remote",
+    summary: "Arduino firmware for a camera boom remote.",
+    description: "I used an oscilloscope to see what the camera and remote said to each other when I turned the camera on (Sony calls the connector a Multi Terminal). I wrote an Arduino sketch for a boom remote that handles that initial exchange and checks the camera's reply to each command. The sketch supports focus and eight zoom speeds in each direction.",
+    images: [
+      { src: "/assets/images/engineering/sony-handshake.webp", alt: "Oscilloscope capture of a Sony Multi-Terminal handshake", caption: "Sony Multi-Terminal handshake on the scope" },
+      { src: "/assets/images/engineering/sony-startup.webp", alt: "Oscilloscope trace with a sequence of decoded bytes at power-up", caption: "A closer look at the signal when the camera powers on" },
+    ],
+  },
+  {
     slug: "other-builds",
     title: "Other builds",
-    summary: "An angled mount for a UniFi doorbell.",
+    summary: "A doorbell mount and a blender part.",
     description:
-      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients.",
+      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients. I also printed a threaded blender base, shown alongside the original and installed on the blender.",
     images: [
       {
         src: "/assets/images/engineering/reader-mount.webp",
@@ -165,6 +230,8 @@ export const projects: EngineeringProject[] = [
         alt: "Rear of the printed doorbell mount",
         caption: "Rear of the doorbell mount",
       },
+      { src: "/assets/images/engineering/blender-pair.webp", alt: "White printed threaded blender base beside the clear original", caption: "Printed base beside the original" },
+      { src: "/assets/images/engineering/blender-installed.webp", alt: "Assembled blender with the printed base installed", caption: "The assembled blender" },
     ],
   },
 ];

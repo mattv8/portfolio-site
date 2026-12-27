@@ -41,7 +41,7 @@
 }
 
 .thumbnails {
-  grid-area: 2 / 1;
+  grid-column: 1;
   min-width: 0;
   display: flex;
   gap: 0.75rem;
@@ -102,4 +102,34 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.segmented { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.segmented button, .modelControls button, .modelStatus button {
+  background: #e9efee;
+  color: #114347;
+  border: 0;
+  padding: 0.55rem 0.8rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented button:hover, .modelControls button:hover { background: #d3e3e1; }
+.segmented button[aria-pressed='true'] { background: #075d62; color: white; }
+[data-model-panel] .segmented { margin-bottom: 0.75rem; }
+.segmented button:focus-visible, .modelControls button:focus-visible, .modelControls input:focus-visible, .modelCanvas canvas:focus-visible { outline: 2px solid #075d62; outline-offset: 3px; }
+.modelCanvas { position: relative; width: 100%; height: clamp(12rem, 36vh, 32rem); background: #e9efee; }
+.modelCanvas canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.modelCanvas canvas:active { cursor: grabbing; }
+.modelStatus { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: #e9efee; }
+.modelControls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.75rem; }
+.modelControls label { display: flex; flex: 1 1 19rem; align-items: center; gap: 0.75rem; font-weight: 600; }
+.modelControls input { flex: 1; min-width: 0; min-height: 32px; accent-color: #075d62; cursor: pointer; }
+.modelControls span { font-size: 0.9375rem; margin-left: auto; }
+@media (max-width: 600px) {
+  [data-model-panel] .segmented { display: grid; grid-template-columns: 1fr 1fr; }
+  [data-model-panel] .segmented button { padding-inline: 0.35rem; font-size: 0.9375rem; }
+  .modelControls label { order: -1; flex-basis: 100%; }
+  .modelControls button { flex: 1; padding-inline: 0.25rem; font-size: 0.9375rem; }
+  .modelControls span { margin-left: 0; }
 }
