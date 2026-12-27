@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PROJECTS } from '../../lib/projects';
-import { activateHexTile } from './support/hex';
+import { activateHexTile, waitForStableBox } from './support/hex';
 
 async function openProject(page: Page, slug: string) {
   await activateHexTile(page, `#project-${slug}`);
@@ -109,6 +109,73 @@ test('mobile next navigation scrolls the dialog back to its title', async ({ pag
   await dialog.getByRole('button', { name: /next.*peppy/i }).click();
   await expect(dialog.locator('h1')).toHaveText('Peppy');
   await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBe(0);
+});
+
+test.describe('mobile cross-page dialogs', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  async function swipeUp(page: Page, x: number) {
+    // A programmatic scrollTop change would miss swipes intercepted by the page.
+    const cdp = await page.context().newCDPSession(page);
+    const { height } = page.viewportSize()!;
+    for (let step = 0; step <= 10; step++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: step === 0 ? 'touchStart' : 'touchMove',
+        touchPoints: [{ x, y: height * (0.7 - step * 0.04) }],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  }
+
+  test('a swipe scrolls the software project after following a hardware link', async ({ page }) => {
+    await page.goto('/engineering/open-tally');
+    const link = page.getByRole('link', { name: 'How the C# app works' });
+    await link.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await link.tap();
+    await expect(page).toHaveURL(/\/programming\?project=open-tally$/);
+    const dialog = page.locator('#project-details');
+    await waitForStableBox(dialog);
+    const box = (await dialog.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(box.y - 10)).toBeLessThan(2);
+    expect(Math.abs(box.y + box.height - (viewport.height - 10))).toBeLessThan(2);
+    const close = dialog.getByRole('button', { name: 'Close panel' });
+    await expect(close).toBeFocused();
+
+    const scroll = dialog.locator('[data-dialog-scroll]');
+    await swipeUp(page, viewport.width / 2);
+    const next = dialog.getByRole('button', { name: /next.*inspection software/i });
+    await expect(next).toBeInViewport();
+    await swipeUp(page, box.x / 2);
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+    await next.tap();
+    await expect(dialog.locator('h1')).toHaveText('Inspection Software');
+    await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBe(0);
+    await close.tap();
+    await expect(dialog).toHaveCount(0);
+    await waitForStableBox(page.locator('#project-inspection-software'));
+    await swipeUp(page, box.x / 2);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  test('the engineering panel fits after following a software link', async ({ page }) => {
+    await page.goto('/programming?project=trace');
+    const dialog = page.locator('#project-details');
+    await waitForStableBox(dialog);
+    await dialog.getByRole('link', { name: 'Garage door controller' }).tap();
+    await expect(page).toHaveURL(/\/engineering\?project=garage-controller$/);
+    await expect(dialog.locator('h1')).toHaveText('Garage door controller');
+    await waitForStableBox(dialog);
+    const box = (await dialog.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(box.y - Math.max(64, 0.08 * viewport.height))).toBeLessThan(2);
+    expect(box.x).toBeGreaterThanOrEqual(-2);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 2);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 2);
+  });
 });
 
 test('all tile images and case-study screenshots load', async ({ page }) => {

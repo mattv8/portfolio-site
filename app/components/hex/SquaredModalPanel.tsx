@@ -41,7 +41,8 @@ export function SquaredModalPanel({ id, title, ariaLabel, headerBackground, head
   const pointerDownInsideRef = useRef(false);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  useEffect(() => { closeRef.current?.focus(); }, []);
+  // Keep focus from scrolling the document to the tile's mid-animation position.
+  useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current();

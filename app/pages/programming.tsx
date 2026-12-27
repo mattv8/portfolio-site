@@ -9,6 +9,7 @@ import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector, SCREENSHOT_THUMBNAIL_SELECTOR } from '@/lib/hex-dom';
 import { findProject, PROJECTS } from '@/lib/projects';
 import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
+import type { SquaredDimensions } from '@/types/hex';
 import styles from '@/styles/Programming.module.css';
 
 const settings = HEX_GRID_PRESETS.large;
@@ -17,15 +18,19 @@ const items = PROJECTS.map(({ slug }) => ({ id: slug }));
 function measurePanel(isMobile: boolean) {
   const inset = isMobile ? 10 : 24;
   const gridTop = document.getElementById('programming-grid')!.getBoundingClientRect().top;
-  return { top: inset - gridTop, width: isMobile ? '100%' : Math.min(1100, window.innerWidth - 2 * inset),
-    height: isMobile ? window.innerHeight - 2 * inset : Math.min(760, window.innerHeight - 2 * inset) };
+  // The initial desktop-width grid temporarily inflates window.innerHeight on phones.
+  return {
+    top: inset - gridTop,
+    width: isMobile ? '100%' : Math.min(1100, window.innerWidth - 2 * inset),
+    height: isMobile ? `calc(100dvh - ${2 * inset}px)` : Math.min(760, window.innerHeight - 2 * inset),
+  };
 }
 
 export default function ProgrammingPage() {
   const router = useRouter();
   const [anchorSlug, setAnchorSlug] = useState<string | null>(null);
   const [shownSlug, setShownSlug] = useState<string | null>(null);
-  const [dimensions, setDimensions] = useState<{ top: number; width: number | string; height: number }>({ top: 0, width: '100%', height: 600 });
+  const [dimensions, setDimensions] = useState<SquaredDimensions>({ top: 0, width: '100%', height: 600 });
   const project = findProject(shownSlug);
   const index = PROJECTS.findIndex((item) => item.slug === shownSlug);
   const previous = PROJECTS[(index - 1 + PROJECTS.length) % PROJECTS.length];

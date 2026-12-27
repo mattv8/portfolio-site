@@ -17,13 +17,12 @@ const items = projects.map(({ slug }) => ({ id: slug }));
 export default function EngineeringPage() {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [squaredTop, setSquaredTop] = useState(0);
+  const [gridTop, setGridTop] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const redirectedPage = useRef<string | null>(null);
 
   const measure = useCallback(() => {
-    const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
-    setSquaredTop(Math.max(64, window.innerHeight * 0.08) - gridTop);
+    setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
   }, []);
   useEffect(() => {
     if (!router.isReady) return;
@@ -70,7 +69,7 @@ export default function EngineeringPage() {
               href={project.page} linkLabel={project.page ? `${project.title}, full project page` : undefined}
               isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)}
               squaredMode="metric-morph" squaredBackgroundColor="#fff"
-              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: squaredTop }}
+              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: `calc(max(64px, 8dvh) - ${gridTop}px)` }}
               onActivate={() => {
                 measure();
                 setSelectedId(id);
