@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { PhotoFigure } from '@/components/engineering/PhotoFigure';
+import { AssemblyView } from '@/components/engineering/AssemblyView';
 import { sizerPhotos } from '@/lib/engineering/projects';
 import styles from '@/styles/OpticalInspection.module.css';
 
@@ -26,6 +27,7 @@ export default function GapBalancingSizerPage() {
         <section id="sizer-reading">
           <h2>Reading the sizer</h2>
           <p>The two measurements are at right angles to each other. The arm across the top slides in and out to indicate the implant size, and the vertical scale shows the gap.</p>
+          <AssemblyView name="sizer" />
           <PhotoFigure name="sizer-drawing" alt="Exterior view of the gap balancing sizer" width={1200} height={900}
             caption="Exterior view from the 2019 assembly drawing." />
         </section>

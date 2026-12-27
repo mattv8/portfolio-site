@@ -1,0 +1,31 @@
+.figure { min-width: 0; margin: 24px 0; }
+.figure figcaption { padding-top: 12px; color: #193034; font-size: 0.9375rem; text-align: center; }
+.compact { grid-column: 1 / -1; margin: 0; }
+
+.spriteBox {
+  position: relative;
+  width: 100%;
+  max-width: min(40rem, 66svh);
+  aspect-ratio: 8 / 7;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #e9efee;
+}
+
+.compact .spriteBox { max-width: clamp(16rem, 42svh, 36rem); }
+
+.spriteBox img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
+.spriteBox p { padding: 16px; }
+.control { width: min(100%, 28rem); margin: 12px auto 0; }
+.control label { display: block; text-align: center; font-weight: 600; }
+.control input { display: block; width: 100%; min-height: 36px; margin: 6px 0; accent-color: #075d62; cursor: pointer; }
+.control input:focus-visible { outline: 2px solid #075d62; outline-offset: 3px; }
+.endpoints { display: flex; justify-content: space-between; color: #193034; font-size: 0.875rem; }

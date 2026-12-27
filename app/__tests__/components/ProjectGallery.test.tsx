@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ProjectGallery } from '@/components/engineering/ProjectGallery';
-import type { EngineeringProject } from '@/lib/engineering/projects';
+import { projects, type EngineeringProject } from '@/lib/engineering/projects';
 
 const project: EngineeringProject = {
   slug: 'example',
@@ -15,6 +15,23 @@ const project: EngineeringProject = {
 };
 
 describe('ProjectGallery', () => {
+  it('switches the augment assembly view and restores the selected photo', () => {
+    const augment = projects.find((item) => item.slug === 'augment-assembly-tool')!;
+    render(<ProjectGallery project={augment} />);
+    fireEvent.click(screen.getByRole('button', { name: /blue 3d-printed prototype/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Exploded view' }));
+    const assembly = screen.getByRole('img', { name: /augment assembly tool/i }).closest('figure')!;
+    fireEvent.load(screen.getByRole('img', { name: /augment assembly tool/i }));
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '12' } });
+    expect(assembly.parentElement?.closest('figure')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Choose an image' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /full size/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Photos' }));
+    expect(screen.getByText('3D-printed prototype, January 2017')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Exploded view' }));
+    fireEvent.load(screen.getByRole('img', { name: /augment assembly tool/i }));
+    expect(screen.getByRole('slider')).toHaveValue('0');
+  });
   it('preserves the selected photo when switching to a model and back', async () => {
     render(<ProjectGallery project={{ ...project, models: [{ label: 'Assembly', src: '/assembly.glb' }] }} />);
     expect(screen.getByRole('button', { name: 'Photos' })).toHaveAttribute('aria-pressed', 'true');

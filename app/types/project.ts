@@ -10,6 +10,8 @@ export interface ProjectLink {
   href: string;
 }
 
+export type AssemblyName = 'sizer' | 'inspection' | 'augment';
+
 export type EngineeringProject = {
   slug: string;
   title: string;
@@ -17,6 +19,7 @@ export type EngineeringProject = {
   description: string;
   images: { src: string; alt: string; caption: string }[];
   models?: { label: string; src: string; explode?: boolean }[];
+  assembly?: AssemblyName;
   links?: ProjectLink[];
   page?: string;
 };
