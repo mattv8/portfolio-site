@@ -14,7 +14,7 @@ export function PhotoFigure({ name, src: imageSrc, alt, width, height, caption, 
   const src = imageSrc ?? `/assets/images/engineering/${name}.webp`;
 
   return <figure data-figure={name ?? src} className={styles.figure}>
-    <div className={styles.imageBox}>
+    <div data-photo-viewport className={styles.imageBox}>
       {failed ? <p role="status">This image could not be loaded.</p> : (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} width={width} height={height} loading={hero ? 'eager' : 'lazy'} onError={() => setFailed(true)} />
