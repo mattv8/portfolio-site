@@ -148,7 +148,7 @@ test('engineering titles are visible without JavaScript when prerendered', async
   }
 });
 
-for (const [path, id] of [['/engineering', 'project-open-tally'], ['/programming', 'project-ragtime']] as const) {
+for (const [path, id] of [['/engineering', 'project-surface-stands'], ['/programming', 'project-ragtime']] as const) {
   test(`${path} preserves neighbour sizes while a panel is open and closed`, async ({ page }) => {
     await page.goto(path);
     await ready(page, 4);

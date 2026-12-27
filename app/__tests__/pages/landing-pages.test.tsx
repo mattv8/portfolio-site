@@ -124,14 +124,15 @@ test('engineering tile navigates to the engineering gallery', async () => {
 });
 
 test('engineering project selection binds its description and gallery and closes on Escape', () => {
+  const project = projects.find(({ slug }) => slug === 'surface-stands')!;
   render(<EngineeringPage />);
-  fireEvent.click(screen.getByText(projects[0].title));
-  expect(screen.getByRole('dialog', { name: projects[0].title })).toBeInTheDocument();
-  expect(replace).toHaveBeenCalledWith({ pathname: '/engineering', query: { project: 'open-tally' } }, undefined, { shallow: true, scroll: false });
-  expect(screen.getByText(projects[0].description)).toBeInTheDocument();
-  expect(screen.getByRole('img', { name: projects[0].images[0].alt })).toHaveAttribute('src', projects[0].images[0].src);
+  fireEvent.click(screen.getByText(project.title));
+  expect(screen.getByRole('dialog', { name: project.title })).toBeInTheDocument();
+  expect(replace).toHaveBeenCalledWith({ pathname: '/engineering', query: { project: project.slug } }, undefined, { shallow: true, scroll: false });
+  expect(screen.getByText(project.description)).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: project.images[0].alt })).toHaveAttribute('src', project.images[0].src);
   fireEvent.keyDown(window, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: projects[0].title })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: project.title })).not.toBeInTheDocument();
   expect(replace).toHaveBeenLastCalledWith({ pathname: '/engineering', query: {} }, undefined, { shallow: true, scroll: false });
 });
 
@@ -171,15 +172,15 @@ test('sizer tile links directly to its case study without opening a dialog', () 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-test('legacy sizer query replaces the URL only after the router is ready', () => {
+test.each(['gap-balancing-sizer', 'open-tally', 'sony-remote'])('legacy %s query replaces the URL only after the router is ready', (slug) => {
   router.isReady = false;
-  router.query = { project: 'gap-balancing-sizer' };
+  router.query = { project: slug };
   const { rerender } = render(<EngineeringPage />);
   expect(replace).not.toHaveBeenCalled();
   router.isReady = true;
   rerender(<EngineeringPage />);
   expect(replace).toHaveBeenCalledTimes(1);
-  expect(replace).toHaveBeenCalledWith('/engineering/gap-balancing-sizer');
+  expect(replace).toHaveBeenCalledWith(`/engineering/${slug}`);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   rerender(<EngineeringPage />);
   expect(replace).toHaveBeenCalledTimes(1);

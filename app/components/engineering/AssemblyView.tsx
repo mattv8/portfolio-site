@@ -11,11 +11,6 @@ const SUBJECTS = {
     parts: 'sizing arm, vertical post, body and base',
     caption: 'Gap balancing sizer, May 2018 prototype',
   },
-  inspection: {
-    alt: 'Optical inspection fixture',
-    parts: 'touchscreen, coupon tray, enclosure, camera and base plate',
-    caption: 'Optical inspection fixture assembly',
-  },
   augment: {
     alt: 'Augment assembly tool',
     parts: 'cup, jaws, pivot pin and handles',

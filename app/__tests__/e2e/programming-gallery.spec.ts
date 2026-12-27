@@ -16,11 +16,11 @@ for (const { width, height, columns } of [
     await page.setViewportSize({ width, height });
     await page.goto('/programming');
     const tiles = page.locator('#programming-grid .hex');
-    await expect(tiles).toHaveCount(8);
+    await expect(tiles).toHaveCount(PROJECTS.length);
     await expect.poll(() => tiles.evaluateAll(elements =>
       new Set(elements.map(element => (element as HTMLElement).style.left)).size,
     )).toBe(columns);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
     await openProject(page, 'ragtime');
     const dialog = page.locator('#project-details');
