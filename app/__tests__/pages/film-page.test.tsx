@@ -136,6 +136,13 @@ test('offers an external video link if the iframe API fails', async () => {
   fireEvent.error(youTubeScripts()[0]);
   expect(await screen.findByRole('link', { name: 'Watch on YouTube' }))
     .toHaveAttribute('href', 'https://www.youtube.com/watch?v=abcDEF_123-');
+  fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+  openVideoFromButton('Second example');
+  expect(screen.queryByRole('link', { name: 'Watch on YouTube' })).toBeNull();
+  expect(youTubeScripts()).toHaveLength(1);
+  installYouTubeApi();
+  window.onYouTubeIframeAPIReady?.();
+  await waitFor(() => expect(playerConstructor).toHaveBeenCalledTimes(1));
 });
 
 describe('locked film page', () => {
@@ -329,6 +336,30 @@ describe('unlocked film page', () => {
 });
 
 describe('film video modal', () => {
+  it('isolates background keyboard access and restores the clicked trigger without prior focus', async () => {
+    await unlockFilm();
+    const trigger = screen.getByRole('button', { name: 'Example film' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('button', { name: 'Close video' })).toHaveFocus();
+    expect(getFilm()).toHaveAttribute('inert');
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(screen.getByRole('button', { name: 'Close video' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(getFilm()).not.toHaveAttribute('inert');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('reopens with a fresh player after closing', async () => {
+    await unlockFilm();
+    openVideoFromButton('Example film');
+    await waitFor(() => expect(playerConstructor).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+    openVideoFromButton('Second example');
+    await waitFor(() => expect(playerConstructor).toHaveBeenCalledTimes(2));
+    expect(fakePlayers[0].destroy).toHaveBeenCalledTimes(1);
+    expect(playerConstructor).toHaveBeenLastCalledWith(expect.any(HTMLElement), expect.objectContaining({ videoId: 'ghiJKL_456-' }));
+  });
+
   it('blurs #film while open and removes the blur and destroys the player on Escape', async () => {
     await unlockFilm();
     const trigger = openVideoFromButton('Example film');
