@@ -32,7 +32,7 @@ export interface Project {
   status: string;
   accent: string;
   tileImage: string;
-  screenshots: ProjectScreenshot[];
+  screenshots: [ProjectScreenshot, ...ProjectScreenshot[]];
   problem: string;
   decision: string;
   outcome: string;
