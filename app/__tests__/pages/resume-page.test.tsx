@@ -108,6 +108,25 @@ describe('locked page', () => {
 });
 
 describe('unlocked page', () => {
+  test('renders synthetic bullet continuations and parses a reserved-character address', async () => {
+    const bullets = [
+      { lead: 'Built', text: 'Example' },
+      { lead: 'Designed', text: ', tested' },
+      { lead: 'Shipped', text: ' safely' },
+    ];
+    const contactEmail = 'person?tag@example.test';
+    fetchMock.mockResolvedValue(response(200, { data: {
+      ...resume, contactEmail, jobs: [{ ...resume.jobs[0], bullets }],
+    } }));
+    const { container } = await unlockPage();
+    expect([...container.querySelectorAll('#resume-experience li')].map((item) => item.textContent))
+      .toEqual(['BuiltExample', 'Designed, tested', 'Shipped safely']);
+    const href = screen.getByRole('link', { name: contactEmail }).getAttribute('href')!;
+    const parsed = new URL(href);
+    expect(parsed.pathname).toBe('person');
+    expect(parsed.search).toBe('?tag@example.test?subject=Resume');
+  });
+
   test('keeps the approved sections, IDs, email link, and project link', async () => {
     const { container } = await unlockPage();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
