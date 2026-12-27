@@ -61,6 +61,7 @@ export const projects: EngineeringProject[] = [
         caption: "Testing the red on-air signal",
       },
     ],
+    models: [{ label: "Wireless prototype housing", src: "/assets/models/tally.glb", explode: true }],
     links: [
       { label: "OpenTally repository", href: "https://github.com/mattv8/open-tally" },
       { label: "Wi-Fi client", href: "https://github.com/mattv8/open-tally-wifi-client" },
@@ -175,11 +176,49 @@ export const projects: EngineeringProject[] = [
     links: [{ label: "Trace case study", href: "/programming?project=trace" }],
   },
   {
+    slug: "surface-stands",
+    title: "Laptop stands",
+    summary: "Printed stands for Surface laptops.",
+    description: "I designed and printed vertical stands for the Surface Laptop, Laptop Studio and Surface Book. They look pretty much the same from the front, but if you turn one sideways you can see where I changed the slot to fit the hinge. I made two versions for the Surface Book (one with a case and one without).",
+    images: [
+      { src: "/assets/images/engineering/stand-desk.webp", alt: "Surface laptop on a desk in a stand", caption: "Surface laptop on the desk" },
+      { src: "/assets/images/engineering/stand-side.webp", alt: "End view of a vertical laptop stand", caption: "End view of the stand" },
+      { src: "/assets/images/engineering/stand-laptop.webp", alt: "MacBook in a vertical laptop stand", caption: "I also tried the stand with a MacBook." },
+    ],
+    models: [
+      { label: "Surface Laptop", src: "/assets/models/stand.glb" },
+      { label: "Surface Laptop Studio", src: "/assets/models/studio.glb" },
+      { label: "Surface Book", src: "/assets/models/book.glb" },
+      { label: "Surface Book with case", src: "/assets/models/book-case.glb" },
+    ],
+  },
+  {
+    slug: "treadmill-controller",
+    title: "Treadmill controller",
+    summary: "An Arduino controller and housing for a treadmill.",
+    description: "I wanted to control the treadmill with three buttons (faster, slower and stop), so I wrote an Arduino sketch to read the buttons and send a speed signal to the motor controller. Holding a button down changes the speed in bigger steps. I designed the enclosure in two pieces so the buttons and display mount in the lid.",
+    images: [
+      { src: "/assets/images/engineering/treadmill-buttons.webp", alt: "Three colored buttons and a display laid out on a table", caption: "Buttons and display" },
+      { src: "/assets/images/engineering/treadmill-bench.webp", alt: "Working display connected to a breadboard", caption: "Display on the breadboard" },
+    ],
+    models: [{ label: "Controller housing", src: "/assets/models/treadmill.glb", explode: true }],
+  },
+  {
+    slug: "sony-remote",
+    title: "Sony camera remote",
+    summary: "Arduino firmware for a camera boom remote.",
+    description: "I used an oscilloscope to see what the camera and remote said to each other when I turned the camera on (Sony calls the connector a Multi Terminal). I wrote an Arduino sketch for a boom remote that handles that initial exchange and checks the camera's reply to each command. The sketch supports focus and eight zoom speeds in each direction.",
+    images: [
+      { src: "/assets/images/engineering/sony-handshake.webp", alt: "Oscilloscope capture of a Sony Multi-Terminal handshake", caption: "Sony Multi-Terminal handshake on the scope" },
+      { src: "/assets/images/engineering/sony-startup.webp", alt: "Oscilloscope trace with a sequence of decoded bytes at power-up", caption: "A closer look at the signal when the camera powers on" },
+    ],
+  },
+  {
     slug: "other-builds",
     title: "Other builds",
-    summary: "An angled mount for a UniFi doorbell.",
+    summary: "A doorbell mount and a blender part.",
     description:
-      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients.",
+      "My former colleagues at Webguy needed a steeper mount for a UniFi Protect doorbell camera, so I designed and printed this wedge. It's installed at Intermountain Christian School, one of my former IT clients. I also printed a threaded blender base, shown alongside the original and installed on the blender.",
     images: [
       {
         src: "/assets/images/engineering/reader-mount.webp",
@@ -191,6 +230,8 @@ export const projects: EngineeringProject[] = [
         alt: "Rear of the printed doorbell mount",
         caption: "Rear of the doorbell mount",
       },
+      { src: "/assets/images/engineering/blender-pair.webp", alt: "White printed threaded blender base beside the clear original", caption: "Printed base beside the original" },
+      { src: "/assets/images/engineering/blender-installed.webp", alt: "Assembled blender with the printed base installed", caption: "The assembled blender" },
     ],
   },
 ];

@@ -155,7 +155,7 @@ test('engineering projects route optical inspection to its full page', () => {
   render(<EngineeringPage />);
   expect(projects.map(({ slug }) => slug)).toEqual([
     'open-tally', 'optical-inspection', 'augment-assembly-tool', 'gap-balancing-sizer',
-    'porous-structure-tools', 'garage-controller', 'other-builds',
+    'porous-structure-tools', 'garage-controller', 'surface-stands', 'treadmill-controller', 'sony-remote', 'other-builds',
   ]);
   expect(screen.getByTestId('project-optical-inspection')).toHaveAttribute('data-href', '/engineering/optical-inspection');
   expect(screen.getByTestId('project-optical-inspection')).toHaveAttribute('data-link-label', 'Optical inspection, full project page');
