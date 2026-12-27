@@ -19,6 +19,7 @@ export type EngineeringProject = {
   description: string;
   images: { src: string; alt: string; caption: string }[];
   models?: { label: string; src: string; explode?: boolean }[];
+  assembly?: AssemblyName;
   links?: ProjectLink[];
   page?: string;
 };

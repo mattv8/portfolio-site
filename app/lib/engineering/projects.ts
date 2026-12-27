@@ -86,6 +86,7 @@ export const projects: EngineeringProject[] = [
   },
   {
     slug: "augment-assembly-tool",
+    assembly: "augment",
     title: "Augment Assembly Tool",
     summary: "A hand clamp for assembling knee implants.",
     description:

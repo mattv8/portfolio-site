@@ -5,6 +5,7 @@ import { ExternalLink } from 'lucide-react';
 import type { EngineeringProject } from '@/lib/engineering/projects';
 import { isInternalHref } from '@/lib/links';
 import styles from '@/styles/ProjectGallery.module.css';
+import { AssemblyView } from './AssemblyView';
 
 const ModelViewer = dynamic(() => import('./ModelViewer'), {
   ssr: false,
@@ -18,14 +19,14 @@ export function ProjectGallery({ project }: { project: EngineeringProject }) {
 function GalleryContent({ project }: { project: EngineeringProject }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<string[]>([]);
-  const [mode, setMode] = useState<'photos' | 'model'>('photos');
+  const [mode, setMode] = useState<'photos' | 'model' | 'assembly'>('photos');
   const [focusModel, setFocusModel] = useState(false);
   const modelActivated = useRef(false);
   const photosButton = useRef<HTMLButtonElement>(null);
   const image = project.images[selectedIndex] ?? project.images[0];
 
   function showModel(activatedByKeyboard: boolean) {
-    if (mode !== 'photos') return;
+    if (mode === 'model') return;
     setFocusModel(!modelActivated.current && activatedByKeyboard);
     modelActivated.current = true;
     setMode('model');
@@ -42,13 +43,16 @@ function GalleryContent({ project }: { project: EngineeringProject }) {
 
   return (
     <section data-gallery={project.slug} className={styles.gallery} aria-label={`${project.title} gallery`}>
-      {!!project.models?.length && (
+      {(!!project.models?.length || project.assembly) && (
         <div data-gallery-mode role="group" aria-label="View" className={styles.segmented}>
           <button ref={photosButton} type="button" aria-pressed={mode === 'photos'} onClick={() => setMode('photos')}>Photos</button>
-          <button type="button" aria-pressed={mode === 'model'} onClick={(event) => showModel(event.detail === 0)}>3D model</button>
+          {!!project.models?.length && <button type="button" aria-pressed={mode === 'model'} onClick={(event) => showModel(event.detail === 0)}>3D model</button>}
+          {project.assembly && <button type="button" aria-pressed={mode === 'assembly'} onClick={() => setMode('assembly')}>Exploded view</button>}
         </div>
       )}
-      {image || (mode === 'model' && project.models?.length) ? (
+      {mode === 'assembly' && project.assembly ? (
+        <AssemblyView name={project.assembly} compact />
+      ) : image || (mode === 'model' && project.models?.length) ? (
         <>
           <figure data-gallery-image={mode === 'photos' ? image?.src : undefined} data-gallery-model={mode === 'model' ? project.slug : undefined} className={styles.figure}>
             {mode === 'model' && project.models ? (
