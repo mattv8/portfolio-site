@@ -30,7 +30,7 @@
             </div>
         </div>
         <button type="button" class="btn btn-success mb-3" onclick="addUrl()">Add Another URL</button>
-        <div class="row mb-3">
+        <div id="schedule-times" class="row mb-3">
             <div class="col">
                 <label for="startTime" class="form-label">Start Time (HH:MM:SS):</label>
                 <input type="text" class="form-control" id="startTime" name="startTime" placeholder="Enter start time" value="07:00:00" required>
@@ -65,25 +65,22 @@
 
     <script>
         let urlCounter = 1;
+        const urlRowTemplate = document.querySelector('[data-url-row="1"]').cloneNode(true);
 
         function addUrl() {
             urlCounter++;
 
             const urlsContainer = document.getElementById('urlsContainer');
 
-            const newRow = document.createElement('div');
-            newRow.classList.add('row', 'mb-3');
+            const newRow = urlRowTemplate.cloneNode(true);
             newRow.dataset.urlRow = urlCounter;
-            newRow.innerHTML = `
-                <div class="col">
-                    <label for="url${urlCounter}" class="form-label">URL ${urlCounter}:</label>
-                    <input type="text" class="form-control" id="url${urlCounter}" name="urls[]" placeholder="Enter URL" required>
-                </div>
-                <div class="col-4">
-                    <label for="duration${urlCounter}" class="form-label">Duration (minutes) ${urlCounter}:</label>
-                    <input type="number" class="form-control" id="duration${urlCounter}" name="durations[]" placeholder="Enter duration" min="1" required>
-                </div>
-            `;
+            for (const name of ['url', 'duration']) {
+                const input = newRow.querySelector(`#${name}1`);
+                const label = newRow.querySelector(`label[for="${name}1"]`);
+                input.id = `${name}${urlCounter}`;
+                label.htmlFor = input.id;
+                label.textContent = label.textContent.replace(/1:$/, `${urlCounter}:`);
+            }
 
             urlsContainer.appendChild(newRow);
         }
