@@ -153,6 +153,13 @@ function AppShell({ children, fontClassName }: AppShellProps) {
         scrollToPosition(restore ? (scrollPositionsRef.current[url] ?? 0) : 0);
       }, Math.max(0, PAGE_TRANSITION_MS - (Date.now() - startedAtRef.current)));
     };
+    // In-page links add a history entry too, but never emit routeChange events.
+    const hashComplete = (url: string) => {
+      currentRouteRef.current = url;
+      trailRef.current = recordEntry(trailRef.current, historyEntryKey(), popRequestedRef.current);
+      popRequestedRef.current = false;
+      setPreviousPage((page) => realignPreviousPage(trailRef.current, page));
+    };
     const error = (err: { cancelled?: boolean }) => {
       clearTimeout(timerRef.current);
       // A newer navigation cancelled this one, leaving the same page on screen.
@@ -165,12 +172,14 @@ function AppShell({ children, fontClassName }: AppShellProps) {
     Router.events.on('routeChangeStart', start);
     Router.events.on('routeChangeComplete', complete);
     Router.events.on('routeChangeError', error);
+    Router.events.on('hashChangeComplete', hashComplete);
     return () => {
       clearTimeout(timerRef.current);
       cancelAnimationFrame(scrollFrameRef.current);
       Router.events.off('routeChangeStart', start);
       Router.events.off('routeChangeComplete', complete);
       Router.events.off('routeChangeError', error);
+      Router.events.off('hashChangeComplete', hashComplete);
       Router.beforePopState(() => true);
       window.history.scrollRestoration = previousScrollRestoration;
     };

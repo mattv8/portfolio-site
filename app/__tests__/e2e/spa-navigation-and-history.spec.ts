@@ -307,6 +307,53 @@ test('falls back to the section without an earlier page', async ({ page }) => {
   await expect(previousLink(page)).toHaveAttribute('data-direction', 'back');
 });
 
+test('keeps history and scroll right around an in-page link', async ({ page }) => {
+  const pageName = 'Simulating a circuit board before I build it';
+  const followInPageLink = async () => {
+    await page.getByRole('link', { name: 'more on that below' }).click();
+    await expect(page).toHaveURL(/\/programming\/trace#why$/);
+  };
+  const tallyLink = page.getByRole('link', { name: 'OpenTally lights' });
+
+  await test.step('the header link leads past the in-page entry', async () => {
+    await gotoRouted(page, '/programming');
+    await activateHexTile(page, '#project-trace');
+    await page.getByRole('link', { name: 'How it simulates a board' }).click();
+    await expect(page.locator('#trace-page')).toBeVisible();
+    await expect(previousLink(page)).toHaveAccessibleName('Back to Trace');
+    await settled(page);
+    await followInPageLink();
+    await previousLink(page).click();
+    await expect(page).toHaveURL(/\/programming\?project=trace$/);
+    await expect(previousLink(page)).toHaveAccessibleName(`Forward to ${pageName}`);
+  });
+
+  await test.step('Back returns to the position left after the in-page link', async () => {
+    await gotoRouted(page, '/programming/trace');
+    await followInPageLink();
+    await tallyLink.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    const left = await page.evaluate(() => Math.round(window.scrollY));
+    expect(left).toBeGreaterThan(0);
+    await tallyLink.click();
+    await expect(page.locator('#open-tally-page')).toBeVisible();
+    await settled(page);
+    await page.goBack();
+    await expect(page.locator('#trace-page')).toBeVisible();
+    await settled(page);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(left);
+  });
+
+  await test.step('a step back over the in-page link is not carried into the next move', async () => {
+    await gotoRouted(page, '/programming/trace');
+    await followInPageLink();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/programming\/trace$/);
+    await tallyLink.click();
+    await expect(page.locator('#open-tally-page')).toBeVisible();
+    await expect(previousLink(page)).toHaveAccessibleName(`Back to ${pageName}`);
+  });
+});
+
 test('skips the address a redirect replaced', async ({ page }) => {
   await gotoRouted(page, '/film');
   await page.evaluate(() => { void (window as unknown as { next: { router: { push: (url: string) => Promise<boolean> } } }).next.router.push('/engineering?project=optical-inspection'); });

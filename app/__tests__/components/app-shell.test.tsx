@@ -28,10 +28,20 @@ function trip(rerender: ReturnType<typeof render>['rerender'], url: string, key:
   const shallow = options.shallow ?? false;
   act(() => { if (options.pop) popHandler(); handlers.routeChangeStart(url, { shallow }); });
   window.history.replaceState({ key }, '');
-  router.pathname = url.split('?')[0];
+  router.pathname = url.split(/[?#]/)[0];
   router.asPath = url;
   rerender(<AppShell><p>{url}</p></AppShell>);
   act(() => { handlers.routeChangeComplete(url, { shallow }); if (options.wait !== false) jest.advanceTimersByTime(PAGE_TRANSITION_MS); });
+}
+
+/** An in-page link or a step back over one. The router reports these without any routeChange event. */
+function hashTrip(url: string, key: string, options: { pop?: boolean } = {}) {
+  act(() => {
+    if (options.pop) popHandler();
+    window.history.replaceState({ key }, '');
+    router.asPath = url;
+    handlers.hashChangeComplete(url, { shallow: false });
+  });
 }
 
 function cancelled() {
@@ -268,6 +278,40 @@ test('opening and closing a project keeps the label and offset of the previous p
   expect(link).toHaveAttribute('href', '/film');
   fireEvent.click(link);
   expect(go).toHaveBeenCalledWith(-1);
+});
+
+test('an in-page link moves the previous page one step further away', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/programming/trace', 'trace');
+  hashTrip('/programming/trace#why', 'trace-why');
+  const link = within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link', { name: 'Back to Home' });
+  fireEvent.click(link);
+  expect(go).toHaveBeenLastCalledWith(-2);
+  hashTrip('/programming/trace', 'trace', { pop: true });
+  fireEvent.click(link);
+  expect(go).toHaveBeenLastCalledWith(-1);
+});
+
+test('restores the position left after an in-page link', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/programming/trace', 'trace');
+  hashTrip('/programming/trace#why', 'trace-why');
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 700 });
+  trip(rerender, '/engineering/open-tally', 'tally');
+  trip(rerender, '/programming/trace#why', 'trace-why', { pop: true });
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 700);
+});
+
+test('a step back over an in-page link does not make the next link count as one', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/programming/trace', 'trace');
+  hashTrip('/programming/trace#why', 'trace-why');
+  hashTrip('/programming/trace', 'trace', { pop: true });
+  document.title = 'Simulating a board';
+  trip(rerender, '/engineering/open-tally', 'tally');
+  expect(screen.getByRole('link', { name: 'Back to Simulating a board' })).toHaveAttribute('href', '/programming/trace');
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
 });
 
 test('a second completion replaces the previous pending swap timer', () => {
