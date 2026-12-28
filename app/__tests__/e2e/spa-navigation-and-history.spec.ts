@@ -2,8 +2,13 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { activateHexTile, stubServers, waitForStableBox } from './support/hex';
 
 const PHONE = { width: 390, height: 844 };
+const DEVICES = [
+  { device: 'a laptop', emulation: { viewport: { width: 1280, height: 800 } } },
+  { device: 'a phone', emulation: { viewport: PHONE, isMobile: true, hasTouch: true } },
+];
 const previousLink = (page: Page) => page.locator('#previous-page-link');
 const settled = (page: Page) => expect(page.locator('#page-content')).toHaveCSS('opacity', '1');
+const scrollPosition = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 const shadowOf = (page: Page) => previousLink(page).evaluate(element => getComputedStyle(element).textShadow);
 
 /** Loads an address and waits until the Next.js router owns the entry, so later clicks stay client-side. */
@@ -29,7 +34,7 @@ async function scrollToEnd(page: Page) {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise(resolve => setTimeout(resolve, 40)); }
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
-  return page.evaluate(() => Math.round(window.scrollY));
+  return scrollPosition(page);
 }
 
 /** Opens a tile that has its own page. It is a link, not a button, so activateHexTile cannot open it. */
@@ -289,15 +294,16 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE, { width: 844, heigh
   });
 }
 
-for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
-  test(`returns to the scroll position it left at ${viewport.width}x${viewport.height}px`, async ({ page }) => {
+for (const { device, emulation } of DEVICES) test.describe(`on ${device}`, () => {
+  test.use(emulation);
+
+  test('returns to the scroll position it left', async ({ page }) => {
     const problems = recordProblems(page);
-    await page.setViewportSize(viewport);
     await gotoRouted(page, '/engineering/open-tally');
     await scrollToEnd(page);
     const caseStudy = page.getByRole('link', { name: 'How the C# app works' });
     await caseStudy.evaluate(element => element.scrollIntoView({ block: 'center' }));
-    const tally = await page.evaluate(() => Math.round(window.scrollY));
+    const tally = await scrollPosition(page);
     expect(tally).toBeGreaterThan(0);
     await caseStudy.click();
     await expect(previousLink(page)).toHaveAccessibleName('Back to OpenTally hardware');
@@ -306,21 +312,22 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
     await settled(page);
     await previousLink(page).click();
     await expect(page.locator('#open-tally-page')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(tally);
+    await expect.poll(() => scrollPosition(page)).toBe(tally);
 
     await gotoRouted(page, '/engineering');
     await waitForStableBox(page.locator('#project-sony-remote'));
     const gallery = await scrollToEnd(page);
+    expect(gallery).toBeGreaterThan(0);
     await followLinkTile(page, '#project-sony-remote');
     await expect(page.locator('#sony-remote-page')).toBeVisible();
     await settled(page);
     await previousLink(page).click();
     await expect(page.locator('#engineering-page')).toBeVisible();
     await settled(page);
-    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(gallery);
+    await expect.poll(() => scrollPosition(page)).toBe(gallery);
     expect(problems).toEqual([]);
   });
-}
+});
 
 test('names Home, and a project that shares its name with this one', async ({ page }) => {
   await gotoRouted(page, '/');
@@ -492,6 +499,8 @@ test('keeps tiles and metric panels clear of the header on phones', async ({ pag
   await waitForStableBox(first);
   const [crumb, tile] = await Promise.all([previousLink(page).boundingBox(), first.boundingBox()]);
   expect(tile!.y).toBeGreaterThanOrEqual(crumb!.y + crumb!.height);
+  // Phones clip this box, so it must reach the screen edges or it cuts the tiles' shadows.
+  expect(await page.locator('#page-content').boundingBox()).toMatchObject({ x: 0, width: PHONE.width });
   await activateHexTile(page, '#server-Atlas');
   await expect(page.locator('#server-details')).toBeVisible();
   await expect(previousLink(page)).toBeHidden();

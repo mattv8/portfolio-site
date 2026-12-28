@@ -353,6 +353,10 @@
 		overflow: hidden;
 	}
 
+	/* Tiles fly in from beyond the right edge. Unclipped, they stretch a phone's viewport and the page loses its scroll position.
+	   The box covers the body margin too, so the clip sits at the screen edge and leaves tile shadows whole. */
+	#page-content:has([data-hex-grid]) { overflow-x: clip; margin-inline: -8px; padding-inline: 8px; }
+
 	/* These grids otherwise start under the header. */
 	#site-header + main :is(#server-grid, #running-content) { margin-top: 64px; }
 
