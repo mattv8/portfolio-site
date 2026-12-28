@@ -156,7 +156,7 @@ test('engineering opens eligible deep links only when the router is ready', () =
   expect(screen.getByTestId('project-garage-controller')).toHaveAttribute('data-top', linkedTop);
 });
 
-test('an open engineering project is measured again when the window scrolls for the arriving page', () => {
+test('an open engineering project is measured again after an arrival scroll and after a resize', () => {
   const page = (arrivalScroll: number) => <ArrivalScrollContext value={arrivalScroll}><EngineeringPage /></ArrivalScrollContext>;
   const { rerender } = render(page(0));
   const measureGrid = jest.spyOn(document.getElementById('engineering-grid-wrapper')!, 'getBoundingClientRect').mockReturnValue({ top: 249 } as DOMRect);
@@ -167,10 +167,14 @@ test('an open engineering project is measured again when the window scrolls for 
   measureGrid.mockReturnValue({ top: 184 } as DOMRect);
   rerender(page(1));
   expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 184px)');
+  measureGrid.mockReturnValue({ top: 120 } as DOMRect);
+  fireEvent(window, new Event('resize'));
+  expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 120px)');
 
   fireEvent.keyDown(window, { key: 'Escape' });
   measureGrid.mockClear();
   rerender(page(2));
+  fireEvent(window, new Event('resize'));
   expect(measureGrid).not.toHaveBeenCalled();
 });
 

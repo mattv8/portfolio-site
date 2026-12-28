@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PROJECTS } from '../../lib/projects';
-import { activateHexTile, waitForStableBox } from './support/hex';
+import { activateHexTile, expectDialogBelowHeader, waitForStableBox } from './support/hex';
 
 async function openProject(page: Page, slug: string) {
   await activateHexTile(page, `#project-${slug}`);
@@ -84,6 +84,7 @@ test('an open engineering panel retains measurable bounds across viewport change
   ]) {
     await page.setViewportSize(viewport);
     await waitForStableBox(dialog);
+    await expectDialogBelowHeader(page);
     const [panel, button] = await Promise.all([dialog.boundingBox(), close.boundingBox()]);
     expect(panel).not.toBeNull();
     expect(button).not.toBeNull();

@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { activateHexTile, stubServers, waitForStableBox } from './support/hex';
+import { activateHexTile, expectDialogBelowHeader, stubServers, waitForStableBox } from './support/hex';
 
 const PHONE = { width: 390, height: 844 };
 const DEVICES = [
@@ -44,14 +44,6 @@ async function followLinkTile(page: Page, selector: string) {
   await link.hover();
   await expect(tile).toHaveClass(/flipped/);
   await link.click();
-}
-
-async function expectDialogBelowHeader(page: Page) {
-  const dialog = page.locator('#project-details');
-  // The box can hold still for a moment before the tile starts to grow into the dialog.
-  await expect.poll(() => dialog.evaluate(element => element.closest('.hex')!.getAnimations().length)).toBe(0);
-  const { y } = (await dialog.boundingBox())!;
-  expect(Math.abs(y - Math.max(64, 0.08 * page.viewportSize()!.height)), `dialog top ${y}`).toBeLessThan(2);
 }
 
 test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {

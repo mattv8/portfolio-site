@@ -43,7 +43,11 @@ export default function EngineeringPage() {
   }, [router, router.isReady, router.query.project]);
   // AppShell scrolls the window after this page has rendered, so arrivalScroll measures again.
   useLayoutEffect(() => {
-    if (selectedId) setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
+    if (!selectedId) return;
+    const measure = () => setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, [selectedId, arrivalScroll]);
   const syncUrl = useCallback((slug: string | null) => {
     void router.replace({ pathname: '/engineering', query: slug ? { project: slug } : {} }, undefined, { shallow: true, scroll: false });
