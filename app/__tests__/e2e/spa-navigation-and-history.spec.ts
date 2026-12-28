@@ -32,6 +32,15 @@ async function scrollToEnd(page: Page) {
   return page.evaluate(() => Math.round(window.scrollY));
 }
 
+/** Opens a tile that has its own page. It is a link, not a button, so activateHexTile cannot open it. */
+async function followLinkTile(page: Page, selector: string) {
+  const tile = page.locator(selector);
+  const link = tile.locator('.hex_link');
+  await link.hover();
+  await expect(tile).toHaveClass(/flipped/);
+  await link.click();
+}
+
 test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {
   await page.goto('/engineering?project=garage-controller');
   const panel = page.getByRole('dialog', { name: 'Garage door controller' });
@@ -300,11 +309,10 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(tally);
 
     await gotoRouted(page, '/engineering');
-    await settled(page);
+    await waitForStableBox(page.locator('#project-sony-remote'));
     const gallery = await scrollToEnd(page);
-    await page.locator('#home-hex-link').click();
-    await expect(page.locator('#landing-page')).toBeVisible();
-    await expect(previousLink(page)).toHaveAccessibleName('Back to Engineering projects');
+    await followLinkTile(page, '#project-sony-remote');
+    await expect(page.locator('#sony-remote-page')).toBeVisible();
     await settled(page);
     await previousLink(page).click();
     await expect(page.locator('#engineering-page')).toBeVisible();
@@ -324,7 +332,7 @@ test('names Home, and a project that shares its name with this one', async ({ pa
   await settled(page);
   await previousLink(page).click();
   await expect(page.locator('#landing-page')).toBeVisible();
-  await expect(previousLink(page)).toHaveAccessibleName('Forward to Engineering projects');
+  await expect(page.locator('#site-header')).toHaveCount(0);
   await gotoRouted(page, '/programming?project=open-tally');
   await page.getByRole('link', { name: 'How I built the lights' }).click();
   await expect(page.locator('#open-tally-page')).toBeVisible();
@@ -426,12 +434,8 @@ for (const [name, press] of [
 
 test('rapid browser Back keeps the right target', async ({ page }) => {
   await gotoRouted(page, '/engineering');
-  const tile = page.locator('#project-open-tally');
-  await waitForStableBox(tile);
-  // The OpenTally tile is a link, not a button, so it cannot use activateHexTile.
-  await tile.locator('.hex_link').hover();
-  await expect(tile).toHaveClass(/flipped/);
-  await tile.locator('.hex_link').click();
+  await waitForStableBox(page.locator('#project-open-tally'));
+  await followLinkTile(page, '#project-open-tally');
   await expect(page.locator('#open-tally-page')).toBeVisible();
   await settled(page);
   await page.getByRole('link', { name: 'How the C# app works' }).click();
@@ -495,11 +499,9 @@ test('keeps tiles and metric panels clear of the header on phones', async ({ pag
   await expect(previousLink(page)).toBeVisible();
   await page.locator('#home-hex-link').click();
   await expect(page.locator('#landing-page')).toBeVisible();
-  await expect(previousLink(page)).toHaveAccessibleName('Back to Homelab');
   await settled(page);
-  const [header, grid] = await Promise.all([previousLink(page).boundingBox(), page.locator('#landing-grid').boundingBox()]);
-  expect(header!.x).toBe(16);
-  expect(grid!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+  await expect(page.locator('#site-header')).toHaveCount(0);
+  expect((await page.locator('#landing-grid').boundingBox())!.y).toBeLessThan(20);
 });
 
 for (const tool of ['prng-tests', 'chrome-sign-builder']) {
