@@ -20,6 +20,14 @@ export async function waitForStableBox(locator: Locator) {
   }).toBe(true);
 }
 
+export async function expectDialogBelowHeader(page: Page) {
+  const dialog = page.locator('#project-details');
+  // The box can hold still for a moment before the tile starts to grow into the dialog.
+  await expect.poll(() => dialog.evaluate(element => element.closest('.hex')!.getAnimations().length)).toBe(0);
+  const { y } = (await dialog.boundingBox())!;
+  expect(Math.abs(y - Math.max(64, 0.08 * page.viewportSize()!.height)), `dialog top ${y}`).toBeLessThan(2);
+}
+
 export const defaultServers: ServerStatus[] = ['Atlas', 'Boreas'].map((host, index) => ({
   host, status: index ? 'stopped' : 'running', cpu: 0.2, mem: 4, maxmem: 8,
   disk: 40, maxdisk: 100, uptime: 86400, uptimeHR: '1d 0h 0m',
