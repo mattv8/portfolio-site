@@ -411,3 +411,11 @@ test('keeps tiles and metric panels clear of the header on phones', async ({ pag
   expect(header!.x).toBe(16);
   expect(grid!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
 });
+
+for (const tool of ['prng-tests', 'chrome-sign-builder']) {
+  test(`${tool} links back to the software projects`, async ({ page }) => {
+    await page.goto(`/pub/${tool}.html`);
+    await previousLink(page).click();
+    await expect(page).toHaveURL(/\/programming$/);
+  });
+}
