@@ -12,9 +12,24 @@ async function gotoRouted(page: Page, url: string) {
   await page.waitForFunction(() => typeof (history.state as { key?: unknown } | null)?.key === 'string');
 }
 
+function recordProblems(page: Page) {
+  const problems: string[] = [];
+  page.on('pageerror', error => problems.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
+  return problems;
+}
+
 /** The alpha of each shadow layer. These stay put while the colour changes. */
 function shadowAlphas(shadow: string) {
   return (shadow.match(/rgba?\([^)]*\)/g) ?? []).map(color => Number(color.slice(0, -1).split(',').pop()));
+}
+
+async function scrollToEnd(page: Page) {
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise(resolve => setTimeout(resolve, 40)); }
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  return page.evaluate(() => Math.round(window.scrollY));
 }
 
 test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {
@@ -113,7 +128,7 @@ test('mobile engineering scroll is recorded across home and browser back', async
   await page.goBack();
   await expect(page.locator('#engineering-page')).toBeVisible();
   await expect(page.locator('#page-content')).toHaveAttribute('data-transition-state', 'in');
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(Math.min(before, homeScrollRange), 0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0);
   const after = await page.evaluate(() => window.scrollY);
   await testInfo.attach('route-scroll.json', { body: JSON.stringify({ before, home, after }), contentType: 'application/json' });
   expect(home).toBe(0);
@@ -219,6 +234,40 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE, { width: 844, heigh
     await expect(page.getByRole('dialog', { name: 'Trace' })).toBeVisible();
     await expect(previousLink(page)).toHaveAccessibleName('Back to Garage door controller');
     expect(await page.evaluate(() => history.length)).toBe(length);
+  });
+}
+
+for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
+  test(`returns to the scroll position it left at ${viewport.width}x${viewport.height}px`, async ({ page }) => {
+    const problems = recordProblems(page);
+    await page.setViewportSize(viewport);
+    await gotoRouted(page, '/engineering/open-tally');
+    await scrollToEnd(page);
+    const caseStudy = page.getByRole('link', { name: 'How the C# app works' });
+    await caseStudy.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    const tally = await page.evaluate(() => Math.round(window.scrollY));
+    expect(tally).toBeGreaterThan(0);
+    await caseStudy.click();
+    await expect(previousLink(page)).toHaveAccessibleName('Back to OpenTally hardware');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/programming$/);
+    await settled(page);
+    await previousLink(page).click();
+    await expect(page.locator('#open-tally-page')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(tally);
+
+    await gotoRouted(page, '/engineering');
+    await settled(page);
+    const gallery = await scrollToEnd(page);
+    await page.locator('#home-hex-link').click();
+    await expect(page.locator('#landing-page')).toBeVisible();
+    await expect(previousLink(page)).toHaveAccessibleName('Back to Engineering projects');
+    await settled(page);
+    await previousLink(page).click();
+    await expect(page.locator('#engineering-page')).toBeVisible();
+    await settled(page);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(gallery);
+    expect(problems).toEqual([]);
   });
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Router, { useRouter } from 'next/router';
+import { flushSync } from 'react-dom';
 import { pageNameFromTitle } from '@/lib/page-title';
 import { describePreviousPage, EMPTY_TRAIL, isAhead, isSamePage, realignPreviousPage, recordEntry, type PageTrail, type PreviousPage, type VisitedPage } from '@/lib/page-trail';
 import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
@@ -34,6 +35,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
   const [previousPage, setPreviousPage] = useState<PreviousPage | null>(null);
   const startedAtRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const scrollFrameRef = useRef(0);
 
   useEffect(() => {
     pathnameRef.current = router.pathname;
@@ -90,6 +92,17 @@ function AppShell({ children, fontClassName }: AppShellProps) {
   }, []);
 
   useEffect(() => {
+    // Running adds its tiles after the page appears, so aim again until the page is tall enough or the visitor scrolls.
+    const scrollToPosition = (top: number) => {
+      const deadline = performance.now() + PAGE_TRANSITION_MS;
+      const aim = () => {
+        window.scrollTo(0, top);
+        const reached = window.scrollY;
+        if (reached >= top - 1 || performance.now() >= deadline) return;
+        scrollFrameRef.current = requestAnimationFrame(() => { if (window.scrollY === reached) aim(); });
+      };
+      aim();
+    };
     const beforePop = () => {
       popRequestedRef.current = true;
       return true;
@@ -97,6 +110,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
     const start = (url: string, { shallow }: { shallow: boolean }) => {
       isPopRef.current = popRequestedRef.current;
       popRequestedRef.current = false;
+      cancelAnimationFrame(scrollFrameRef.current);
       // Back and Forward can report a shallow change even when the page differs.
       if (shallow && isSamePage(url, currentRouteRef.current)) {
         // Closing a project cancels a loading navigation, so no page is being left.
@@ -128,12 +142,15 @@ function AppShell({ children, fontClassName }: AppShellProps) {
       timerRef.current = setTimeout(() => {
         const left = leavingRef.current;
         leavingRef.current = null;
-        // A redirect or a quick return ends on the entry being left, so the page before it is still the previous one.
-        if (left && left.key !== historyEntryKey()) setPreviousPage(describePreviousPage(trailRef.current, left, url));
-        else setPreviousPage((page) => realignPreviousPage(trailRef.current, page));
-        setDisplayedPathname(pathnameRef.current);
-        setTransitionState('in');
-        window.scrollTo(0, restore ? (scrollPositionsRef.current[url] ?? 0) : 0);
+        // Put the arriving page in place first. Until then the window can only scroll as far as the old page.
+        flushSync(() => {
+          // A redirect or a quick return ends on the entry being left, so the page before it is still the previous one.
+          if (left && left.key !== historyEntryKey()) setPreviousPage(describePreviousPage(trailRef.current, left, url));
+          else setPreviousPage((page) => realignPreviousPage(trailRef.current, page));
+          setDisplayedPathname(pathnameRef.current);
+          setTransitionState('in');
+        });
+        scrollToPosition(restore ? (scrollPositionsRef.current[url] ?? 0) : 0);
       }, Math.max(0, PAGE_TRANSITION_MS - (Date.now() - startedAtRef.current)));
     };
     const error = (err: { cancelled?: boolean }) => {
@@ -150,6 +167,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
     Router.events.on('routeChangeError', error);
     return () => {
       clearTimeout(timerRef.current);
+      cancelAnimationFrame(scrollFrameRef.current);
       Router.events.off('routeChangeStart', start);
       Router.events.off('routeChangeComplete', complete);
       Router.events.off('routeChangeError', error);

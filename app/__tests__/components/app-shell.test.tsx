@@ -336,6 +336,18 @@ test('a second back after a cancelled first back still restores scroll', () => {
   expect(screen.getByRole('link', { name: 'Forward to Film' })).toBeInTheDocument();
 });
 
+test('stops retrying a scroll restore when the shell unmounts', () => {
+  const { unmount } = render(<AppShell><p>Home</p></AppShell>);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 100 });
+  act(() => { handlers.routeChangeStart('/film', { shallow: false }); handlers.routeChangeComplete('/film', { shallow: false }); jest.advanceTimersByTime(500); });
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+  act(() => { popHandler(); handlers.routeChangeStart('/', { shallow: false }); handlers.routeChangeComplete('/', { shallow: false }); jest.advanceTimersByTime(500); });
+  unmount();
+  (window.scrollTo as jest.Mock).mockClear();
+  act(() => jest.advanceTimersByTime(500));
+  expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
 test('keeps the earlier target when a redirect replaces the current entry', () => {
   const { rerender } = render(<AppShell><p>Home</p></AppShell>);
   trip(rerender, '/film', 'film');
@@ -397,4 +409,57 @@ test('a cancelled navigation followed by a shallow change records the updated ad
   trip(rerender, '/programming', 'programming', { shallow: true });
   trip(rerender, '/server', 'server');
   expect(screen.getByRole('link', { name: 'Back to Programming' })).toHaveAttribute('href', '/programming');
+});
+
+function restoreOnShortPage() {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  let position = 120;
+  let range = 0;
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => position });
+  (window.scrollTo as jest.Mock).mockImplementation((_x: number, top: number) => { position = Math.min(top, range); });
+  trip(rerender, '/film', 'film');
+  trip(rerender, '/', 'home', { pop: true });
+  return {
+    setRange: (value: number) => { range = value; },
+    setPosition: (value: number) => { position = value; },
+  };
+}
+
+test('retries a short page until it reaches the restored position, then stops', () => {
+  const page = restoreOnShortPage();
+  const scroll = window.scrollTo as jest.Mock;
+  scroll.mockClear();
+  act(() => jest.advanceTimersByTime(48));
+  expect(scroll.mock.calls.length).toBeGreaterThan(1);
+  expect(window.scrollY).toBe(0);
+  page.setRange(120);
+  act(() => jest.advanceTimersByTime(32));
+  expect(window.scrollY).toBe(120);
+  const calls = scroll.mock.calls.length;
+  act(() => jest.advanceTimersByTime(100));
+  expect(scroll).toHaveBeenCalledTimes(calls);
+});
+
+test('stops retrying when the visitor scrolls', () => {
+  const page = restoreOnShortPage();
+  (window.scrollTo as jest.Mock).mockClear();
+  page.setPosition(10);
+  act(() => jest.advanceTimersByTime(48));
+  expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+test('stops retrying after the transition deadline', () => {
+  restoreOnShortPage();
+  act(() => jest.advanceTimersByTime(PAGE_TRANSITION_MS + 32));
+  const calls = (window.scrollTo as jest.Mock).mock.calls.length;
+  expect(calls).toBeGreaterThan(1);
+  act(() => jest.advanceTimersByTime(100));
+  expect(window.scrollTo).toHaveBeenCalledTimes(calls);
+});
+
+test('stops retrying when another navigation starts', () => {
+  restoreOnShortPage();
+  (window.scrollTo as jest.Mock).mockClear();
+  act(() => { handlers.routeChangeStart('/server', { shallow: false }); jest.advanceTimersByTime(48); });
+  expect(window.scrollTo).not.toHaveBeenCalled();
 });
