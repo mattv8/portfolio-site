@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { activateHexTile, stubServers } from './support/hex';
+import { activateHexTile, stubServers, waitForStableBox } from './support/hex';
 
 test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {
   await page.goto('/engineering?project=garage-controller');
@@ -80,6 +80,61 @@ test('back from server restores the page transition state to in', async ({ page 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#landing-page')).toBeVisible();
   await expect(page.locator('#page-content')).toHaveAttribute('data-transition-state', 'in');
+});
+
+test('mobile engineering scroll is recorded across home and browser back', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto('/engineering');
+  await expect(page.locator('#engineering-page')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  await page.locator('#home-hex-link').evaluate((element: HTMLElement) => element.click());
+  await expect(page.locator('#landing-page')).toBeVisible();
+  await expect(page.locator('#page-content')).toHaveAttribute('data-transition-state', 'in');
+  const home = await page.evaluate(() => window.scrollY);
+  const homeScrollRange = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  await page.goBack();
+  await expect(page.locator('#engineering-page')).toBeVisible();
+  await expect(page.locator('#page-content')).toHaveAttribute('data-transition-state', 'in');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(Math.min(before, homeScrollRange), 0);
+  const after = await page.evaluate(() => window.scrollY);
+  await testInfo.attach('route-scroll.json', { body: JSON.stringify({ before, home, after }), contentType: 'application/json' });
+  expect(home).toBe(0);
+  expect(before).toBeGreaterThan(homeScrollRange);
+});
+
+test('records landing tile center hit targets on a short desktop', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/');
+  const tiles = page.locator('#engineering, #server');
+  await expect.poll(async () => {
+    const engineering = await page.locator('#engineering').boundingBox();
+    const server = await page.locator('#server').boundingBox();
+    return engineering !== null && server !== null && engineering.y > server.y + server.height / 2;
+  }).toBe(true);
+  for (const tile of await tiles.all()) await waitForStableBox(tile);
+  const targets = await tiles.evaluateAll(elements => elements.map(element => {
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return {
+      tile: element.id,
+      center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+      hit: hit?.closest('[id]')?.id ?? null,
+    };
+  }));
+  await testInfo.attach('short-desktop-hit-targets.json', { body: JSON.stringify(targets), contentType: 'application/json' });
+  expect(targets).toHaveLength(2);
+  for (const target of targets) {
+    expect(target.center.x).toBeGreaterThanOrEqual(0);
+    expect(target.center.x).toBeLessThan(1280);
+    expect(target.center.y).toBeGreaterThanOrEqual(0);
+    expect(target.center.y).toBeLessThan(600);
+    expect(target.hit).not.toBeNull();
+  }
+  expect(targets.find(target => target.tile === 'server')?.hit).toBe('server');
+  expect(targets.find(target => target.tile === 'engineering')!.center.y)
+    .toBeGreaterThan(targets.find(target => target.tile === 'server')!.center.y);
 });
 
 test('history navigation preserves the video and does not push entries', async ({ page }) => {

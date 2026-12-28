@@ -89,6 +89,42 @@ it('backfills v1 archives once, preserves unreturned runs, and enriches fetched 
   `);
 });
 
+it('stamps an empty v1 backfill as v2 and filters the next request', () => {
+  runScript(`
+    const { toRunningActivity } = await import(${JSON.stringify(pathToFileURL(resolve(process.cwd(), 'sync/activities.ts')).href)});
+    const old = toRunningActivity(point(1, '2026-01-01T00:00:00Z'), []);
+    const original = JSON.stringify({ lastCacheDate: 'old', activities: [old] });
+    await writeFile(archivePath, original);
+    const dates = [];
+    const client = { listExercises: async (date) => { dates.push(date); return []; }, listHeartRate: async () => [], listDistance: async () => [] };
+    assert.deepEqual(await syncOnce({ client, archivePath, now }), { exercises: 0, runs: 0 });
+    const saved = JSON.parse(await readFile(archivePath, 'utf8'));
+    assert.deepEqual(saved, { schemaVersion: 2, activities: [old], lastCacheDate: now.toISOString() });
+    assert.notEqual(await readFile(archivePath, 'utf8'), original);
+    await syncOnce({ client, archivePath, now });
+    assert.deepEqual(dates, [undefined, '2026-11-22']);
+  `);
+});
+
+it('removes a recent returned run lacking its optional summary while retaining an older run', () => {
+  runScript(`
+    const { toRunningActivity } = await import(${JSON.stringify(pathToFileURL(resolve(process.cwd(), 'sync/activities.ts')).href)});
+    const old = toRunningActivity(point(1, '2026-01-01T00:00:00Z'), []);
+    const recent = toRunningActivity(point(2, '2026-12-01T00:00:00Z'), []);
+    const original = JSON.stringify({ schemaVersion: 2, lastCacheDate: 'old', activities: [recent, old] });
+    await writeFile(archivePath, original);
+    const returned = point(2, '2026-12-01T00:00:00Z');
+    delete returned.exercise.metricsSummary;
+    const dates = [];
+    const client = { listExercises: async (date) => { dates.push(date); return [returned]; }, listHeartRate: async () => { throw new Error('unexpected telemetry'); }, listDistance: async () => { throw new Error('unexpected telemetry'); } };
+    assert.deepEqual(await syncOnce({ client, archivePath, now }), { exercises: 1, runs: 0 });
+    const bytes = await readFile(archivePath, 'utf8');
+    assert.notEqual(bytes, original);
+    assert.deepEqual(JSON.parse(bytes), { schemaVersion: 2, activities: [old], lastCacheDate: now.toISOString() });
+    assert.deepEqual(dates, ['2026-11-22']);
+  `);
+});
+
 it('forces full sync through syncOnce and runCli without deleting existing runs', () => {
   runScript(`
     const { toRunningActivity } = await import(${JSON.stringify(pathToFileURL(resolve(process.cwd(), 'sync/activities.ts')).href)});

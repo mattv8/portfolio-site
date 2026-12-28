@@ -93,6 +93,27 @@ test('extracts optional statistics, zones and valid splits', () => {
   expect(activity.splits?.[0]).not.toHaveProperty('isPartial');
 });
 
+test('numbers the usable distance split after one missing metrics', () => {
+  const point: ExercisePoint = { ...run, exercise: { ...run.exercise, splits: [
+    { splitType: 'DISTANCE', activeDuration: '600s' },
+    { splitType: 'DISTANCE', activeDuration: '600s', metricsSummary: { distanceMillimeters: 1609344 } },
+  ] } };
+  expect(toRunningActivity(point, []).splits).toMatchObject([{ mile: 1, paceFormatted: '10:00' }]);
+});
+
+test('uses active duration for summary while pace buckets retain elapsed pause gaps', () => {
+  const point = { ...run, exercise: { ...run.exercise, activeDuration: '480s' } };
+  const points = [
+    distancePoint('2026-01-01T02:00:00Z', '2026-01-01T02:01:00Z', 160000),
+    distancePoint('2026-01-01T02:01:00Z', '2026-01-01T02:02:00Z', 1000),
+    distancePoint('2026-01-01T02:02:00Z', '2026-01-01T02:03:00Z', 160000),
+  ];
+  const activity = toRunningActivity(point, [], points);
+  expect(activity.duration).toBe(480);
+  expect(activity.summary.durationSeconds).toBe(480);
+  expect(activity.chartData?.pace).toEqual({ labels: ['0:00', '1:00', '2:00'], paceMinPerMile: [10.06, null, 10.06] });
+});
+
 test('omits invalid optional stats and falls back to sample heart rate', () => {
   const sample = (bpm: string): HeartRatePoint => ({ heartRate: {
     sampleTime: { physicalTime: '2026-01-01T02:00:00Z', utcOffset: '0s' }, beatsPerMinute: bpm,

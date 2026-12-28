@@ -9,7 +9,7 @@ export function MileSplitsCard({ splits }: { splits: RunningSplit[] }) {
   const maxSpeed = Math.max(...speedBase.map((split) => 1 / split.paceMinPerMile));
   return <section id="running-splits" className={styles.telemetryCard}>
     <div className={styles.chartHeader}><h2>Mile Splits</h2></div>
-    <table className={styles.splitsTable}>
+    <table id="running-splits-table" className={styles.splitsTable}>
       <caption className={styles.visuallyHidden}>Mile splits</caption>
       <thead><tr><th scope="col">Mile</th><th scope="col">Pace</th><th scope="col" className={styles.visuallyHidden}>Relative speed</th></tr></thead>
       <tbody>{splits.map((split) => {

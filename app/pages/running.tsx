@@ -9,6 +9,7 @@ import { useShardedFetch } from '@/hooks/useShardedFetch';
 import { fetchApiData } from '@/lib/api-client';
 import { DEFAULT_ACTIVITY_PAGE_SIZE } from '@/lib/running/constants';
 import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
+import { metricPanelDimensions } from '@/lib/metric-panel';
 import type { RunningActivityListResponse } from '@/types/api';
 import type { HexGridLayoutInfo } from '@/types/hex';
 import type { RunningActivityDetail } from '@/types/running';
@@ -21,14 +22,6 @@ const activityTypeMap: Record<string, string> = {
 };
 async function fetchDetail(id: string, signal: AbortSignal): Promise<RunningActivityDetail> {
   return fetchApiData<RunningActivityDetail>(`/api/running/${encodeURIComponent(id)}`, signal, 'Unable to load activity details');
-}
-
-function measurePanel(isMobile: boolean) {
-  const inset = isMobile ? 10 : 24;
-  const gridTop = document.getElementById('running-grid')?.getBoundingClientRect().top ?? 0;
-  const available = Math.max(320, window.innerHeight - 2 * inset);
-  return { top: inset - gridTop, width: isMobile ? '100%' : Math.min(880, window.innerWidth - 2 * inset),
-    height: isMobile ? available : Math.min(860, available) };
 }
 
 export default function RunningPage() {
@@ -53,7 +46,9 @@ export default function RunningPage() {
   const loadMoreController = useRef<AbortController | null>(null);
   const handleClose = useCallback(() => setSelectedId(null), []);
   const measure = useCallback(() => {
-    const next = measurePanel(window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
+    const isMobile = window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false;
+    const gridTop = document.getElementById('running-grid')?.getBoundingClientRect().top ?? 0;
+    const next = metricPanelDimensions({ gridTop, viewportHeight: window.innerHeight, viewportWidth: isMobile ? 0 : window.innerWidth, isMobile });
     setDimensions((previous) => previous.top === next.top && previous.width === next.width && previous.height === next.height ? previous : next);
   }, []);
   const retryDetail = useCallback(() => {

@@ -7,6 +7,10 @@ import type { RunningChartData, RunningSplit } from '@/types/running';
 import styles from '@/styles/Running.module.css';
 
 jest.mock('chart.js/auto', () => jest.fn().mockImplementation(() => ({ destroy: mockDestroy })));
+jest.mock('@/components/running/pace-utils', () => {
+  const actual = jest.requireActual('@/components/running/pace-utils');
+  return { ...actual, smoothPaceSeries: jest.fn(actual.smoothPaceSeries), computePaceBounds: jest.fn(actual.computePaceBounds) };
+});
 const mockDestroy = jest.fn();
 const chartMock = Chart as jest.MockedClass<typeof Chart>;
 const summary = { startTime: '', activityDate: '', durationSeconds: 1000, durationFormatted: '16:40',
@@ -41,6 +45,30 @@ describe('running pace utilities', () => {
 });
 
 describe('running telemetry', () => {
+  it('computes pace once from raw values without pace calculations for other charts', () => {
+    const smooth = jest.mocked(smoothPaceSeries);
+    const bounds = jest.mocked(computePaceBounds);
+    smooth.mockClear();
+    bounds.mockClear();
+    const data: RunningChartData = { ...outdoor, pace: { labels: ['0', '1', '2'], paceMinPerMile: [8, 5, 9] } };
+    const { rerender, unmount } = render(<RunningTelemetryCharts chartData={data} summary={summary} />);
+    const config = chartMock.mock.calls[0][1] as ChartConfiguration<'line'>;
+    expect(smooth).toHaveBeenCalledTimes(1);
+    expect(bounds).toHaveBeenCalledTimes(1);
+    expect(bounds).toHaveBeenCalledWith([8, 5, 9], 8);
+    expect(config.data.datasets[0].data).toEqual([8, 8, 9]);
+    expect(config.options?.scales?.y?.min).toBe(5);
+    expect(config.options?.scales?.y?.max).toBe(10);
+    expect(screen.getByRole('img', { name: 'Pace over elapsed time, Avg 8:00 /mi, fastest 8:00' })).toBeInTheDocument();
+    rerender(<RunningTelemetryCharts chartData={data} summary={summary} />);
+    expect(smooth).toHaveBeenCalledTimes(1);
+    expect(bounds).toHaveBeenCalledTimes(1);
+    expect(chartMock).toHaveBeenCalledTimes(2);
+    expect(mockDestroy).not.toHaveBeenCalled();
+    unmount();
+    expect(mockDestroy).toHaveBeenCalledTimes(2);
+  });
+
   it('renders outdoor data, pace options, accessible splits and cleans up charts', () => {
     const { container, unmount } = render(<RunningTelemetryCharts chartData={outdoor} summary={summary} heartRateZones={zones} splits={splits} />);
     expect(screen.getAllByRole('img')).toHaveLength(2);
@@ -87,6 +115,12 @@ describe('running telemetry', () => {
     expect(screen.getByRole('img', { name: 'Temperature over elapsed time, 98.6–99 °F' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Heart Rate over elapsed time, Avg 135 bpm, peak 140 bpm' })).toBeInTheDocument();
     expect(chartMock.mock.calls.map((call) => call[1].data.labels)).toEqual([legacy.labels, legacy.labels, legacy.labels]);
+  });
+
+  it('uses elapsed labels when supplied while retaining the accessible time-axis name', () => {
+    render(<RunningTelemetryCharts chartData={outdoor} summary={summary} />);
+    expect(screen.getByRole('img', { name: 'Heart Rate over elapsed time, Avg 150 bpm, peak 160 bpm' })).toBeInTheDocument();
+    expect(chartMock.mock.calls[1][1].data.labels).toEqual(['0:00', '1:00', '2:00']);
   });
 
   it('reports the fastest plotted pace rather than an isolated outlier', () => {

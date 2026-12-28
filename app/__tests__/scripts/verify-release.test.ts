@@ -38,8 +38,8 @@ test.each(['server.js', '.next/static/chunks', 'public'])('requires release outp
 });
 
 test.each([
-  '.env', 'nested/.env.production', 'data/resume.json', 'data/film-resume.json',
-  'data/running-archive.json', '__tests__/fixtures/resume.sample.json',
+  '.env', '.env.sync', 'nested/.env.production', 'data/resume.json', 'data/film-resume.json',
+  'data/running-archive.json', 'data/running/running-archive.json', '__tests__/fixtures/resume.sample.json',
   '__tests__/fixtures/film-resume.sample.json', '__tests__/fixtures/running-archive.sample.json',
 ])('rejects private runtime file %s without logging contents', (name) => {
   put(name);
@@ -60,7 +60,7 @@ test('rejects symlinks in public outputs rather than skipping their contents', (
   expect(verify().status).not.toBe(0);
 });
 
-test.each(['INFLUX_TOKEN', 'GOOGLE_HEALTH_CLIENT_SECRET', 'GOOGLE_HEALTH_REFRESH_TOKEN'])('rejects runtime secret image env %s without printing values', (name) => {
+test.each(['INFLUX_TOKEN', 'TURNSTILE_SECRET_KEY', 'GOOGLE_HEALTH_CLIENT_SECRET', 'GOOGLE_HEALTH_REFRESH_TOKEN'])('rejects runtime secret image env %s without printing values', (name) => {
   const result = verify(JSON.stringify([`${name}=private-value`]));
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain('runtime-secret');

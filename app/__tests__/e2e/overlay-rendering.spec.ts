@@ -17,6 +17,25 @@ async function openOverlay(page: Page, overlay: typeof overlays[number]) {
   return dialog;
 }
 
+test('records server panel and close control at short desktop height', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 320 });
+  const dialog = await openOverlay(page, overlays[1]);
+  const close = dialog.getByRole('button', { name: 'Close panel' });
+  const panel = await dialog.boundingBox();
+  const button = await close.boundingBox();
+  expect(panel).not.toBeNull();
+  expect(button).not.toBeNull();
+  expect(panel!.y).toBeGreaterThanOrEqual(0);
+  expect(button!.x).toBeGreaterThanOrEqual(panel!.x);
+  expect(button!.x + button!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
+  expect(button!.y).toBeGreaterThanOrEqual(panel!.y);
+  expect(button!.y + button!.height).toBeLessThanOrEqual(320);
+  await testInfo.attach('short-server-panel.json', {
+    body: JSON.stringify({ viewport: page.viewportSize(), panel, button }),
+    contentType: 'application/json',
+  });
+});
+
 for (const overlay of overlays) {
   test(`${overlay.name} overlay keeps its header full-width and content keyboard-scrollable`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

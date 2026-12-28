@@ -68,22 +68,29 @@ Steps:
 
    The local output file keeps mode 0600.
 
-3. Recreate `running-sync` so it reads the file. Compose requires `PORTFOLIO_IMAGE`, which the deploy workflow exports only during a deployment. Read the deployed image reference from the running site container first:
+3. Recreate `running-sync` so it reads the file. Compose requires `PORTFOLIO_IMAGE`, which the deploy workflow exports only during a deployment. For an existing worker, use its image (which can differ from the site after rollback):
 
    ```sh
    cd /opt/stacks/portfolio
-   export PORTFOLIO_IMAGE="$(docker inspect --format '{{.Config.Image}}' portfolio)"
+   export PORTFOLIO_IMAGE="$(docker inspect --format '{{.Config.Image}}' portfolio-running-sync)"
    docker compose -f compose.sync.yaml up -d --force-recreate
+   ```
+
+   If the worker does not yet exist, use the running site image instead before the Compose command:
+
+   ```sh
+   export PORTFOLIO_IMAGE="$(docker inspect --format '{{.Config.Image}}' portfolio)"
    ```
 
 The deploy workflow copies the sync Compose file to `compose.sync.yaml` and starts the worker only after the site passes readiness. If the worker fails to start, the workflow shows a warning and the deploy still succeeds. A site rollback does not change the worker. Without `.env.sync`, the worker stays idle and logs the names of the missing credentials.
 
 ### Manual run
 
-To sync once, stop the scheduled worker first so it cannot race the one-off writer on the archive or its `.tmp` file. Run the same image with the `--once` option, then start the worker again, even if the one-off fails. Use the same `PORTFOLIO_IMAGE` export as in step 3:
+To sync once, stop the scheduled worker first so it cannot race the one-off writer on the archive or its `.tmp` file. Export the running worker's image (it may differ from the site after a rollback), run it with `--once`, then start the worker again, even if the one-off fails:
 
 ```sh
 cd /opt/stacks/portfolio
+export PORTFOLIO_IMAGE="$(docker inspect --format '{{.Config.Image}}' portfolio-running-sync)"
 docker compose -f compose.sync.yaml stop running-sync
 docker compose -f compose.sync.yaml run --rm running-sync node sync/run.ts --once
 docker compose -f compose.sync.yaml start running-sync
@@ -96,7 +103,7 @@ The command exits with 0 after a successful sync and with 1 after a failure. A o
 ### Checking that it works
 
 - `docker inspect --format '{{.State.Health.Status}}' portfolio-running-sync` reports `starting` during the first 15 minutes. It reports `unhealthy` when no successful sync has touched `/tmp/last-success` in the last 24 hours.
-- `docker compose -f compose.sync.yaml logs running-sync` (from `/opt/stacks/portfolio`) shows a `Sync complete` line with counts and duration, or the names of missing credentials. Logs contain no tokens or health values.
+- From `/opt/stacks/portfolio`, export `PORTFOLIO_IMAGE="$(docker inspect --format '{{.Config.Image}}' portfolio-running-sync)"` before running `docker compose -f compose.sync.yaml logs running-sync`. It shows a `Sync complete` line with counts and duration, or the names of missing credentials. Logs contain no tokens or health values.
 - On `/running`, "Activities last updated" shows the time of the last archive write.
 
 ### Re-authorizing
@@ -109,7 +116,7 @@ When Google revokes access, syncs fail, and the archive keeps its last data. Rem
 - Upgrading from a schema v1 archive triggers a one-time v2 backfill on the first sync. It fetches the full history without deleting existing runs and stamps the archive with `schemaVersion: 2`. Subsequent 6-hour runs then resume the 30-day incremental sync.
 - Durations use Google Health's active (moving) time when it is provided, so pauses are excluded. Otherwise they run from start to end.
 - A sync run that Google no longer returns is removed only if it started within the last 29 days. Older sync runs stay.
-- To remove an older run, delete it in Google Health, stop the worker so it cannot write during the edit (`docker compose -f compose.sync.yaml stop running-sync`), back up the archive, remove its entry from `/opt/stacks/portfolio/data/running/running-archive.json`, keep the file valid JSON, and start the worker again (`docker compose -f compose.sync.yaml start running-sync`).
+- To remove an older run, delete it in Google Health, export `PORTFOLIO_IMAGE="$(docker inspect --format '{{.Config.Image}}' portfolio-running-sync)"` from `/opt/stacks/portfolio`, stop the worker so it cannot write during the edit (`docker compose -f compose.sync.yaml stop running-sync`), back up the archive, remove its entry from `/opt/stacks/portfolio/data/running/running-archive.json`, keep the file valid JSON, and start the worker again (`docker compose -f compose.sync.yaml start running-sync`).
 - Entries that were not created by the sync are never removed. A fetched run replaces an entry that starts within 60 seconds of it.
 - If a sync returns no exercises at all, it removes nothing.
 
@@ -125,6 +132,11 @@ This checklist is for the operator after merge; it does not change infrastructur
 2. Record the live PHP timezone. Back up Hestia `fitbit_cache/`, `vault/`, `conf/config.local.php`, and `robots.txt` off-box, preserving mtimes and restricting access. On Docker2, create `/opt/stacks/portfolio/data/running/` owned by `1001:1001` with mode `0755`, and place Hestia's `running-archive.json` in it with mode `0644` before the first deploy; readiness requires an archive with at least one activity. Keep `/opt/stacks/portfolio/data/running-archive.json` as the rollback copy for the first deploy. Compose sets `RUNNING_ARCHIVE_PATH`, which overrides any value in `.env`.
 3. Configure `/opt/stacks/portfolio/.env` on Docker2 (`10.10.0.101`) with runtime `INFLUX_URL`, `INFLUX_TOKEN`, `INFLUX_ORG`, `INFLUX_BUCKET`, and `PORTFOLIO_HOST_PORT=3080`, restricting access. The deployment workflow pushes an immutable Harbor digest and deploys the single `portfolio` Compose stack; failed readiness triggers rollback when a previous image exists.
 4. Configure Pangolin for both apex and `www` to Docker2 port 3080. Verify valid TLS certificates for both before DNS changes because one-year HSTS is active. Confirm Pangolin/edge rate limits protect `POST /api/resume` and `POST /api/film-resume`, and origin port 3080 is not directly reachable from untrusted networks.
-5. Flip public and split-horizon DNS according to the cutover plan. Verify the application, legacy redirects, `/api/health/ready`, and `/vault/` returning `410`. Before retiring legacy services, perform an isolated restore drill for the legacy Hestia backups and the current stack's `data/*.json` and `.env`: restore both **from backups** into an isolated test directory, not from live copies. `data/*.json` is bind-mounted into the container, while `.env` is read by Compose and not mounted. Verify readability, counts, permissions, and timestamps of the restored copies. Retire the legacy `/vault` service and Hestia vhosts only after backup and verification.
+5. Flip public and split-horizon DNS according to the cutover plan. Verify the application, legacy redirects, `/api/health/ready`, and `/vault/` returning `410`. Before retiring legacy services, perform an approved isolated restore drill **from backups**, not live copies:
+   - Keep the legacy Hestia backups listed in step 2 separate from the current stack inventory.
+   - Restore `data/running/running-archive.json` (active archive), `data/running-archive.json` (previous flat rollback copy), `data/resume.json` and `data/film-resume.json` (private documents), `.env` and `.env.sync` (runtime configuration). Data is bind-mounted, while Compose reads the environment files.
+   - Verify restored copies' readability, owners, modes, counts and mtimes; verify the correct release digest and readiness against the restored copy. Keep recovery evidence pending until an operator records it.
+
+   Retire the legacy `/vault` service and Hestia vhosts only after backup and verification.
 
 See the [agent release guide](.agents/release-assurance.md) for checks to run when reviewing a release or changing what the site publishes.

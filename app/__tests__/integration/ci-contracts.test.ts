@@ -56,6 +56,27 @@ test('required CI gate runs both full résumé browser suites after the build', 
   }
 });
 
+test('local smoke selection matches both CI browser invocations in order', () => {
+  const steps = yaml('.github/workflows/pr-ci.yml').jobs.gate.steps as Array<{ run?: string }>;
+  const prefix = 'npm --prefix app run test:e2e -- ';
+  const ciSpecs = steps.filter((step) => step.run?.startsWith(prefix))
+    .flatMap((step) => step.run!.slice(prefix.length).trim().split(/\s+/));
+  const smoke = JSON.parse(text('app/package.json')).scripts['test:e2e:smoke'] as string;
+  expect(ciSpecs).toHaveLength(6);
+  expect(smoke.split(/\s+/).slice(0, 2)).toEqual(['playwright', 'test']);
+  expect(smoke.split(/\s+/).slice(2)).toEqual(ciSpecs);
+});
+
+test('deployment triggers and job dependencies are explicit', () => {
+  const workflow = yaml('.github/workflows/deploy-production.yml');
+  expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch']);
+  expect(workflow.on.push.branches).toEqual(['master']);
+  expect(workflow.on.workflow_dispatch).toBeNull();
+  expect(Object.keys(workflow.jobs).sort()).toEqual(['build-and-push', 'deploy-docker2']);
+  expect(workflow.jobs['build-and-push'].needs).toBeUndefined();
+  expect(workflow.jobs['deploy-docker2'].needs).toBe('build-and-push');
+});
+
 test('deployment is master-only and has isolated cleanup and rollback', () => {
   const source = text('.github/workflows/deploy-production.yml');
   const workflow = yaml('.github/workflows/deploy-production.yml');
@@ -193,6 +214,9 @@ test('standalone image and compose stacks keep runtime secrets outside the image
   expect(sync.image).toBe(prod.image);
   expect(sync.env_file).toEqual([{ path: '.env.sync', required: false }]);
   expect(sync.volumes).toEqual(['./data/running:/data/running']);
+  expect(sync.environment.RUNNING_ARCHIVE_PATH).toBe('/data/running/running-archive.json');
+  const restoreInstructions = text('README.md').split('## Production cutover checklist')[1];
+  expect(restoreInstructions).toContain(`\`${sync.environment.RUNNING_ARCHIVE_PATH.slice(1)}\``);
   expect(sync.ports).toBeUndefined();
   expect(sync.depends_on).toBeUndefined();
   expect(sync.read_only).toBe(true);
@@ -232,6 +256,77 @@ exit 0
     expect(result.stdout + result.stderr).not.toContain('invented-secret-diagnostic');
     expect(result.stdout + result.stderr).toContain('::warning::');
     expect(script.indexOf('docker-compose.sync.prod.yml')).toBeGreaterThan(script.indexOf('b.status==="ready"'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  { scenario: 'candidate-fails', previous: true },
+  { scenario: 'candidate-fails', previous: false },
+  { scenario: 'rollback-fails', previous: true },
+  { scenario: 'wrong-sha', previous: true },
+])('failed deployment: $scenario with previous=$previous', ({ scenario, previous }) => {
+  const script = yaml('.github/workflows/deploy-production.yml').jobs['deploy-docker2'].steps
+    .find((step: { name?: string }) => step.name === 'Deploy immutable image').run as string;
+  const dir = mkdtempSync(join(tmpdir(), 'ci-rollback-'));
+  const log = join(dir, 'calls');
+  const newImage = `registry/private-library/portfolio@sha256:${'a'.repeat(64)}`;
+  try {
+    writeFileSync(join(dir, 'compose.yaml'), 'previous compose');
+    writeFileSync(join(dir, 'docker'), `#!/bin/sh
+echo "$PORTFOLIO_IMAGE|$*" >> "$CALLS"
+case "$*" in
+  "ps -a "*) [ "$PREVIOUS" = true ] && echo previous-container; exit 0 ;;
+  "inspect "*) echo previous-image; exit 0 ;;
+  *"compose -f compose.yaml port"*) echo 127.0.0.1:4567; exit 0 ;;
+  *"compose -f compose.yaml up -d"*)
+    if [ "$PORTFOLIO_IMAGE" = previous-image ]; then cat compose.yaml > "$PREVIOUS_COMPOSE"; else cat compose.yaml > "$CANDIDATE_COMPOSE"; fi
+    if [ "$PORTFOLIO_IMAGE" != previous-image ] && [ "$SCENARIO" != wrong-sha ]; then exit 1; fi
+    if [ "$PORTFOLIO_IMAGE" = previous-image ] && [ "$SCENARIO" = rollback-fails ]; then exit 1; fi ;;
+  "exec "*) export "$4"; shift 5; exec "$@" ;;
+esac
+exit 0
+`);
+    writeFileSync(join(dir, 'curl'), `#!/bin/sh
+echo "curl|$*" >> "$CALLS"
+if [ "$PORTFOLIO_IMAGE" = previous-image ]; then
+  body='{"status":"ready","release":"previous-wrong-sha"}'
+  echo "previous-response|$body" >> "$CALLS"
+else
+  body='{"status":"ready","release":"other"}'
+fi
+case "$*" in *"--output /dev/null"*) printf 200 ;; *) printf '%s\\n200' "$body" ;; esac
+`);
+    writeFileSync(join(dir, 'cosign'), '#!/bin/sh\nexit 0\n');
+    writeFileSync(join(dir, 'sleep'), '#!/bin/sh\nexit 0\n');
+    for (const command of ['docker', 'curl', 'cosign', 'sleep']) chmodSync(join(dir, command), 0o755);
+    const result = spawnSync('bash', ['-c', script.replaceAll('/opt/stacks/portfolio', dir)], {
+      cwd: repoRoot,
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: log, SCENARIO: scenario,
+        CANDIDATE_COMPOSE: join(dir, 'candidate-compose'), PREVIOUS_COMPOSE: join(dir, 'previous-compose'),
+        PREVIOUS: String(previous), GITHUB_WORKSPACE: repoRoot, GITHUB_SHA: 'test', REGISTRY: 'registry',
+        HARBOR_USERNAME: 'user', HARBOR_PASSWORD: 'password', IMAGE_DIGEST: `sha256:${'a'.repeat(64)}` },
+      encoding: 'utf8',
+    });
+    const calls = readFileSync(log, 'utf8');
+    expect(result.status).toBe(1);
+    expect(calls).toContain(`${newImage}|compose -f compose.yaml.next config --quiet`);
+    expect(calls).toContain(`${newImage}|compose -f compose.yaml up -d`);
+    expect(readFileSync(join(dir, 'candidate-compose'), 'utf8')).toBe(text('docker/docker-compose.prod.yml'));
+    expect(calls.includes('previous-image|compose -f compose.yaml up -d')).toBe(previous);
+    if (previous) expect(readFileSync(join(dir, 'previous-compose'), 'utf8')).toBe('previous compose');
+    expect(calls).not.toContain('compose.sync.yaml');
+    if (scenario === 'rollback-fails') expect(result.stderr).toContain('Rollback failed');
+    if (scenario === 'wrong-sha') {
+      expect(calls).toContain('http://127.0.0.1:4567/api/health/ready');
+      expect(calls).toContain('exec -i -e EXPECTED_SHA=test');
+      expect(calls).toContain('curl|--silent --output /dev/null --max-time 1 --write-out %{http_code} http://127.0.0.1:4567/api/health/ready');
+      expect(calls).toContain('previous-response|{"status":"ready","release":"previous-wrong-sha"}');
+      expect(calls).not.toContain('previous-image|exec ');
+      expect(result.stdout).not.toContain('verified');
+    }
+    if (previous) expect(readFileSync(join(dir, 'compose.yaml'), 'utf8')).toBe('previous compose');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

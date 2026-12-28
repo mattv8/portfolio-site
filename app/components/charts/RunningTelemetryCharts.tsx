@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import type { RunningActivitySummary, RunningChartData, RunningHeartRateZones, RunningSplit } from '@/types/running';
 import styles from '@/styles/Running.module.css';
@@ -31,19 +31,22 @@ function TelemetryChart({ id, sectionId, title, color, unit, labels, values, sum
   const isPace = id === 'pace-chart';
   const average = numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
   const peak = Math.max(...numbers);
-  const smoothed = isPace ? smoothPaceSeries(values) : values;
-  const fastest = Math.min(...smoothed.filter((value): value is number => value !== null && Number.isFinite(value)));
+  const { smoothed, fastest } = useMemo(() => {
+    if (!isPace) return { smoothed: values, fastest: 0 };
+    const smoothed = smoothPaceSeries(values);
+    return { smoothed, fastest: Math.min(...smoothed.filter((value): value is number => value !== null && Number.isFinite(value))) };
+  }, [isPace, values]);
   useEffect(() => {
     if (!canvas.current) return;
     const finiteValues = values.filter((value): value is number => value !== null && Number.isFinite(value));
     const min = Math.min(...finiteValues);
     const max = Math.max(...finiteValues);
     const padding = (max - min) * 0.1;
-    const bounds = computePaceBounds(values, summary?.paceMinPerMile);
+    const bounds = isPace ? computePaceBounds(values, summary?.paceMinPerMile) : undefined;
     const chart = new Chart(canvas.current, {
       type: 'line',
       data: { labels, datasets: [
-        { ...LINE_DATASET_DEFAULTS, label: title, data: isPace ? smoothPaceSeries(values) : values,
+        { ...LINE_DATASET_DEFAULTS, label: title, data: isPace ? [...smoothed] : values,
           backgroundColor: `${color}20`, borderColor: color, fill: !isPace, tension: 0.3, spanGaps: false,
           pointHoverRadius: 6, pointHoverBackgroundColor: color, pointHoverBorderColor: '#ffffff', pointHoverBorderWidth: 2 },
         ...(isPace && summary ? [{ label: `Avg ${summary.paceFormatted}`, data: labels.map(() => summary.paceMinPerMile),
@@ -59,14 +62,14 @@ function TelemetryChart({ id, sectionId, title, color, unit, labels, values, sum
         scales: {
           x: { grid: { color: '#e9ecef' }, ticks: { color: '#6c757d', maxRotation: 0, minRotation: 0,
             callback: function (value, index) { return index % 5 === 0 ? this.getLabelForValue(Number(value)) : ''; } } },
-          y: { min: isPace ? bounds.min : Math.max(0, min - padding), max: isPace ? bounds.max : max + padding,
+          y: { min: bounds?.min ?? Math.max(0, min - padding), max: bounds?.max ?? max + padding,
             reverse: isPace, title: { display: isPace, text: 'min/mi' }, grid: { color: '#e9ecef' },
-            ticks: { color: '#6c757d', stepSize: isPace ? bounds.stepSize : undefined,
+            ticks: { color: '#6c757d', stepSize: bounds?.stepSize,
               callback: (value) => isPace ? formatPace(Number(value)) : `${Math.round(Number(value))} ${unit}` } },
         }, interaction: { intersect: false, mode: 'index' } },
     });
     return () => chart.destroy();
-  }, [title, color, unit, labels, values, summary, isPace]);
+  }, [title, color, unit, labels, values, summary, isPace, smoothed]);
   const subline = isPace && summary ? `Avg ${summary.paceFormatted} /mi · fastest ${formatPace(fastest)}`
     : id === 'heart-rate-chart' ? `Avg ${Math.round(average)} bpm · peak ${peak} bpm` : undefined;
   const canvasClass = isPace ? styles.chartCanvasPace : id === 'heart-rate-chart' ? styles.chartCanvasHr : styles.chartCanvasSecondary;

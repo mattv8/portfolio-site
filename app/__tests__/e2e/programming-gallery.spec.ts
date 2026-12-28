@@ -54,6 +54,50 @@ test('deep links open known projects and ignore unknown projects', async ({ page
   await expect(page.locator('#project-details')).toHaveCount(0);
 });
 
+test('a profile link outside an open project closes it without cancelling the click', async ({ page }) => {
+  await page.goto('/programming?project=ragtime');
+  await expect(page.locator('#project-details')).toBeVisible();
+  const link = page.locator('#programming-profiles-nav a').first();
+  const prevented = await link.evaluate(element => {
+    const link = element as HTMLAnchorElement;
+    link.href = '#profile-test';
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    return click.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+  await expect(page.locator('#project-details')).toHaveCount(0);
+});
+
+test('an open engineering panel retains measurable bounds across viewport changes', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1400, height: 1200 });
+  await page.goto('/engineering?project=surface-stands');
+  const dialog = page.locator('#project-details');
+  const close = dialog.getByRole('button', { name: 'Close panel' });
+  const measurements = [];
+  for (const viewport of [
+    { width: 1400, height: 1200 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 1200, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await waitForStableBox(dialog);
+    const [panel, button] = await Promise.all([dialog.boundingBox(), close.boundingBox()]);
+    expect(panel).not.toBeNull();
+    expect(button).not.toBeNull();
+    expect(Math.abs(panel!.x + panel!.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(button!.x).toBeGreaterThanOrEqual(panel!.x);
+    expect(button!.x + button!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
+    expect(button!.y).toBeGreaterThanOrEqual(panel!.y);
+    expect(button!.y + button!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
+    measurements.push({ viewport, panel, button });
+  }
+  await testInfo.attach('resized-panel.json', { body: JSON.stringify(measurements), contentType: 'application/json' });
+  expect(measurements[4].panel!.width).toBeCloseTo(measurements[1].panel!.width, 0);
+});
+
 test('navigation wraps through Trace and exposes its internal engineering link', async ({ page }) => {
   await page.goto('/programming?project=ragtime');
   const dialog = page.locator('#project-details');

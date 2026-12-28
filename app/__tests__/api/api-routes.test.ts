@@ -1,5 +1,5 @@
 import { SwrCache } from '@/lib/swr-cache';
-import { access, mkdtemp, readFile, rm, stat, writeFile, utimes } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rename, rm, stat, writeFile, utimes } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { TextDecoder } from 'node:util';
@@ -42,15 +42,23 @@ function request(url: string) {
   return { nextUrl: Object.assign(parsed, { clone: () => new URL(parsed) }), url } as never;
 }
 
-function invoke(handler: (req: NextApiRequest, res: NextApiResponse) => unknown, query: Record<string, string> = {}, method = 'GET') {
-  const result: { status?: number; body?: { data: Array<{ id: string }> }; headers: Record<string, string> } = { headers: {} };
+function invoke(handler: (req: NextApiRequest, res: NextApiResponse) => unknown, query: NextApiRequest['query'] = {}, method = 'GET') {
+  const result: { status?: number; body?: unknown; headers: Record<string, string> } = { headers: {} };
   const response = {
     setHeader(name: string, value: string) { result.headers[name.toLowerCase()] = value; return response; },
     status(status: number) { result.status = status; return response; },
-    json(body: unknown) { result.body = body as typeof result.body; return response; },
-    end() { return response; },
+    json(body: unknown) { result.body = body; return response; },
+    end(body?: unknown) { result.body = body; return response; },
   };
   return Promise.resolve(handler({ method, query } as unknown as NextApiRequest, response as unknown as NextApiResponse)).then(() => result);
+}
+
+function listData(body: unknown): Array<{ id: string }> {
+  if (!body || typeof body !== 'object' || !('data' in body) || !Array.isArray(body.data) ||
+      !body.data.every((item: unknown) => item !== null && typeof item === 'object' && 'id' in item && typeof item.id === 'string')) {
+    throw new Error('Expected a running list response');
+  }
+  return body.data;
 }
 
 const originalEnv = { ...process.env };
@@ -132,6 +140,22 @@ test('clearing a cache prevents an older fetch from repopulating it', async () =
   expect(fresh).toHaveBeenCalledTimes(1);
 });
 
+test('a failed stale refresh retains the value and a subsequent request retries', async () => {
+  let now = 0;
+  const cache = new SwrCache<number>({ freshTtlMs: 10, staleTtlMs: 100, now: () => now });
+  expect(await cache.get(async () => 1)).toBe(1);
+  now = 20;
+  const failed = jest.fn().mockRejectedValue(new Error('offline'));
+  expect(await cache.get(failed)).toBe(1);
+  await new Promise<void>((done) => setTimeout(done, 0));
+  expect(failed).toHaveBeenCalledTimes(1);
+  const retry = jest.fn().mockResolvedValue(2);
+  expect(await cache.get(retry)).toBe(1);
+  await new Promise<void>((done) => setTimeout(done, 0));
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(await cache.get(retry)).toBe(2);
+});
+
 describe('server metrics', () => {
   test('preserves the exact Flux exclusion expression', () => {
     expect(EXCLUDED_HOSTS_FLUX_EXPR).toBe('r.host != "Janeway" and r.host != "Sisko" and r.host != "Picard" and r.host != "ceph" and r.host != "cephfs" and r.host != "shared-nfs"');
@@ -166,6 +190,7 @@ describe('server metrics', () => {
         return [
           { host: 'Docker1', state: 'running', _value: 100 },
           { host: 'Docker1', state: 'stopped', _value: 10 },
+          { host: 'Docker2', state: 'stopped', _value: 10 },
           { host: 'Janeway', state: 'running', _value: 100 },
         ];
       }
@@ -189,7 +214,7 @@ describe('server metrics', () => {
       expect(await getLiveServersSummary()).toMatchObject({ source: 'live', servers: [{ host: 'Docker1', uptimeHR: '1d 1h 1m' }] });
       expect(queries[0]).toContain('|> last()');
       expect(queries[0]).not.toContain('group(');
-      expect(await getServersAvailability30d()).toEqual({ Docker1: { host: 'Docker1', availability: 0.0019 } });
+      expect(await getServersAvailability30d()).toEqual({ Docker1: { host: 'Docker1', availability: 0.0019 }, Docker2: { host: 'Docker2', availability: 0 } });
       expect(queries.filter((query) => query.includes('duplicate('))).toHaveLength(5);
       const series = await getServerChartSeries('Docker1');
       expect(series.mempercent[0].value).toBe(0.5);
@@ -246,6 +271,65 @@ describe('archive repository', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+  test('retains the cached snapshot across same-mtime replacement until the timestamp changes', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-replacement-'));
+    try {
+      const file = path.join(dir, 'archive.json');
+      const replacement = path.join(dir, 'replacement.json');
+      const archive = JSON.parse(await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8'));
+      const timestamp = new Date('2020-01-01T00:00:00Z');
+      await writeFile(file, JSON.stringify(archive));
+      await utimes(file, timestamp, timestamp);
+      process.env.RUNNING_ARCHIVE_PATH = file;
+      expect((await runningArchiveRepository.list(100)).activities).toHaveLength(24);
+      const ids = archive.activities.map((activity: { id: string }) => activity.id);
+      const originalDate = archive.lastCacheDate;
+      const replacementDate = 'replacement-revision';
+      const cursor = (afterId: string, lastCacheDate = originalDate) =>
+        Buffer.from(JSON.stringify({ afterId, lastCacheDate })).toString('base64url');
+      const checkSnapshot = async (expectedIds: string[], revision = originalDate) => {
+        for (const index of [0, 12, expectedIds.length - 1]) {
+          expect((await invoke(detail, { id: expectedIds[index] })).body).toMatchObject({ data: { id: expectedIds[index] } });
+        }
+        expect((await invoke(detail, { id: 'unknown' })).status).toBe(404);
+        const first = await invoke(running, { limit: '1' });
+        expect(first.body).toMatchObject({ data: [{ id: expectedIds[0] }], nextCursor: cursor(expectedIds[0], revision) });
+        expect((await invoke(running, { limit: '1', cursor: cursor(expectedIds[12], revision) })).body)
+          .toMatchObject({ data: [{ id: expectedIds[13] }], nextCursor: cursor(expectedIds[13], revision) });
+        for (const invalid of [cursor(expectedIds[expectedIds.length - 1], revision), cursor('unknown', revision), cursor(expectedIds[0], 'stale')]) {
+          expect((await invoke(running, { cursor: invalid })).status).toBe(400);
+        }
+      };
+      await checkSnapshot(ids);
+      const oldCursor = (await runningArchiveRepository.list(13)).nextCursor!;
+      expect(oldCursor).toBe(cursor(ids[12]));
+      archive.activities.reverse();
+      archive.activities.pop();
+      archive.lastCacheDate = replacementDate;
+      await writeFile(replacement, JSON.stringify(archive));
+      await utimes(replacement, timestamp, timestamp);
+      await rename(replacement, file);
+      expect((await runningArchiveRepository.list(100)).activities).toHaveLength(24);
+      await checkSnapshot(ids);
+      expect(await invoke(running, { limit: '1', cursor: oldCursor })).toMatchObject({
+        status: 200, body: { data: [{ id: ids[13] }] },
+      });
+      const later = new Date(timestamp.getTime() + 10000);
+      await utimes(file, later, later);
+      expect((await runningArchiveRepository.list(100)).activities).toHaveLength(23);
+      const replacementIds = [...ids].reverse().slice(0, -1);
+      await checkSnapshot(replacementIds, replacementDate);
+      expect((await invoke(running, { cursor: oldCursor })).status).toBe(400);
+      const newCursor = (await runningArchiveRepository.list(13)).nextCursor!;
+      expect(newCursor).toBe(cursor(replacementIds[12], replacementDate));
+      expect(await invoke(running, { limit: '1', cursor: newCursor })).toMatchObject({
+        status: 200, body: { data: [{ id: replacementIds[13] }] },
+      });
+      expect((await invoke(detail, { id: ids[0] })).status).toBe(404);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('API routes', () => {
@@ -285,6 +369,9 @@ describe('API routes', () => {
   test.each(handlers)('rejects non-GET without wildcard CORS', async (handler) => {
     const response = await invoke(handler, {}, 'POST');
     expect(response.status).toBe(405);
+    expect(response.body).toBeUndefined();
+    expect(response.headers.allow).toBeUndefined();
+    expect(response.headers['cache-control']).toBe(handler === live || handler === ready ? 'no-store' : undefined);
     expect(response.headers['access-control-allow-origin']).not.toBe('*');
   });
   test('liveness and readiness return release and no-store', async () => {
@@ -303,10 +390,33 @@ describe('API routes', () => {
       const file = path.join(dir, 'archive.json');
       process.env.RUNNING_ARCHIVE_PATH = file;
       await writeFile(file, JSON.stringify({ activities: [], lastCacheDate: '2026-01-01' }));
+      expect(await getArchiveHealth()).toEqual({ ok: true, count: 0 });
+      expect(await invoke(running)).toMatchObject({ status: 200, body: { data: [], hasMore: false } });
       expect(await invoke(ready)).toMatchObject({ status: 503, body: { status: 'not_ready', error: 'Readiness check failed' } });
       delete process.env.RUNNING_ARCHIVE_PATH;
+      const diagnostic = jest.spyOn(console, 'error').mockImplementation(() => {});
       jest.mocked(access).mockRejectedValueOnce(new Error('Logo missing'));
       expect(await invoke(ready)).toMatchObject({ status: 503, body: { status: 'not_ready', error: 'Readiness check failed' } });
+      expect(diagnostic).toHaveBeenCalledWith('/api/health/ready: archive or asset failure', 'Error');
+      expect(JSON.stringify(diagnostic.mock.calls)).not.toContain('Logo missing');
+      diagnostic.mockRestore();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  test('malformed JSON fails closed while concurrent readers agree on a valid snapshot', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'portfolio-concurrent-'));
+    try {
+      const file = path.join(dir, 'archive.json');
+      process.env.RUNNING_ARCHIVE_PATH = file;
+      await writeFile(file, '{');
+      expect((await invoke(running)).status).toBe(503);
+      expect((await invoke(ready)).status).toBe(503);
+      const content = await readFile(path.join(process.cwd(), '__tests__', 'fixtures', 'running-archive.sample.json'), 'utf8');
+      await writeFile(file, content);
+      const pages = await Promise.all([runningArchiveRepository.list(18), runningArchiveRepository.list(18)]);
+      expect(pages[0]).toEqual(pages[1]);
+      expect(pages[0].activities).toHaveLength(18);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -377,8 +487,9 @@ describe('API routes', () => {
       const listResponse = await invoke(running, { limit: '1' });
       const detailResponse = await invoke(detail, { id: archive.activities[0].id });
       expect(listResponse).toMatchObject({ body: { data: [{ summary: { averageHeartRate: 154, steps: 4536, cadenceSpm: 168, elevationGainFeet: 184 }, chartData: null }] } });
-      expect(listResponse.body!.data[0]).not.toHaveProperty('heartRateZones');
-      expect(listResponse.body!.data[0]).not.toHaveProperty('splits');
+      const [listItem] = listData(listResponse.body);
+      expect(listItem).not.toHaveProperty('heartRateZones');
+      expect(listItem).not.toHaveProperty('splits');
       expect(detailResponse).toMatchObject({ body: { data: { summary: { averageHeartRate: 154 }, chartData: { elapsedLabels: ['0:00', '10:00', '20:00'], pace: { paceMinPerMile: [9.2, 8.9, 8.6, null, 8.8, 9.1, 9] } }, heartRateZones: { lightSeconds: 180 }, splits: [{ mile: 1 }, { mile: 2 }, { mile: 3 }] } } });
       expect(JSON.stringify(listResponse.body)).not.toContain('private-');
       expect(JSON.stringify(detailResponse.body)).not.toContain('private-');
@@ -394,16 +505,16 @@ describe('API routes', () => {
       Buffer.from(JSON.stringify({ afterId: activities[activities.length - 1].id, lastCacheDate })).toString('base64url')]) {
       expect(await invoke(running, { cursor })).toMatchObject({ status: 400, body: { success: false, error: 'Invalid cursor' } });
     }
-    const repeated = await invoke(running, { cursor: ['a', 'b'] } as unknown as Record<string, string>);
+    const repeated = await invoke(running, { cursor: ['a', 'b'] });
     expect(repeated).toMatchObject({ status: 400, body: { error: 'Invalid cursor' } });
   });
-  test.each([
+  test.each<[string | string[], number]>([
     ['', 1], [['1', '2'], 18], ['2.9', 2], ['-1', 1], ['101', 24], ['Infinity', 18], ['NaN', 18],
   ])('preserves limit %p behavior', async (limit, count) => {
     delete process.env.RUNNING_ARCHIVE_PATH;
-    const response = await invoke(running, { limit } as unknown as Record<string, string>);
+    const response = await invoke(running, { limit });
     expect(response.status).toBe(200);
-    expect(response.body!.data).toHaveLength(count);
+    expect(listData(response.body)).toHaveLength(count);
   });
   test('sanitizes operational failures across routes', async () => {
     process.env.RUNNING_ARCHIVE_PATH = '/private/secret/archive.json';
@@ -430,8 +541,9 @@ describe('API routes', () => {
     expect((await invoke(chart, { host: 'bad")' })).status).toBe(400);
     const page = await invoke(running, { limit: '18' });
     expect(page).toMatchObject({ status: 200, body: { success: true, hasMore: true } });
-    expect(page.body!.data).toHaveLength(18);
-    expect((await invoke(detail, { id: page.body!.data[0].id })).status).toBe(200);
+    const activities = listData(page.body);
+    expect(activities).toHaveLength(18);
+    expect((await invoke(detail, { id: activities[0].id })).status).toBe(200);
     expect((await invoke(detail, { id: 'missing' })).status).toBe(404);
     expect((await invoke(detail, { id: '../bad' })).status).toBe(400);
     process.env.RUNNING_ARCHIVE_PATH = '/nonexistent/archive.json';

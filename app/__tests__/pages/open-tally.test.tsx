@@ -6,7 +6,11 @@ jest.mock('@/components/engineering/modelScene', () => ({
   createModelScene: () => () => {},
 }));
 
-afterEach(() => { delete window.YT; });
+afterEach(() => {
+  delete window.YT;
+  delete window.onYouTubeIframeAPIReady;
+  document.querySelectorAll('script[src="https://www.youtube.com/iframe_api"]').forEach((script) => script.remove());
+});
 
 test('opens and closes the wired demonstration', async () => {
   const player = jest.fn().mockImplementation(() => ({ destroy: jest.fn() }));
@@ -29,6 +33,40 @@ test('offers the original video when YouTube refuses embedded playback', async (
   await waitFor(() => expect(player).toHaveBeenCalledTimes(1));
   act(() => player.mock.calls[0][1].events.onError({ data: 101 }));
   expect(screen.getByRole('link', { name: 'Watch on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=zPsItWoxoUQ');
+});
+
+test('starts playback on readiness and ignores readiness after closing', async () => {
+  const playVideo = jest.fn();
+  const player = jest.fn().mockImplementation(() => ({ destroy: jest.fn() }));
+  window.YT = { Player: player };
+  render(<OpenTallyPage />);
+  fireEvent.click(screen.getByRole('button', { name: /watch.*demo/i }));
+  await waitFor(() => expect(player).toHaveBeenCalledTimes(1));
+  const onReady = player.mock.calls[0][1].events.onReady;
+  act(() => onReady({ target: { playVideo } }));
+  expect(playVideo).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+  act(() => onReady({ target: { playVideo } }));
+  expect(playVideo).toHaveBeenCalledTimes(1);
+});
+
+test('keeps a player pending when the API script loads without its readiness callback', async () => {
+  const player = jest.fn();
+  render(<OpenTallyPage />);
+  fireEvent.click(screen.getByRole('button', { name: /watch.*demo/i }));
+  const script = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]')!;
+  expect(script).not.toBeNull();
+  const onReady = window.onYouTubeIframeAPIReady;
+  expect(onReady).toEqual(expect.any(Function));
+  window.YT = { Player: player };
+  fireEvent.load(script);
+  await act(async () => {});
+  expect(player).not.toHaveBeenCalled();
+  expect(document.querySelector('#player')?.children).toHaveLength(1);
+  expect(screen.queryByRole('link', { name: 'Watch on YouTube' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+  await act(async () => { onReady!(); });
+  expect(player).not.toHaveBeenCalled();
 });
 
 test('keeps photo selections independent between galleries', () => {

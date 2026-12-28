@@ -128,7 +128,7 @@ export default function ModelViewer({ projectTitle, models, focusOnLoad, onShowP
   return (
     <div data-model-panel>
       {models.length > 1 && (
-        <div role="group" aria-label="Model variant" className={styles.segmented}>
+        <div data-model-variants role="group" aria-label="Model variant" className={styles.segmented}>
           {models.map((item, i) => (
             <button key={item.src} data-model-variant={item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')} type="button" aria-pressed={i === index} onClick={() => selectVariant(i)}>
               {item.label}
@@ -136,7 +136,7 @@ export default function ModelViewer({ projectTitle, models, focusOnLoad, onShowP
           ))}
         </div>
       )}
-      <div className={styles.modelCanvas}>
+      <div data-model-viewport className={styles.modelCanvas}>
         <canvas
           ref={canvasRef}
           data-model-viewer

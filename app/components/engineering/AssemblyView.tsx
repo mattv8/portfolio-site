@@ -33,7 +33,7 @@ export function AssemblyView({ name, compact = false }: { name: AssemblyName; co
   const y = Math.floor(frame / GRID_SIZE) * 100 / GRID_SIZE;
 
   return <figure id={`${name}-explode`} data-figure={`${name}-explode`} className={`${styles.figure} ${compact ? styles.compact : ''}`}>
-    <div className={styles.spriteBox}>
+    <div data-assembly-viewport className={styles.spriteBox}>
       {status === 'error' ? <p role="status">This image could not be loaded.</p> : (
         <picture>
           <source media="(max-width: 500px)" srcSet={`${basePath}-small.webp`} />

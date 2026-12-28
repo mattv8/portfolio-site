@@ -50,6 +50,21 @@ test('preserves pace when a heart-rate-only refresh arrives', () => {
   expect(result[0].chartData).toEqual({ ...chart, pace });
 });
 
+test.each([0, 30])('retains stored pace with a %i second start shift and missing fetched pace', (shift) => {
+  const base = activity('gh-1', '2026-01-01T00:00:00Z');
+  const pace = { labels: ['0:00', '1:00'], paceMinPerMile: [10, null] };
+  const old = { labels: ['old'], heartRate: [120], spo2: [null], temperature: [null], pace };
+  const refreshed = { labels: ['new'], heartRate: [140], spo2: [null], temperature: [null] };
+  const timestamp = new Date(Date.parse(base.timestamp) + shift * 1000).toISOString();
+  const result = mergeActivities({
+    existing: [{ ...base, chartData: old }],
+    fetched: [{ ...base, timestamp, chartData: refreshed }],
+    removableSince: null,
+  });
+  expect(result[0].timestamp).toBe(timestamp);
+  expect(result[0].chartData).toEqual({ ...refreshed, pace });
+});
+
 test('preserves stored spo2 and temperature when a heart-rate-only refresh has matching labels', () => {
   const base = activity('gh-1', '2026-01-01T00:00:00Z');
   const old = { labels: ['0:00'], elapsedLabels: ['0:00'], heartRate: [120], spo2: [97], temperature: [36.5] };
@@ -119,6 +134,68 @@ test('reserves exact legacy ids before pairing nearby fetched runs', () => {
   const result = mergeActivities({ existing, fetched, removableSince: null });
   expect(result.find((item) => item.id === 'legacy')?.chartData).toEqual(chart);
   expect(result.find((item) => item.id === 'gh-new')?.chartData).toBeNull();
+});
+
+test('preserves first duplicate legacy candidate on an equidistant tie, including malformed dates', () => {
+  const chart = (bpm: number) => ({ labels: ['x'], heartRate: [bpm], spo2: [null], temperature: [null] });
+  const existing = [
+    { ...activity('legacy', '2026-01-01T00:01:00Z'), chartData: chart(101) },
+    { ...activity('legacy', '2025-12-31T23:59:00Z'), chartData: chart(102) },
+    activity('invalid', 'not-a-date'),
+    activity('gh-other', '2026-01-01T00:00:00Z'),
+  ];
+  const fetched = [activity('provider-new', '2026-01-01T00:00:00Z')];
+  const result = mergeActivities({ existing, fetched, removableSince: null });
+  expect(result.find((item) => item.id === 'provider-new')?.chartData).toEqual(chart(101));
+  expect(result.find((item) => item.id === 'legacy')?.chartData).toEqual(chart(102));
+  expect(result.some((item) => item.id === 'invalid')).toBe(true);
+  expect(result.some((item) => item.id === 'gh-other')).toBe(true);
+});
+
+test('matches dense reordered candidates by the global comparator', () => {
+  const chart = (bpm: number) => ({ labels: ['x'], heartRate: [bpm], spo2: [null], temperature: [null] });
+  const existing = ['c', 'a', 'b'].map((id, index) => ({
+    ...activity(id, '2026-01-01T00:00:00Z'), chartData: chart(100 + index),
+  }));
+  const fetched = ['gh-c', 'gh-a', 'gh-b'].map((id) => activity(id, '2026-01-01T00:00:00Z'));
+  const result = mergeActivities({ existing, fetched, removableSince: null });
+  expect(result.map((item) => [item.id, item.chartData?.heartRate[0]])).toEqual([
+    ['gh-a', 101], ['gh-b', 102], ['gh-c', 100],
+  ]);
+});
+
+test('matches sparse reordered history without repeatedly parsing every legacy timestamp', () => {
+  const start = Date.parse('2026-01-01T00:00:00Z');
+  const chart = (index: number) => ({ labels: ['x'], heartRate: [index], spo2: [null], temperature: [null] });
+  const existing = Array.from({ length: 120 }, (_, index) => ({
+    ...activity(`legacy-${index}`, new Date(start + index * 180_000).toISOString()), chartData: chart(index),
+  })).reverse();
+  const fetched = Array.from({ length: 120 }, (_, index) =>
+    activity(`gh-${index}`, new Date(start + index * 180_000 + 60_000).toISOString()));
+  const parse = jest.spyOn(Date, 'parse');
+  try {
+    const result = mergeActivities({ existing, fetched, removableSince: null });
+    const expected = fetched.map((item, index) => ({ ...item, chartData: chart(index) })).reverse();
+    expect(JSON.stringify(result)).toBe(JSON.stringify(expected));
+    expect(parse.mock.calls.length).toBeLessThan(120 * 30);
+  } finally {
+    parse.mockRestore();
+  }
+});
+
+test.each(['empty', 'exact'])('does not parse legacy timestamps for matching when fetched rows are %s', (scenario) => {
+  const legacy = activity('legacy', '2026-01-01T00:00:00Z');
+  const exact = activity('gh-exact', '2026-01-02T00:00:00Z');
+  const parse = jest.spyOn(Date, 'parse');
+  try {
+    const existing = scenario === 'empty' ? [legacy] : [legacy, exact];
+    const fetched = scenario === 'empty' ? [] : [exact];
+    const result = mergeActivities({ existing, fetched, removableSince: null });
+    expect(result).toEqual(scenario === 'empty' ? [legacy] : [exact, legacy]);
+    expect(parse.mock.calls.filter(([value]) => value === legacy.timestamp)).toHaveLength(scenario === 'empty' ? 0 : 1);
+  } finally {
+    parse.mockRestore();
+  }
 });
 
 test('rejects conflicting duplicate fetched ids and keeps non-null chart on compatible duplicates', () => {

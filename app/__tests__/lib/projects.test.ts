@@ -1,6 +1,7 @@
 import path from 'path';
 import sharp from 'sharp';
 import { PROJECTS, findProject } from '../../lib/projects';
+import type { Project } from '../../types/project';
 
 describe('projects', () => {
   it('lists projects in the approved order', () => {
@@ -11,6 +12,7 @@ describe('projects', () => {
 
   it('provides valid images, copy, and secure links', async () => {
     for (const project of PROJECTS) {
+      expect(project.screenshots[0]).toBeDefined();
       const tile = await sharp(path.join(process.cwd(), 'public', project.tileImage)).metadata();
       expect([tile.width, tile.height]).toEqual([550, 476]);
       for (const screenshot of project.screenshots) {
@@ -23,6 +25,11 @@ describe('projects', () => {
       }
       for (const link of project.links) expect(link.href).toMatch(/^(https:\/\/|\/(?!\/))/);
     }
+  });
+
+  it('requires a screenshot in the project type', () => {
+    const rejectsEmpty: [] extends Project['screenshots'] ? false : true = true;
+    expect(rejectsEmpty).toBe(true);
   });
 
   it('finds only a known string slug', () => {

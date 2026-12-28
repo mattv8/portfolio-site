@@ -458,12 +458,25 @@ test('running load-more failure preserves existing activities and can be retried
   await page.goto('/running');
   const tiles = page.locator('#running-grid .hex');
   await expect(tiles).toHaveCount(18);
+  const grid = page.locator('#running-grid');
+  await waitForStableBox(grid);
+  const before = (await grid.boundingBox())!;
   const ids = await tiles.evaluateAll(elements => elements.map(element => element.id));
   await page.locator('#load-more-btn').click();
   await expect(page.locator('#running-load-more-error')).toBeVisible();
   await expect(tiles).toHaveCount(18);
+  await waitForStableBox(grid);
+  const failed = (await grid.boundingBox())!;
+  expect(failed.width).toBeCloseTo(before.width, 0);
+  expect(failed.height).toBeCloseTo(before.height, 0);
+  expect(failed.y).toBeLessThan(before.y);
   await page.locator('#load-more-btn').click();
   await expect(tiles).toHaveCount(24);
+  await expect(page.locator('#running-load-more-error')).toHaveCount(0);
+  await waitForStableBox(grid);
+  const retried = (await grid.boundingBox())!;
+  expect(retried.width).toBeCloseTo(before.width, 0);
+  expect(retried.height).toBeGreaterThan(before.height);
   expect(await tiles.evaluateAll(elements => elements.slice(0, 18).map(element => element.id))).toEqual(ids);
 });
 
@@ -531,6 +544,11 @@ test('running modal remeasures after a pinned grid scroll and resize', async ({ 
   await page.goto('/running');
   await page.locator('#load-more-btn').click();
   await expect(page.locator('#running-grid .hex')).toHaveCount(24);
+  const grid = page.locator('#running-grid');
+  await waitForStableBox(grid);
+  const gridBefore = (await grid.boundingBox())!;
+  const positionsBefore = await grid.locator('.hex').evaluateAll(elements =>
+    elements.slice(1).map(element => ({ left: (element as HTMLElement).style.left, top: (element as HTMLElement).style.top })));
   await page.evaluate(() => window.scrollTo(0, 300));
   await activateHexTile(page, '#activity-sample-01');
   const panel = page.locator('#activity-details');
@@ -547,6 +565,11 @@ test('running modal remeasures after a pinned grid scroll and resize', async ({ 
   await waitForStableBox(panel);
   box = (await panel.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(20);
+  const gridAfter = (await grid.boundingBox())!;
+  expect(gridAfter.width).toBeCloseTo(gridBefore.width, 0);
+  expect(gridAfter.height).toBeCloseTo(gridBefore.height, 0);
+  expect(await grid.locator('.hex').evaluateAll(elements =>
+    elements.slice(1).map(element => ({ left: (element as HTMLElement).style.left, top: (element as HTMLElement).style.top })))).toEqual(positionsBefore);
 });
 
 test('running enriched outdoor telemetry exposes charts, summary and splits accessibly', async ({ page }) => {
