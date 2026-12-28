@@ -10,12 +10,11 @@ export interface SiteHeaderProps {
 }
 
 function SiteHeader({ pathname, previousPage, isLeaving }: SiteHeaderProps) {
-  const isHome = pathname === '/';
+  if (pathname === '/') return null;
   const page = previousPage ?? sectionPage(pathname);
-  if (isHome && !page) return null;
   return (
     <header id={SITE_HEADER_ID}>
-      {!isHome && <HomeHexBadge pathname={pathname} />}
+      <HomeHexBadge pathname={pathname} />
       {page && <PreviousPageLink page={page} pathname={pathname} isLeaving={isLeaving} />}
     </header>
   );

@@ -2,8 +2,13 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { activateHexTile, stubServers, waitForStableBox } from './support/hex';
 
 const PHONE = { width: 390, height: 844 };
+const DEVICES = [
+  { device: 'a laptop', emulation: { viewport: { width: 1280, height: 800 } } },
+  { device: 'a phone', emulation: { viewport: PHONE, isMobile: true, hasTouch: true } },
+];
 const previousLink = (page: Page) => page.locator('#previous-page-link');
 const settled = (page: Page) => expect(page.locator('#page-content')).toHaveCSS('opacity', '1');
+const scrollPosition = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 const shadowOf = (page: Page) => previousLink(page).evaluate(element => getComputedStyle(element).textShadow);
 
 /** Loads an address and waits until the Next.js router owns the entry, so later clicks stay client-side. */
@@ -29,7 +34,24 @@ async function scrollToEnd(page: Page) {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise(resolve => setTimeout(resolve, 40)); }
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
-  return page.evaluate(() => Math.round(window.scrollY));
+  return scrollPosition(page);
+}
+
+/** Opens a tile that has its own page. It is a link, not a button, so activateHexTile cannot open it. */
+async function followLinkTile(page: Page, selector: string) {
+  const tile = page.locator(selector);
+  const link = tile.locator('.hex_link');
+  await link.hover();
+  await expect(tile).toHaveClass(/flipped/);
+  await link.click();
+}
+
+async function expectDialogBelowHeader(page: Page) {
+  const dialog = page.locator('#project-details');
+  // The box can hold still for a moment before the tile starts to grow into the dialog.
+  await expect.poll(() => dialog.evaluate(element => element.closest('.hex')!.getAnimations().length)).toBe(0);
+  const { y } = (await dialog.boundingBox())!;
+  expect(Math.abs(y - Math.max(64, 0.08 * page.viewportSize()!.height)), `dialog top ${y}`).toBeLessThan(2);
 }
 
 test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {
@@ -261,8 +283,9 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE, { width: 844, heigh
     await expect(previousLink(page)).toHaveAccessibleName('Back to Garage door controller');
     await expect(previousLink(page)).toHaveAttribute('data-direction', 'back');
     await expect(previousLink(page)).toHaveAttribute('href', '/engineering?project=garage-controller');
+    await settled(page);
+    await expectDialogBelowHeader(page);
     const dialog = page.locator('#project-details');
-    await waitForStableBox(dialog);
     const [crumb, panel] = await Promise.all([previousLink(page).boundingBox(), dialog.boundingBox()]);
     expect(crumb!.y + crumb!.height).toBeLessThanOrEqual(panel!.y);
     expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height);
@@ -273,22 +296,47 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE, { width: 844, heigh
     await expect(previousLink(page)).toHaveAccessibleName('Forward to Trace');
     await expect(previousLink(page)).toHaveAttribute('data-direction', 'forward');
     await settled(page);
+    await expectDialogBelowHeader(page);
     await previousLink(page).click();
     await expect(page.getByRole('dialog', { name: 'Trace' })).toBeVisible();
     await expect(previousLink(page)).toHaveAccessibleName('Back to Garage door controller');
+    await settled(page);
+    await expectDialogBelowHeader(page);
     expect(await page.evaluate(() => history.length)).toBe(length);
   });
 }
 
-for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
-  test(`returns to the scroll position it left at ${viewport.width}x${viewport.height}px`, async ({ page }) => {
+for (const { device, emulation } of DEVICES) test.describe(`on ${device}`, () => {
+  test.use(emulation);
+
+  for (const { gallery, tile, link, destination } of [
+    { gallery: '/engineering', tile: '#project-porous-structure-tools', link: 'Optical inspection', destination: '#optical-inspection-page' },
+    { gallery: '/programming', tile: '#project-inspection-software', link: 'How the software works', destination: '#machine-vision-page' },
+  ]) test(`returns to an open project in the scrolled ${gallery} gallery`, async ({ page }) => {
+    await gotoRouted(page, gallery);
+    await waitForStableBox(page.locator(tile));
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await activateHexTile(page, tile);
+    await expectDialogBelowHeader(page);
+    const before = await scrollPosition(page);
+    expect(before).toBeGreaterThan(0);
+    await page.locator('#project-details').getByRole('link', { name: link }).click();
+    await expect(page.locator(destination)).toBeVisible();
+    await settled(page);
+    await previousLink(page).click();
+    await expect(page.locator('#project-details')).toBeVisible();
+    await settled(page);
+    await expectDialogBelowHeader(page);
+    expect(await scrollPosition(page)).toBe(before);
+  });
+
+  test('returns to the scroll position it left', async ({ page }) => {
     const problems = recordProblems(page);
-    await page.setViewportSize(viewport);
     await gotoRouted(page, '/engineering/open-tally');
     await scrollToEnd(page);
     const caseStudy = page.getByRole('link', { name: 'How the C# app works' });
     await caseStudy.evaluate(element => element.scrollIntoView({ block: 'center' }));
-    const tally = await page.evaluate(() => Math.round(window.scrollY));
+    const tally = await scrollPosition(page);
     expect(tally).toBeGreaterThan(0);
     await caseStudy.click();
     await expect(previousLink(page)).toHaveAccessibleName('Back to OpenTally hardware');
@@ -297,22 +345,22 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
     await settled(page);
     await previousLink(page).click();
     await expect(page.locator('#open-tally-page')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(tally);
+    await expect.poll(() => scrollPosition(page)).toBe(tally);
 
     await gotoRouted(page, '/engineering');
-    await settled(page);
+    await waitForStableBox(page.locator('#project-sony-remote'));
     const gallery = await scrollToEnd(page);
-    await page.locator('#home-hex-link').click();
-    await expect(page.locator('#landing-page')).toBeVisible();
-    await expect(previousLink(page)).toHaveAccessibleName('Back to Engineering projects');
+    expect(gallery).toBeGreaterThan(0);
+    await followLinkTile(page, '#project-sony-remote');
+    await expect(page.locator('#sony-remote-page')).toBeVisible();
     await settled(page);
     await previousLink(page).click();
     await expect(page.locator('#engineering-page')).toBeVisible();
     await settled(page);
-    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(gallery);
+    await expect.poll(() => scrollPosition(page)).toBe(gallery);
     expect(problems).toEqual([]);
   });
-}
+});
 
 test('names Home, and a project that shares its name with this one', async ({ page }) => {
   await gotoRouted(page, '/');
@@ -324,7 +372,7 @@ test('names Home, and a project that shares its name with this one', async ({ pa
   await settled(page);
   await previousLink(page).click();
   await expect(page.locator('#landing-page')).toBeVisible();
-  await expect(previousLink(page)).toHaveAccessibleName('Forward to Engineering projects');
+  await expect(page.locator('#site-header')).toHaveCount(0);
   await gotoRouted(page, '/programming?project=open-tally');
   await page.getByRole('link', { name: 'How I built the lights' }).click();
   await expect(page.locator('#open-tally-page')).toBeVisible();
@@ -426,12 +474,8 @@ for (const [name, press] of [
 
 test('rapid browser Back keeps the right target', async ({ page }) => {
   await gotoRouted(page, '/engineering');
-  const tile = page.locator('#project-open-tally');
-  await waitForStableBox(tile);
-  // The OpenTally tile is a link, not a button, so it cannot use activateHexTile.
-  await tile.locator('.hex_link').hover();
-  await expect(tile).toHaveClass(/flipped/);
-  await tile.locator('.hex_link').click();
+  await waitForStableBox(page.locator('#project-open-tally'));
+  await followLinkTile(page, '#project-open-tally');
   await expect(page.locator('#open-tally-page')).toBeVisible();
   await settled(page);
   await page.getByRole('link', { name: 'How the C# app works' }).click();
@@ -488,6 +532,8 @@ test('keeps tiles and metric panels clear of the header on phones', async ({ pag
   await waitForStableBox(first);
   const [crumb, tile] = await Promise.all([previousLink(page).boundingBox(), first.boundingBox()]);
   expect(tile!.y).toBeGreaterThanOrEqual(crumb!.y + crumb!.height);
+  // Phones clip this box, so it must reach the screen edges or it cuts the tiles' shadows.
+  expect(await page.locator('#page-content').boundingBox()).toMatchObject({ x: 0, width: PHONE.width });
   await activateHexTile(page, '#server-Atlas');
   await expect(page.locator('#server-details')).toBeVisible();
   await expect(previousLink(page)).toBeHidden();
@@ -495,11 +541,9 @@ test('keeps tiles and metric panels clear of the header on phones', async ({ pag
   await expect(previousLink(page)).toBeVisible();
   await page.locator('#home-hex-link').click();
   await expect(page.locator('#landing-page')).toBeVisible();
-  await expect(previousLink(page)).toHaveAccessibleName('Back to Homelab');
   await settled(page);
-  const [header, grid] = await Promise.all([previousLink(page).boundingBox(), page.locator('#landing-grid').boundingBox()]);
-  expect(header!.x).toBe(16);
-  expect(grid!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+  await expect(page.locator('#site-header')).toHaveCount(0);
+  expect((await page.locator('#landing-grid').boundingBox())!.y).toBeLessThan(20);
 });
 
 for (const tool of ['prng-tests', 'chrome-sign-builder']) {

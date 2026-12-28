@@ -1,10 +1,11 @@
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
 import { CaseStudy } from '@/components/programming/CaseStudy';
+import { useArrivalScroll } from '@/hooks/useArrivalScroll';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector, SCREENSHOT_THUMBNAIL_SELECTOR } from '@/lib/hex-dom';
 import { findProject, PROJECTS } from '@/lib/projects';
@@ -19,7 +20,7 @@ const items = PROJECTS.map(({ slug }) => ({ id: slug }));
 function measurePanel(isMobile: boolean) {
   const inset = isMobile ? 10 : 24;
   const gridTop = document.getElementById('programming-grid')!.getBoundingClientRect().top;
-  // Viewport units, because the first desktop-width render inflates window.innerHeight on phones.
+  // Viewport units need no measuring, so the panel stays right while a phone's address bar hides or shows.
   const available = `100dvh - ${PROJECT_PANEL_TOP} - ${inset}px`;
   return {
     top: `calc(${PROJECT_PANEL_TOP} - ${gridTop}px)`,
@@ -30,6 +31,7 @@ function measurePanel(isMobile: boolean) {
 
 export default function ProgrammingPage() {
   const router = useRouter();
+  const arrivalScroll = useArrivalScroll();
   const [anchorSlug, setAnchorSlug] = useState<string | null>(null);
   const [shownSlug, setShownSlug] = useState<string | null>(null);
   const [dimensions, setDimensions] = useState<SquaredDimensions>({ top: 0, width: '100%', height: 600 });
@@ -44,13 +46,14 @@ export default function ProgrammingPage() {
     const linked = findProject(router.query.project);
     setAnchorSlug((current) => linked ? current ?? linked.slug : null);
     setShownSlug(linked?.slug ?? null);
-    if (linked) measure();
-  }, [router.isReady, router.query.project, measure]);
-  useEffect(() => {
-    if (!anchorSlug) return;
+  }, [router.isReady, router.query.project]);
+  // AppShell scrolls the window after this page has rendered, so arrivalScroll measures again.
+  useLayoutEffect(() => {
+    if (!shownSlug) return;
+    measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [anchorSlug, measure]);
+  }, [shownSlug, arrivalScroll, measure]);
 
   const syncUrl = useCallback((slug: string | null) => {
     void router.replace({ pathname: '/programming', query: slug ? { project: slug } : {} }, undefined, { shallow: true, scroll: false });
@@ -86,7 +89,7 @@ export default function ProgrammingPage() {
           roundedRadius={10} title={tile.name} backContent={tile.tagline} backgroundImage={tile.tileImage}
           flipColor={tile.accent} buttonTitle={`${tile.name}: ${tile.tagline}`} isSquared={anchorSlug === id}
           isInertBackground={Boolean(anchorSlug && anchorSlug !== id)} squaredMode="metric-morph" squaredBackgroundColor="#ffffff"
-          squaredDimensions={dimensions} onActivate={() => { measure(); setAnchorSlug(id); setShownSlug(id); syncUrl(id); }}
+          squaredDimensions={dimensions} onActivate={() => { setAnchorSlug(id); setShownSlug(id); syncUrl(id); }}
           squaredContent={project && anchorSlug === id ? <SquaredModalPanel id="project-details" title={project.name} headerBackground={project.accent}
             headerTextColor={getReadableTextColorForRgb(hexToRgbTuple(project.accent) ?? [255, 255, 255])} onClose={close}>
             <CaseStudy project={project} previous={previous} next={next} onNavigate={navigate} />

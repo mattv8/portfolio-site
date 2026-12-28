@@ -1,10 +1,11 @@
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HexGrid } from '@/components/hex/HexGrid';
 import { HexTile } from '@/components/hex/HexTile';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
 import { ProjectGallery } from '@/components/engineering/ProjectGallery';
+import { useArrivalScroll } from '@/hooks/useArrivalScroll';
 import { projects } from '@/lib/engineering/projects';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector } from '@/lib/hex-dom';
@@ -18,15 +19,13 @@ const items = projects.map(({ slug }) => ({ id: slug }));
 
 export default function EngineeringPage() {
   const router = useRouter();
+  const arrivalScroll = useArrivalScroll();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [gridTop, setGridTop] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const redirectedPage = useRef<string | null>(null);
   const selected = projects.find((project) => project.slug === selectedId);
 
-  const measure = useCallback(() => {
-    setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
-  }, []);
   useEffect(() => {
     if (!router.isReady) return;
     const linked = projects.find((project) => project.slug === router.query.project);
@@ -40,9 +39,12 @@ export default function EngineeringPage() {
       return;
     }
     redirectedPage.current = null;
-    if (linked) measure();
     setSelectedId(linked?.slug ?? null);
-  }, [router, router.isReady, router.query.project, measure]);
+  }, [router, router.isReady, router.query.project]);
+  // AppShell scrolls the window after this page has rendered, so arrivalScroll measures again.
+  useLayoutEffect(() => {
+    if (selectedId) setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
+  }, [selectedId, arrivalScroll]);
   const syncUrl = useCallback((slug: string | null) => {
     void router.replace({ pathname: '/engineering', query: slug ? { project: slug } : {} }, undefined, { shallow: true, scroll: false });
   }, [router]);
@@ -75,7 +77,6 @@ export default function EngineeringPage() {
               squaredMode="metric-morph" squaredBackgroundColor="#fff"
               squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: `calc(${PROJECT_PANEL_TOP} - ${gridTop}px)` }}
               onActivate={() => {
-                measure();
                 setSelectedId(id);
                 syncUrl(id);
               }}

@@ -4,6 +4,7 @@ import { assertScopedCssModule } from '@/__tests__/support/css-isolation';
 import ProgrammingPage from '@/pages/programming';
 import type { HexGridProps } from '@/components/hex/HexGrid';
 import type { HexTileProps } from '@/components/hex/HexTile';
+import { ArrivalScrollContext } from '@/hooks/useArrivalScroll';
 import { computeHexGridLayout } from '@/lib/hex-math';
 
 const router = { isReady: true, query: {} as Record<string, string>, replace: jest.fn() };
@@ -19,7 +20,7 @@ jest.mock('@/components/hex/HexGrid', () => ({
   },
 }));
 jest.mock('@/components/hex/HexTile', () => ({
-  HexTile: (props: HexTileProps) => <div id={props.id}>
+  HexTile: (props: HexTileProps) => <div id={props.id} data-top={props.squaredDimensions?.top}>
     {!props.isSquared && <button className="hex_button" title={props.buttonTitle} onClick={props.onActivate}>{props.title}</button>}
     {props.isSquared && props.squaredContent}
   </div>,
@@ -44,6 +45,28 @@ test('honours ready deep links and ignores unknown projects', () => {
   expect(screen.getByRole('dialog', { name: 'Peppy' })).toBeInTheDocument();
   router.query = { project: 'unknown' }; rerender(<ProgrammingPage />);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('an open project is measured again when the window scrolls for the arriving page', () => {
+  const page = (arrivalScroll: number) => <ArrivalScrollContext value={arrivalScroll}><ProgrammingPage /></ArrivalScrollContext>;
+  const { rerender } = render(page(0));
+  const measureGrid = jest.spyOn(document.getElementById('programming-grid')!, 'getBoundingClientRect').mockReturnValue({ top: 249 } as DOMRect);
+  const tile = document.getElementById('project-peppy');
+  router.query = { project: 'peppy' };
+  rerender(page(0));
+  expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 249px)');
+  measureGrid.mockReturnValue({ top: 184 } as DOMRect);
+  rerender(page(1));
+  expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 184px)');
+  measureGrid.mockReturnValue({ top: 120 } as DOMRect);
+  fireEvent(window, new Event('resize'));
+  expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 120px)');
+
+  fireEvent.keyDown(window, { key: 'Escape' });
+  measureGrid.mockClear();
+  rerender(page(2));
+  fireEvent(window, new Event('resize'));
+  expect(measureGrid).not.toHaveBeenCalled();
 });
 
 test('the tab title follows the open project, the next project, and closing', () => {

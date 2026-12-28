@@ -10,6 +10,7 @@ import { LANDING_MANIFEST } from '@/generated/landing-manifest';
 import { computeHexGridLayout, computeRadialSpread } from '@/lib/hex-math';
 import type { HexGridProps } from '@/components/hex/HexGrid';
 import type { HexTileProps } from '@/components/hex/HexTile';
+import { ArrivalScrollContext } from '@/hooks/useArrivalScroll';
 
 const prefetch = jest.fn().mockResolvedValue(undefined);
 const push = jest.fn();
@@ -153,6 +154,24 @@ test('engineering opens eligible deep links only when the router is ready', () =
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(screen.getByText('Garage door controller'));
   expect(screen.getByTestId('project-garage-controller')).toHaveAttribute('data-top', linkedTop);
+});
+
+test('an open engineering project is measured again when the window scrolls for the arriving page', () => {
+  const page = (arrivalScroll: number) => <ArrivalScrollContext value={arrivalScroll}><EngineeringPage /></ArrivalScrollContext>;
+  const { rerender } = render(page(0));
+  const measureGrid = jest.spyOn(document.getElementById('engineering-grid-wrapper')!, 'getBoundingClientRect').mockReturnValue({ top: 249 } as DOMRect);
+  const tile = screen.getByTestId('project-garage-controller');
+  router.query = { project: 'garage-controller' };
+  rerender(page(0));
+  expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 249px)');
+  measureGrid.mockReturnValue({ top: 184 } as DOMRect);
+  rerender(page(1));
+  expect(tile).toHaveAttribute('data-top', 'calc(max(64px, 8dvh) - 184px)');
+
+  fireEvent.keyDown(window, { key: 'Escape' });
+  measureGrid.mockClear();
+  rerender(page(2));
+  expect(measureGrid).not.toHaveBeenCalled();
 });
 
 test('engineering projects route optical inspection to its full page', () => {
