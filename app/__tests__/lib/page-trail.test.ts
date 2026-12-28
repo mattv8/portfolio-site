@@ -46,6 +46,7 @@ test.each([
   ['/engineering/gap-balancing-sizer', '/engineering', 'Engineering projects'],
   ['/engineering/sony-remote', '/engineering', 'Engineering projects'],
   ['/programming/machine-vision', '/programming', 'Software projects'],
+  ['/programming/trace', '/programming', 'Software projects'],
 ])('finds the section for %s', (path, url, label) => {
   expect(sectionPage(path)).toEqual({ url, label });
 });
