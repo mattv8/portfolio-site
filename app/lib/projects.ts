@@ -104,14 +104,23 @@ export const PROJECTS: readonly Project[] = [
   },
   {
     slug: 'trace', name: 'Trace', accent: '#1f6f5c',
-    tagline: 'Design circuit boards with an AI agent',
+    tagline: 'Design a circuit board with an AI agent, then simulate it',
     role: 'Creator', status: 'Open source, early',
     tileImage: '/assets/images/projects/trace-tile.webp',
-    screenshots: [{ src: '/assets/images/projects/trace-1.webp', alt: 'Trace workspace showing the circuit board view of a small LED circuit, with its parts listed on the right', width: 1440, height: 900 }],
-    problem: 'I wanted to try designing circuit boards with an AI agent, and the agent needs a way to describe a circuit and then check what it built.',
-    decision: "Agents edit a versioned description of the circuit through an MCP server, and Trace turns each revision into a KiCad project. The browser shows the schematic, board, 3D view and checks. Each edit names the revision it started from, so an older edit can't overwrite newer work.",
-    outcome: "It's public under the MIT license. It can simulate some circuits and package a board for PCBWay, but it only routes simple boards, so I still check footprints and ratings myself. I'm using it to design a custom board for my garage door controller, which isn't ready to build yet.",
-    links: [{ label: 'Source', href: 'https://github.com/mattv8/trace' }, { label: 'Garage door controller', href: '/engineering?project=garage-controller' }],
+    screenshots: [
+      { src: '/assets/images/projects/trace-garage-field.webp', alt: '3D view of the garage door board, with the magnetic field brightest along the supply traces', width: 1744, height: 1037 },
+      { src: '/assets/images/projects/trace-lab.webp', alt: 'Trace Lab with the magnetic field over a 24 V to 5 V converter board, next to a scope with the switching voltage and the inductor current', width: 1900, height: 803 },
+      { src: '/assets/images/projects/trace-impedance.webp', alt: 'Layout of the garage door board, with traces colored blue to orange and labeled in ohms', width: 1400, height: 1052 },
+      { src: '/assets/images/projects/trace-slot/slotted-3.webp', alt: 'Ground plane with a slot, and the return current running around both ends of it', width: 900, height: 470 },
+    ],
+    problem: "An AI agent can draw a circuit, but it needs a way to check its work. A schematic also can't show what the copper does, and I wanted to see the voltage drops and currents on the board itself.",
+    decision: 'Agents edit the circuit through an MCP server, and Trace turns each revision into a KiCad project. The Lab runs the circuit in ngspice, then calculates the currents and fields on the routed copper and shows them next to a scope.',
+    outcome: "It's public under the MIT license. On my garage door controller, an agent used it to search for the worst case and change one resistor, which raised the lowest supply voltage from 3.025 V to 3.066 V. Nothing has been measured on a real board yet.",
+    links: [
+      { label: 'How it simulates a board', href: '/programming/trace' },
+      { label: 'Source', href: 'https://github.com/mattv8/trace' },
+      { label: 'Garage door controller', href: '/engineering?project=garage-controller' },
+    ],
   },
 ];
 

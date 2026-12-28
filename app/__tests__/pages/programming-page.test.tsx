@@ -107,6 +107,9 @@ test('project links distinguish internal navigation from external links', () => 
   expect(screen.getByRole('link', { name: /Source.*opens in new tab/ })).toHaveAttribute('href', 'https://github.com/mattv8/open-tally');
   router.query = { project: 'trace' };
   rerender(<ProgrammingPage />);
+  const trace = screen.getByRole('link', { name: 'How it simulates a board' });
+  expect(trace).toHaveAttribute('href', '/programming/trace');
+  expect(trace).not.toHaveAttribute('target');
   const internal = screen.getByRole('link', { name: 'Garage door controller' });
   expect(internal).toHaveAttribute('href', '/engineering?project=garage-controller');
   expect(internal).not.toHaveAttribute('target');

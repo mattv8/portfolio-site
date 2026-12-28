@@ -80,6 +80,16 @@ test('keeps photo selections independent between galleries', () => {
   expect(wired.getByRole('link', { name: /C# app/ })).toHaveAttribute('href', '/programming?project=open-tally');
 });
 
+test('shows the wireless block diagram and links the board design to Trace', () => {
+  const { container } = render(<OpenTallyPage />);
+  const wireless = within(screen.getByRole('region', { name: 'Wireless prototype gallery' }));
+  fireEvent.click(wireless.getByRole('button', { name: /show hand-drawn block diagram/i }));
+  expect(wireless.getByRole('img')).toHaveAttribute('src', '/assets/images/engineering/tally-block-diagram.webp');
+  expect(wireless.getByText('The block diagram from my 2021 spec.')).toBeInTheDocument();
+  const section = within(container.querySelector<HTMLElement>('#open-tally-wireless')!);
+  expect(section.getByRole('link', { name: 'Trace' })).toHaveAttribute('href', '/programming/trace');
+});
+
 test('selects the wired 3D model and switches variants', () => {
   render(<OpenTallyPage />);
   const wired = within(screen.getByRole('region', { name: 'Wired lights gallery' }));

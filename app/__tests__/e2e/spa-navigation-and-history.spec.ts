@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { activateHexTile, stubServers, waitForStableBox } from './support/hex';
 
 const PHONE = { width: 390, height: 844 };
@@ -44,7 +44,7 @@ test('engineering deep link opens the garage panel and follows its Trace case st
 });
 
 test('home badge appears on every non-root route and returns home', async ({ page }) => {
-  const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/programming/machine-vision', '/engineering', '/engineering/optical-inspection', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
+  const routes = ['/', '/server', '/running', '/film', '/resume', '/programming', '/programming/machine-vision', '/programming/trace', '/engineering', '/engineering/optical-inspection', '/placeholder', '/nonexistent-404', '/pub/prng-tests.html', '/pub/chrome-sign-builder.html'];
   for (const route of routes) {
     await page.goto(route);
     const badge = page.locator('#home-hex-link');
@@ -79,6 +79,7 @@ test('home badge clears primary content on mobile', async ({ page }) => {
     ['/engineering', '#engineering-grid'],
     ['/engineering/optical-inspection', '#optical-inspection-sheet'],
     ['/programming/machine-vision', '#machine-vision-page h1'],
+    ['/programming/trace', '#trace-page h1'],
     ['/placeholder', '#placeholder-panel h1'],
   ]) {
     await page.goto(route);
@@ -89,6 +90,48 @@ test('home badge clears primary content on mobile', async ({ page }) => {
     expect(primary).not.toBeNull();
     expect(badge!.x + badge!.width <= primary!.x || primary!.x + primary!.width <= badge!.x || badge!.y + badge!.height <= primary!.y || primary!.y + primary!.height <= badge!.y).toBe(true);
   }
+});
+
+test('trace page shows a still background on a direct visit and loads the video after leaving', async ({ page }) => {
+  const requestedUrls: string[] = [];
+  page.on('request', request => requestedUrls.push(request.url()));
+  const videoRequests = () => requestedUrls.filter(url => url.endsWith('/BGVideo_2.mp4'));
+  await page.goto('/programming/trace');
+  const background = page.locator('#bgvideo');
+  await expect(background).toBeVisible();
+  await expect(background).toHaveCSS('opacity', '1');
+  await expect(background).toHaveAttribute('poster', /BGVideo_2_poster/);
+  await page.waitForLoadState('networkidle');
+  expect(videoRequests()).toHaveLength(0);
+  const videoResponse = page.waitForResponse(/\/BGVideo_2\.mp4$/);
+  await expect(previousLink(page)).toHaveAccessibleName('Back to Software projects');
+  await previousLink(page).click();
+  await expect(page).toHaveURL(/\/programming$/);
+  await expect(background.locator('source')).toHaveAttribute('src', /\/BGVideo_2\.mp4$/);
+  expect([200, 206]).toContain((await videoResponse).status());
+});
+
+test('trace page keeps the running background when opened from inside the app', async ({ page }) => {
+  const videoRequests: Request[] = [];
+  page.on('request', request => { if (request.url().endsWith('/BGVideo_2.mp4')) videoRequests.push(request); });
+  const requestsFromStart = async () => {
+    const ranges = await Promise.all(videoRequests.map(request => request.headerValue('range')));
+    return ranges.filter(range => range === null || range.startsWith('bytes=0-')).length;
+  };
+  await page.goto('/programming');
+  await expect.poll(requestsFromStart).toBeGreaterThan(0);
+  const background = await page.locator('#bgvideo').elementHandle();
+  await activateHexTile(page, '#project-trace');
+  const lastSlotPicture = page.waitForResponse(/\/trace-slot\/slotted-9\.webp$/);
+  const requestsBefore = await requestsFromStart();
+  await page.getByRole('link', { name: 'How it simulates a board' }).click();
+  await expect(page).toHaveURL(/\/programming\/trace$/);
+  await expect(page.locator('#trace-page')).toBeVisible();
+  await expect(page.locator('#page-content')).toHaveAttribute('data-transition-state', 'in');
+  await lastSlotPicture;
+  expect(await page.locator('#bgvideo').evaluate((element, original) => element === original, background)).toBe(true);
+  await expect(page.locator('#bgvideo source')).toHaveAttribute('src', /\/BGVideo_2\.mp4$/);
+  expect(await requestsFromStart()).toBe(requestsBefore);
 });
 
 test('homelab and home navigate within the app', async ({ page }) => {
@@ -304,6 +347,53 @@ test('falls back to the section without an earlier page', async ({ page }) => {
   await settled(page);
   await expect(previousLink(page)).toHaveText('Software projects');
   await expect(previousLink(page)).toHaveAttribute('data-direction', 'back');
+});
+
+test('keeps history and scroll right around an in-page link', async ({ page }) => {
+  const pageName = 'Simulating a circuit board before I build it';
+  const followInPageLink = async () => {
+    await page.getByRole('link', { name: 'more on that below' }).click();
+    await expect(page).toHaveURL(/\/programming\/trace#why$/);
+  };
+  const tallyLink = page.getByRole('link', { name: 'OpenTally lights' });
+
+  await test.step('the header link leads past the in-page entry', async () => {
+    await gotoRouted(page, '/programming');
+    await activateHexTile(page, '#project-trace');
+    await page.getByRole('link', { name: 'How it simulates a board' }).click();
+    await expect(page.locator('#trace-page')).toBeVisible();
+    await expect(previousLink(page)).toHaveAccessibleName('Back to Trace');
+    await settled(page);
+    await followInPageLink();
+    await previousLink(page).click();
+    await expect(page).toHaveURL(/\/programming\?project=trace$/);
+    await expect(previousLink(page)).toHaveAccessibleName(`Forward to ${pageName}`);
+  });
+
+  await test.step('Back returns to the position left after the in-page link', async () => {
+    await gotoRouted(page, '/programming/trace');
+    await followInPageLink();
+    await tallyLink.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    const left = await page.evaluate(() => Math.round(window.scrollY));
+    expect(left).toBeGreaterThan(0);
+    await tallyLink.click();
+    await expect(page.locator('#open-tally-page')).toBeVisible();
+    await settled(page);
+    await page.goBack();
+    await expect(page.locator('#trace-page')).toBeVisible();
+    await settled(page);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(left);
+  });
+
+  await test.step('a step back over the in-page link is not carried into the next move', async () => {
+    await gotoRouted(page, '/programming/trace');
+    await followInPageLink();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/programming\/trace$/);
+    await tallyLink.click();
+    await expect(page.locator('#open-tally-page')).toBeVisible();
+    await expect(previousLink(page)).toHaveAccessibleName(`Back to ${pageName}`);
+  });
 });
 
 test('skips the address a redirect replaced', async ({ page }) => {

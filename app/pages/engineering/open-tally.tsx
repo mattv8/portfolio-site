@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Play } from 'lucide-react';
 import { ProjectGallery } from '@/components/engineering/ProjectGallery';
 import { VideoModal } from '@/components/VideoModal';
@@ -49,8 +50,9 @@ export default function OpenTallyPage() {
           <section id="open-tally-wireless" className={tallyStyles.section}>
             <div>
               <h2>Wireless prototype</h2>
-              <p>For the wireless version, I designed a custom board so each light could talk directly to TallyArbiter over Wi-Fi. TallyArbiter is an open-source project by Joseph Adams that I also contributed to.</p>
-              <p>I got as far as testing the board and printing the housing, but I ran out of time and money before I finished it.</p>
+              <p>For the wireless version, each light needed its own board so it could talk directly to TallyArbiter over Wi-Fi. TallyArbiter is an open-source project by Joseph Adams that I also contributed to.</p>
+              <p>I had most of the firmware written by January 2021, but I had no experience with circuit board design. I wrote up what the board had to do (charge a battery, run for at least six hours and reach a router 30 m away), drew the block diagram and went looking for help. The first designer I asked was already overloaded, so it was a couple of months before Russell M. took it on. I paid Russell about $500 to design the board and solder the parts.</p>
+              <p>I got as far as testing the board and printing the housing, but I ran out of time and money before I finished it. Paying for that design is why I&apos;m now building <Link href="/programming/trace">Trace</Link>, which lets an AI agent do that step.</p>
             </div>
             <ProjectGallery project={wirelessTally} />
           </section>
