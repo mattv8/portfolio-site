@@ -1,5 +1,4 @@
 import Head from 'next/head';
-import Link from 'next/link';
 import { PhotoFigure } from '@/components/engineering/PhotoFigure';
 import { AssemblyView } from '@/components/engineering/AssemblyView';
 import { sizerPhotos } from '@/lib/engineering/projects';
@@ -8,7 +7,6 @@ import styles from '@/styles/OpticalInspection.module.css';
 export default function GapBalancingSizerPage() {
   return <main id="gap-balancing-sizer-page" className={styles.page}>
     <Head><title>Gap balancing sizer | Matt Visnovsky</title></Head>
-    <Link className={styles.back} href="/engineering">← Engineering projects</Link>
     <article id="gap-balancing-sizer-sheet" className={styles.sheet}>
       <header id="gap-balancing-sizer-header" className={styles.header}><h1>Gap balancing sizer</h1></header>
       <div className={styles.body}>

@@ -6,6 +6,7 @@ import { RetryButton } from '@/components/ui/RetryButton';
 import { SquaredModalPanel } from '@/components/hex/SquaredModalPanel';
 import { ServerMetricsCharts } from '@/components/charts/ServerMetricsCharts';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { pageTitle } from '@/lib/page-title';
 import styles from '@/styles/Server.module.css';
 import type { ServerAvailabilityMap, ServerLiveSummary, ServerStatus } from '@/types/server';
 import { fetchApiData } from '@/lib/api-client';
@@ -71,7 +72,7 @@ export default function ServerPage() {
   }, [servers]);
 
   return <main className={styles.serverRoot} id="server-page">
-    <Head><title>Portfolio | Portal</title></Head>
+    <Head><title>{pageTitle('Homelab')}</title></Head>
     {error && <div id="server-load-error" role="alert" className={styles.error}>Server data unavailable. <RetryButton onClick={() => setAttempt((value) => value + 1)} /></div>}
     <HexGrid id="server-grid" desktopWidth={1000} settings={HEX_GRID_PRESETS.compact} className={styles.server}
       items={items} squaredId={squaredId}

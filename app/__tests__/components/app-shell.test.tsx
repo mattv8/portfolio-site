@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Router, { useRouter } from 'next/router';
 import AppShell from '@/components/layout/AppShell';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
 
 jest.mock('next/router', () => ({
   __esModule: true,
@@ -23,8 +24,26 @@ const router = {
   beforePopState: jest.fn((handler: () => boolean) => { popHandler = handler; }),
 };
 
+function trip(rerender: ReturnType<typeof render>['rerender'], url: string, key: string, options: { pop?: boolean; shallow?: boolean; wait?: boolean } = {}) {
+  const shallow = options.shallow ?? false;
+  act(() => { if (options.pop) popHandler(); handlers.routeChangeStart(url, { shallow }); });
+  window.history.replaceState({ key }, '');
+  router.pathname = url.split('?')[0];
+  router.asPath = url;
+  rerender(<AppShell><p>{url}</p></AppShell>);
+  act(() => { handlers.routeChangeComplete(url, { shallow }); if (options.wait !== false) jest.advanceTimersByTime(PAGE_TRANSITION_MS); });
+}
+
+function cancelled() {
+  (handlers.routeChangeError as unknown as (error: { cancelled: boolean }, url: string, options: { shallow: boolean }) => void)(
+    { cancelled: true }, '/film', { shallow: false },
+  );
+}
+
 beforeEach(() => {
   jest.useFakeTimers();
+  window.history.replaceState({ key: 'home' }, '');
+  document.title = 'Home';
   router.pathname = '/';
   router.asPath = '/';
   (useRouter as jest.Mock).mockReturnValue(router);
@@ -164,4 +183,283 @@ test.each(['server', 'running', 'small'] as const)('renders %s spinner and label
   render(<LoadingSpinner variant={variant} label="Please wait" />);
   expect(screen.getByRole('status')).toHaveAttribute('data-spinner-variant', variant);
   expect(screen.getByText('Please wait')).toBeInTheDocument();
+});
+
+test('navigates back and forward through known pages', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { container, rerender } = render(<AppShell><p>Home</p></AppShell>);
+  expect(container.querySelector('#site-header')).not.toBeInTheDocument();
+  trip(rerender, '/film', 'film');
+  const back = within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link', { name: 'Back to Home' });
+  expect(back).toHaveAttribute('href', '/');
+  fireEvent.click(back);
+  expect(go).toHaveBeenCalledWith(-1);
+  document.title = 'Film';
+  trip(rerender, '/', 'home', { pop: true });
+  expect(container.querySelector('#home-hex-link')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Forward to Film' }));
+  expect(go).toHaveBeenCalledWith(1);
+});
+
+test('restoring from the browser cache drops only forward links', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  const back = within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link');
+  act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  expect(back).toBeInTheDocument();
+  document.title = 'Film';
+  trip(rerender, '/', 'home', { pop: true });
+  expect(screen.getByRole('link', { name: 'Forward to Film' })).toBeInTheDocument();
+  act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })));
+  expect(screen.getByRole('link', { name: 'Forward to Film' })).toBeInTheDocument();
+  act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  expect(screen.queryByRole('link', { name: 'Forward to Film' })).not.toBeInTheDocument();
+});
+
+test('a quick return drops a forward target replaced by the new entry', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  document.title = 'Film';
+  trip(rerender, '/', 'home', { pop: true });
+  expect(screen.getByRole('link', { name: 'Forward to Film' })).toBeInTheDocument();
+  trip(rerender, '/server', 'server', { wait: false });
+  expect(screen.getByRole('link', { name: 'Forward to Film', hidden: true })).toBeInTheDocument();
+  trip(rerender, '/', 'home', { pop: true });
+  expect(screen.queryByRole('navigation', { name: 'Previous page' })).not.toBeInTheDocument();
+});
+
+test('a quick return preserves a back target and its distance', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  expect(within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link')).toHaveAttribute('href', '/');
+  trip(rerender, '/server', 'server', { wait: false });
+  trip(rerender, '/film', 'film', { pop: true });
+  const link = within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link', { name: 'Back to Home' });
+  fireEvent.click(link);
+  expect(go).toHaveBeenCalledWith(-1);
+});
+
+test('a shallow history jump between entries of the same page realigns the target', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/programming?project=trace', 'programming-a');
+  trip(rerender, '/film', 'film');
+  trip(rerender, '/engineering?project=garage-controller', 'engineering');
+  document.title = 'Engineering';
+  trip(rerender, '/programming?project=trace', 'programming-b');
+  expect(screen.getByRole('link', { name: 'Back to Engineering' })).toBeInTheDocument();
+  trip(rerender, '/programming?project=trace', 'programming-a', { pop: true, shallow: true });
+  const link = screen.getByRole('link', { name: 'Forward to Engineering' });
+  expect(link).toHaveAttribute('href', '/engineering?project=garage-controller');
+  fireEvent.click(link);
+  expect(go).toHaveBeenCalledWith(2);
+});
+
+test('opening and closing a project keeps the label and offset of the previous page', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  document.title = 'Film';
+  trip(rerender, '/programming', 'programming');
+  trip(rerender, '/programming?project=trace', 'programming', { shallow: true });
+  trip(rerender, '/programming', 'programming', { shallow: true });
+  const link = screen.getByRole('link', { name: 'Back to Film' });
+  expect(link).toHaveAttribute('href', '/film');
+  fireEvent.click(link);
+  expect(go).toHaveBeenCalledWith(-1);
+});
+
+test('a second completion replaces the previous pending swap timer', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+  trip(rerender, '/film', 'film', { wait: false });
+  (window.scrollTo as jest.Mock).mockClear();
+  act(() => { handlers.routeChangeComplete('/film', { shallow: false }); jest.advanceTimersByTime(PAGE_TRANSITION_MS); });
+  expect(window.scrollTo).toHaveBeenCalledTimes(1);
+});
+
+test('provides a normal section link on direct project visits', () => {
+  router.pathname = router.asPath = '/engineering/open-tally';
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  render(<AppShell><p>Project</p></AppShell>);
+  const link = screen.getByRole('link', { name: 'Back to Engineering projects' });
+  expect(link).toHaveAttribute('href', '/engineering');
+  expect(fireEvent.click(link)).toBe(true);
+  expect(go).not.toHaveBeenCalled();
+});
+
+test('does not follow history on modified clicks, double clicks, or while leaving', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  const link = within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link', { name: 'Back to Home' });
+  for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) expect(fireEvent.click(link, { [modifier]: true })).toBe(true);
+  expect(fireEvent.click(link, { detail: 2 })).toBe(false);
+  act(() => handlers.routeChangeStart('/server', { shallow: false }));
+  expect(fireEvent.click(link)).toBe(false);
+  expect(go).not.toHaveBeenCalled();
+});
+
+test('restores on a shallow back to a different page', () => {
+  const { container, rerender } = render(<AppShell><p>Home</p></AppShell>);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 150 });
+  trip(rerender, '/film', 'film');
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 20 });
+  act(() => { popHandler(); handlers.routeChangeStart('/', { shallow: true }); });
+  expect(container.querySelector('#page-content')).toHaveAttribute('data-transition-state', 'out');
+  window.history.replaceState({ key: 'home' }, '');
+  router.pathname = router.asPath = '/';
+  rerender(<AppShell><p>Home</p></AppShell>);
+  act(() => { handlers.routeChangeComplete('/', { shallow: true }); jest.advanceTimersByTime(500); });
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 150);
+});
+
+test('a second back after a cancelled first back still restores scroll', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 100 });
+  trip(rerender, '/film', 'film');
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 20 });
+  document.title = 'Film';
+  act(() => {
+    popHandler();
+    handlers.routeChangeStart('/', { shallow: false });
+    popHandler();
+    handlers.routeChangeError('/', { shallow: false });
+    handlers.routeChangeStart('/', { shallow: false });
+  });
+  window.history.replaceState({ key: 'home' }, '');
+  router.pathname = router.asPath = '/';
+  rerender(<AppShell><p>Home</p></AppShell>);
+  act(() => { handlers.routeChangeComplete('/', { shallow: false }); jest.advanceTimersByTime(500); });
+  expect(window.scrollTo).toHaveBeenLastCalledWith(0, 100);
+  expect(screen.getByRole('link', { name: 'Forward to Film' })).toBeInTheDocument();
+});
+
+test('stops retrying a scroll restore when the shell unmounts', () => {
+  const { unmount } = render(<AppShell><p>Home</p></AppShell>);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 100 });
+  act(() => { handlers.routeChangeStart('/film', { shallow: false }); handlers.routeChangeComplete('/film', { shallow: false }); jest.advanceTimersByTime(500); });
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+  act(() => { popHandler(); handlers.routeChangeStart('/', { shallow: false }); handlers.routeChangeComplete('/', { shallow: false }); jest.advanceTimersByTime(500); });
+  unmount();
+  (window.scrollTo as jest.Mock).mockClear();
+  act(() => jest.advanceTimersByTime(500));
+  expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+test('keeps the earlier target when a redirect replaces the current entry', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  trip(rerender, '/server', 'film');
+  expect(within(screen.getByRole('navigation', { name: 'Previous page' })).getByRole('link')).toHaveAttribute('href', '/');
+});
+
+test('an unknown back entry discards an earlier history target', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  trip(rerender, '/engineering/open-tally', 'unknown', { pop: true });
+  expect(screen.getByRole('link', { name: 'Back to Engineering projects' })).toHaveAttribute('href', '/engineering');
+});
+
+test('clears the old history link if the next entry has no key', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  window.history.replaceState({}, '');
+  act(() => handlers.routeChangeStart('/engineering/open-tally', { shallow: false }));
+  router.pathname = router.asPath = '/engineering/open-tally';
+  rerender(<AppShell><p>Project</p></AppShell>);
+  act(() => { handlers.routeChangeComplete('/engineering/open-tally', { shallow: false }); jest.advanceTimersByTime(500); });
+  expect(screen.getByRole('link', { name: 'Back to Engineering projects' })).toBeInTheDocument();
+});
+
+test('keeps the displayed page while another navigation interrupts the fade', () => {
+  const { rerender } = render(<AppShell><p>Home page</p></AppShell>);
+  act(() => handlers.routeChangeStart('/film', { shallow: false }));
+  window.history.replaceState({ key: 'film' }, '');
+  router.pathname = router.asPath = '/film';
+  rerender(<AppShell><p>Film page</p></AppShell>);
+  act(() => handlers.routeChangeComplete('/film', { shallow: false }));
+  act(() => handlers.routeChangeStart('/server', { shallow: false }));
+  expect(screen.getByText('Home page')).toBeInTheDocument();
+  expect(screen.queryByText('Film page')).not.toBeInTheDocument();
+});
+
+test('a cancelled intermediate back retains the page actually displayed', () => {
+  const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/film', 'film');
+  trip(rerender, '/server', 'server');
+  trip(rerender, '/running', 'running');
+  document.title = 'Running';
+  trip(rerender, '/server', 'server', { pop: true, wait: false });
+  act(() => { popHandler(); handlers.routeChangeStart('/film', { shallow: false }); popHandler(); cancelled(); });
+  trip(rerender, '/', 'home', { wait: true });
+  const link = screen.getByRole('link', { name: 'Forward to Running' });
+  expect(link).toHaveAttribute('href', '/running');
+  fireEvent.click(link);
+  expect(go).toHaveBeenCalledWith(3);
+});
+
+test('a cancelled navigation followed by a shallow change records the updated address', () => {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  trip(rerender, '/programming?project=trace', 'programming');
+  document.title = 'Programming';
+  act(() => { handlers.routeChangeStart('/film', { shallow: false }); cancelled(); });
+  trip(rerender, '/programming', 'programming', { shallow: true });
+  trip(rerender, '/server', 'server');
+  expect(screen.getByRole('link', { name: 'Back to Programming' })).toHaveAttribute('href', '/programming');
+});
+
+function restoreOnShortPage() {
+  const { rerender } = render(<AppShell><p>Home</p></AppShell>);
+  let position = 120;
+  let range = 0;
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => position });
+  (window.scrollTo as jest.Mock).mockImplementation((_x: number, top: number) => { position = Math.min(top, range); });
+  trip(rerender, '/film', 'film');
+  trip(rerender, '/', 'home', { pop: true });
+  return {
+    setRange: (value: number) => { range = value; },
+    setPosition: (value: number) => { position = value; },
+  };
+}
+
+test('retries a short page until it reaches the restored position, then stops', () => {
+  const page = restoreOnShortPage();
+  const scroll = window.scrollTo as jest.Mock;
+  scroll.mockClear();
+  act(() => jest.advanceTimersByTime(48));
+  expect(scroll.mock.calls.length).toBeGreaterThan(1);
+  expect(window.scrollY).toBe(0);
+  page.setRange(120);
+  act(() => jest.advanceTimersByTime(32));
+  expect(window.scrollY).toBe(120);
+  const calls = scroll.mock.calls.length;
+  act(() => jest.advanceTimersByTime(100));
+  expect(scroll).toHaveBeenCalledTimes(calls);
+});
+
+test('stops retrying when the visitor scrolls', () => {
+  const page = restoreOnShortPage();
+  (window.scrollTo as jest.Mock).mockClear();
+  page.setPosition(10);
+  act(() => jest.advanceTimersByTime(48));
+  expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+test('stops retrying after the transition deadline', () => {
+  restoreOnShortPage();
+  act(() => jest.advanceTimersByTime(PAGE_TRANSITION_MS + 32));
+  const calls = (window.scrollTo as jest.Mock).mock.calls.length;
+  expect(calls).toBeGreaterThan(1);
+  act(() => jest.advanceTimersByTime(100));
+  expect(window.scrollTo).toHaveBeenCalledTimes(calls);
+});
+
+test('stops retrying when another navigation starts', () => {
+  restoreOnShortPage();
+  (window.scrollTo as jest.Mock).mockClear();
+  act(() => { handlers.routeChangeStart('/server', { shallow: false }); jest.advanceTimersByTime(48); });
+  expect(window.scrollTo).not.toHaveBeenCalled();
 });

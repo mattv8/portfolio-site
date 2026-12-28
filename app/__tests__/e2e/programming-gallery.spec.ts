@@ -184,7 +184,7 @@ test.describe('mobile cross-page dialogs', () => {
     const box = (await dialog.boundingBox())!;
     const viewport = page.viewportSize()!;
     expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
-    expect(Math.abs(box.y - 10)).toBeLessThan(2);
+    expect(Math.abs(box.y - Math.max(64, 0.08 * viewport.height))).toBeLessThan(2);
     expect(Math.abs(box.y + box.height - (viewport.height - 10))).toBeLessThan(2);
     const close = dialog.getByRole('button', { name: 'Close panel' });
     await expect(close).toBeFocused();

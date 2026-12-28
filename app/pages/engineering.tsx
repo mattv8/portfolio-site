@@ -8,6 +8,8 @@ import { ProjectGallery } from '@/components/engineering/ProjectGallery';
 import { projects } from '@/lib/engineering/projects';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector } from '@/lib/hex-dom';
+import { pageTitle } from '@/lib/page-title';
+import { PROJECT_PANEL_TOP } from '@/lib/ui-constants';
 import styles from '@/styles/Engineering.module.css';
 
 const settings = { hexWidth: 230, margin: 10 };
@@ -20,6 +22,7 @@ export default function EngineeringPage() {
   const [gridTop, setGridTop] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const redirectedPage = useRef<string | null>(null);
+  const selected = projects.find((project) => project.slug === selectedId);
 
   const measure = useCallback(() => {
     setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
@@ -29,7 +32,8 @@ export default function EngineeringPage() {
     const linked = projects.find((project) => project.slug === router.query.project);
     if (linked?.page) {
       setSelectedId(null);
-      if (redirectedPage.current !== linked.page) {
+      // While this page fades out, the router already holds the next page's address.
+      if (router.pathname === '/engineering' && redirectedPage.current !== linked.page) {
         redirectedPage.current = linked.page;
         void router.replace(linked.page);
       }
@@ -49,7 +53,7 @@ export default function EngineeringPage() {
   }, [selectedId, syncUrl]);
 
   return <main id="engineering-page" className={styles.engineeringRoot}>
-    <Head><title>Engineering | Portfolio</title></Head>
+    <Head><title>{pageTitle(selected?.title ?? 'Engineering projects')}</title></Head>
     <div id="engineering-content" className={styles.content}>
       <header id="engineering-intro" className={styles.intro}>
         <h1>Engineering projects</h1>
@@ -69,7 +73,7 @@ export default function EngineeringPage() {
               href={project.page} linkLabel={project.page ? `${project.title}, full project page` : undefined}
               isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)}
               squaredMode="metric-morph" squaredBackgroundColor="#fff"
-              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: `calc(max(64px, 8dvh) - ${gridTop}px)` }}
+              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: `calc(${PROJECT_PANEL_TOP} - ${gridTop}px)` }}
               onActivate={() => {
                 measure();
                 setSelectedId(id);

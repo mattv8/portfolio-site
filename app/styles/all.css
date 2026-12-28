@@ -57,7 +57,7 @@ button {
         margin: 0;
     }
 
-    #bgvideo, #home-hex-link {
+    #bgvideo, #site-header {
         display: none !important;
     }
 }

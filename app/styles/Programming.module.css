@@ -35,7 +35,6 @@
 :where(.programmingRoot) .header a:focus-visible, :where(.programmingRoot) .experiments a:focus-visible { outline-color: white; }
 :where(.programmingRoot) .caseStudy:focus { outline: none; }
 @media (max-width: 1000px) {
-  :where(.programmingRoot) :global(#project-details) h1 { padding-left: 72px; }
   :where(.programmingRoot) .caseGrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {

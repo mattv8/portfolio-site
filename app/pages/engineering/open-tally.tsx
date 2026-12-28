@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
-import Link from 'next/link';
 import { Play } from 'lucide-react';
 import { ProjectGallery } from '@/components/engineering/ProjectGallery';
 import { VideoModal } from '@/components/VideoModal';
@@ -22,7 +21,6 @@ export default function OpenTallyPage() {
   return <>
     <main id="open-tally-page" className={`${styles.page} ${videoId ? tallyStyles.blurred : ''}`}>
       <Head><title>OpenTally | Matt Visnovsky</title></Head>
-      <Link className={styles.back} href="/engineering">← Engineering projects</Link>
       <article id="open-tally-sheet" className={styles.sheet}>
         <header id="open-tally-header" className={styles.header}><h1>OpenTally</h1></header>
         <div className={styles.body}>

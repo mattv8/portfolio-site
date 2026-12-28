@@ -22,7 +22,6 @@ function ThresholdCurves() {
 export default function MachineVisionPage() {
   return <main id="machine-vision-page" className={styles.page}>
     <Head><title>Machine vision for porous titanium | Matt Visnovsky</title></Head>
-    <Link href="/programming" className={styles.back}>← Software projects</Link>
     <article id="machine-vision-sheet" className={styles.sheet}>
       <header id="machine-vision-header" className={styles.header}><h1>Machine vision for porous titanium</h1></header>
       <div className={styles.body}>

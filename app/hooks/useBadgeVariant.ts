@@ -35,6 +35,20 @@ function sampleAt(x: number, y: number, badge: Element): RGBTuple | null {
   return resolveBackdrop(layers);
 }
 
+/** The centre and four inset corners of each roughly square part, so a wide element is sampled evenly along its length. */
+function samplePoints({ left, top, bottom, width, height }: DOMRect): [number, number][] {
+  const partCount = height > 0 ? Math.max(1, Math.round(width / height)) : 1;
+  const partWidth = width / partCount;
+  return Array.from({ length: partCount }, (_, part) => left + part * partWidth).flatMap((partLeft): [number, number][] => {
+    const partRight = partLeft + partWidth;
+    return [
+      [(partLeft + partRight) / 2, (top + bottom) / 2],
+      [partLeft + SAMPLE_INSET_PX, top + SAMPLE_INSET_PX], [partRight - SAMPLE_INSET_PX, top + SAMPLE_INSET_PX],
+      [partLeft + SAMPLE_INSET_PX, bottom - SAMPLE_INSET_PX], [partRight - SAMPLE_INSET_PX, bottom - SAMPLE_INSET_PX],
+    ];
+  });
+}
+
 /** Pass the displayed page as refreshKey so a page swap is sampled before its fade-in. */
 export function useBadgeVariant(badgeRef: RefObject<HTMLElement | null>, refreshKey?: string): BadgeVariant {
   const [variant, setVariant] = useState<BadgeVariant>('light');
@@ -44,12 +58,7 @@ export function useBadgeVariant(badgeRef: RefObject<HTMLElement | null>, refresh
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const { left, top, right, bottom } = badge.getBoundingClientRect();
-      const points = [
-        [(left + right) / 2, (top + bottom) / 2],
-        [left + SAMPLE_INSET_PX, top + SAMPLE_INSET_PX], [right - SAMPLE_INSET_PX, top + SAMPLE_INSET_PX],
-        [left + SAMPLE_INSET_PX, bottom - SAMPLE_INSET_PX], [right - SAMPLE_INSET_PX, bottom - SAMPLE_INSET_PX],
-      ];
+      const points = samplePoints(badge.getBoundingClientRect());
       setVariant((current) => variantForSamples(current, points.map(([x, y]) => sampleAt(x, y, badge))));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };

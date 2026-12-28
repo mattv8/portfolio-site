@@ -6,20 +6,6 @@
   font-family: system-ui, sans-serif;
 }
 
-.page .back {
-  display: inline-block;
-  margin-bottom: 16px;
-  color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  text-shadow: 0 1px 4px #000;
-}
-
-.page .back:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-
 .sheet {
   background: #fff;
   color: #161616;

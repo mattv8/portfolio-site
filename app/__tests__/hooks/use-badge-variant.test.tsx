@@ -11,7 +11,8 @@ function Badge({ page }: { page?: string }) {
 beforeEach(() => {
   jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
     callback(0);
-    return 1;
+    // The frame has already run, so none is pending.
+    return 0;
   });
 });
 
@@ -48,6 +49,53 @@ test('resamples when the displayed page changes', () => {
   elementsFromPoint.mockReturnValue([video]);
   rerender(<Badge page="/engineering" />);
   expect(screen.getByText('Home')).toHaveAttribute('data-variant', 'light');
+});
+
+const BADGE_LEFT = 68;
+const BADGE_TOP = 16;
+
+/** Gives the badge a size and puts white behind its right-hand share, video behind the rest. */
+function placeBadge(width: number, height: number) {
+  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(BADGE_LEFT, BADGE_TOP, width, height));
+  const surface = document.createElement('div');
+  surface.style.backgroundColor = 'white';
+  const video = document.createElement('video');
+  video.id = 'bgvideo';
+  let whiteShare = 0;
+  const elementsFromPoint = jest.fn((x: number) => [x >= BADGE_LEFT + width * (1 - whiteShare) ? surface : video]);
+  Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: elementsFromPoint });
+  return {
+    elementsFromPoint,
+    scrollToWhiteShare: (share: number) => {
+      whiteShare = share;
+      act(() => window.dispatchEvent(new Event('scroll')));
+    },
+  };
+}
+
+test('a wide element follows the backdrop behind most of its length', () => {
+  const { scrollToWhiteShare } = placeBadge(170, 40);
+  render(<Badge />);
+  const badge = screen.getByText('Home');
+  scrollToWhiteShare(0.39);
+  expect(badge).toHaveAttribute('data-variant', 'light');
+  scrollToWhiteShare(0.56);
+  expect(badge).toHaveAttribute('data-variant', 'dark');
+  // Only the right end touches white here, which must not hold on to black text.
+  scrollToWhiteShare(0.13);
+  expect(badge).toHaveAttribute('data-variant', 'light');
+});
+
+test('samples a square element at its centre and four inset corners', () => {
+  const { elementsFromPoint } = placeBadge(40, 40);
+  render(<Badge />);
+  expect(elementsFromPoint.mock.calls).toEqual([[88, 36], [74, 22], [102, 22], [74, 50], [102, 50]]);
+});
+
+test('samples an element without a size once', () => {
+  const { elementsFromPoint } = placeBadge(0, 0);
+  render(<Badge />);
+  expect(elementsFromPoint).toHaveBeenCalledTimes(5);
 });
 
 test('defaults to light without elementsFromPoint', () => {

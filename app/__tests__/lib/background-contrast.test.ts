@@ -56,6 +56,24 @@ describe('variantForSamples', () => {
   it('uses known samples', () => {
     expect(variantForSamples('light', [[255, 255, 255], null])).toBe('dark');
   });
+
+  it.each([
+    ['below the dead band', 90, 'light', 'light'],
+    ['inside the dead band', 115, 'light', 'dark'],
+    ['above the dead band', 140, 'dark', 'dark'],
+  ] as const)('judges a plain backdrop %s by its own luminance', (_position, grey, fromLight, fromDark) => {
+    const samples = Array<RGBTuple>(5).fill([grey, grey, grey]);
+    expect(variantForSamples('light', samples)).toBe(fromLight);
+    expect(variantForSamples('dark', samples)).toBe(fromDark);
+  });
+
+  it.each([
+    ['keeps white text over a minority of', 2, 'light'],
+    ['picks black text over a majority of', 3, 'dark'],
+  ] as const)('%s white samples', (_outcome, whiteCount, expected) => {
+    const samples = Array.from({ length: 5 }, (_, i): RGBTuple => i < whiteCount ? [255, 255, 255] : VIDEO_BACKDROP_RGB);
+    expect(variantForSamples('light', samples)).toBe(expected);
+  });
 });
 
 describe('getReadableTextColorForRgb', () => {

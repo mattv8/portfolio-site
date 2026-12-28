@@ -4,7 +4,6 @@ import path from 'path';
 import { assertScopedCssModule, extractTopLevelRuleSelectors } from '@/__tests__/support/css-isolation';
 import LandingPage from '@/pages/index';
 import EngineeringPage from '@/pages/engineering';
-import GapBalancingSizerPage from '@/pages/engineering/gap-balancing-sizer';
 import { projects } from '@/lib/engineering/projects';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
@@ -15,7 +14,7 @@ import type { HexTileProps } from '@/components/hex/HexTile';
 const prefetch = jest.fn().mockResolvedValue(undefined);
 const push = jest.fn();
 const replace = jest.fn();
-const router = { prefetch, push, replace, isReady: true, query: {} as { project?: string } };
+const router = { prefetch, push, replace, isReady: true, pathname: '/engineering', query: {} as { project?: string } };
 jest.mock('next/router', () => ({ useRouter: () => router }));
 jest.mock('next/head', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 jest.mock('@/components/hex/HexGrid', () => ({
@@ -46,6 +45,7 @@ beforeEach(() => {
   push.mockClear();
   replace.mockClear();
   router.isReady = true;
+  router.pathname = '/engineering';
   router.query = {};
   global.fetch = jest.fn().mockResolvedValue({});
 });
@@ -186,9 +186,21 @@ test.each(['gap-balancing-sizer', 'open-tally', 'sony-remote'])('legacy %s query
   expect(replace).toHaveBeenCalledTimes(1);
 });
 
-test('sizer case study returns to the engineering grid', () => {
-  render(<GapBalancingSizerPage />);
-  expect(screen.getByRole('link', { name: /engineering projects/i })).toHaveAttribute('href', '/engineering');
+test('engineering tab title follows the open project and returns to the gallery title', () => {
+  const project = projects.find(({ slug }) => slug === 'surface-stands')!;
+  render(<EngineeringPage />);
+  expect(document.title).toBe('Engineering projects | Matt Visnovsky');
+  fireEvent.click(screen.getByText(project.title));
+  expect(document.title).toBe(`${project.title} | Matt Visnovsky`);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.title).toBe('Engineering projects | Matt Visnovsky');
+});
+
+test('engineering does not redirect while the router already describes another page', () => {
+  router.pathname = '/programming';
+  router.query = { project: 'open-tally' };
+  render(<EngineeringPage />);
+  expect(replace).not.toHaveBeenCalled();
 });
 
 test('the gallery tab loop skips unselected thumbnails', () => {

@@ -5,15 +5,6 @@
   padding: 72px 12px 80px;
   font-family: system-ui, sans-serif;
 }
-.page .back {
-  display: inline-block;
-  margin-bottom: 16px;
-  color: #fff;
-  text-shadow: 0 1px 4px #000;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.page .back:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .sheet { background: #fff; color: #161616; line-height: 1.6; border-radius: 8px; overflow: hidden; }
 .sheet .header { background: #0f5f63; padding: 24px 32px; }
 .sheet .header h1 { margin: 0; color: #fff; font-family: var(--font-montserrat), sans-serif; font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.25rem); }

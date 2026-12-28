@@ -219,7 +219,7 @@ test('image crossfade retains outgoing image until animation or timeout', () => 
 test('untitled panel closes outside but not for inside drag or home navigation', () => {
   const close = jest.fn();
   const propagated = jest.fn();
-  const { container } = render(<div onClick={propagated}><a id="home-hex-link" href="#home">Home</a><div data-hex-grid><button>Outside</button></div>
+  const { container } = render(<div onClick={propagated}><header id="site-header"><a id="home-hex-link" href="#home">Home</a><a id="previous-page-link" href="#previous">Previous</a></header><div data-hex-grid><button>Outside</button></div>
     <div className="hex_dialog_shell"><SquaredModalPanel ariaLabel="Programming" headerTextColor="white" onClose={close}>Content</SquaredModalPanel></div></div>);
   const dialog = screen.getByRole('dialog', { name: 'Programming' });
   expect(dialog.querySelector('.hex_dialog_body[data-dialog-body]')).toHaveTextContent('Content');
@@ -234,6 +234,10 @@ test('untitled panel closes outside but not for inside drag or home navigation',
   fireEvent.click(screen.getByText('Content'));
   expect(close).not.toHaveBeenCalled();
   fireEvent.click(container.querySelector('#home-hex-link')!);
+  expect(close).not.toHaveBeenCalled();
+  expect(propagated).toHaveBeenCalled();
+  propagated.mockClear();
+  fireEvent.click(container.querySelector('#previous-page-link')!);
   expect(close).not.toHaveBeenCalled();
   expect(propagated).toHaveBeenCalled();
   fireEvent.mouseDown(screen.getByText('Outside'));
