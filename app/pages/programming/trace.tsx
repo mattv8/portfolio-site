@@ -149,13 +149,13 @@ export default function TracePage() {
             <li>Nothing here has been measured on a real board. I&apos;m going to order one from PCBWay soon, so I can&apos;t tell you yet how close the numbers are.</li>
             <li>Trace can&apos;t open a KiCad board you already have. It writes KiCad files from its own description of the circuit, and it doesn&apos;t read your edits back in.</li>
             <li>It doesn&apos;t calculate radiation, skin effect inside a trace, or the fields of the parts themselves, so it can&apos;t tell you if a board will pass EMC testing.</li>
-            <li>The garage door board still fails 9 of its 427 checks (two of them are supposed to fail), so it&apos;s still a draft.</li>
+            <li>The garage door board still fails <a href="https://github.com/mattv8/trace/blob/development/examples/garage-controller/simulation/README.md#failing-checks-in-detail">9 of its 427 checks</a> (two of them are supposed to fail), so it&apos;s still a draft.</li>
           </ul>
         </section>
         <section id="trace-try">
           <h2>Try it</h2>
           <p>Trace runs in Docker, and it&apos;s under the MIT license. The image is a 1.4&nbsp;GB download built for x86, so it runs slower on an ARM computer (like a newer Mac), and the firmware emulator and the impedance calculation don&apos;t work there. The two slot boards and the converter are <a href="https://github.com/mattv8/trace/tree/development/examples/fields">in the repo</a> if you want to run them yourself.</p>
-          <p className={styles.links} data-links="try"><a href="https://trace.visnovsky.us/docs/hosting/">How to run it</a><a href={SOURCE_URL}>Source</a><a href="https://github.com/mattv8/trace/blob/development/docs/lab-fidelity.md">How far to trust the simulations</a></p>
+          <p className={styles.links} data-links="try"><a href="https://trace.visnovsky.us/docs/hosting/">How to run it</a><a href={SOURCE_URL}>Source</a><a href="https://github.com/mattv8/trace/blob/development/docs/fields.md">How the fields are calculated</a></p>
         </section>
       </div>
     </article>
