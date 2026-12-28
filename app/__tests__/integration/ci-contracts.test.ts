@@ -35,6 +35,11 @@ test('required CI gate is secretless, hosted and pinned', () => {
   }
 });
 
+test('pull request edits do not rerun CI', () => {
+  const workflow = yaml('.github/workflows/pr-ci.yml');
+  expect(workflow.on.pull_request.types).toEqual(['opened', 'reopened', 'synchronize']);
+});
+
 test('required CI gate runs both full résumé browser suites after the build', () => {
   const steps = yaml('.github/workflows/pr-ci.yml').jobs.gate.steps as Array<{
     run?: string;
