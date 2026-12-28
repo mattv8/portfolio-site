@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Router, { useRouter } from 'next/router';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import AppShell from '@/components/layout/AppShell';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { useArrivalScroll } from '@/hooks/useArrivalScroll';
 import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
 
 jest.mock('next/router', () => ({
@@ -25,13 +27,13 @@ const router = {
   beforePopState: jest.fn((handler: () => boolean) => { popHandler = handler; }),
 };
 
-function trip(rerender: ReturnType<typeof render>['rerender'], url: string, key: string, options: { pop?: boolean; shallow?: boolean; wait?: boolean } = {}) {
+function trip(rerender: ReturnType<typeof render>['rerender'], url: string, key: string, options: { pop?: boolean; shallow?: boolean; wait?: boolean; page?: ReactNode } = {}) {
   const shallow = options.shallow ?? false;
   act(() => { if (options.pop) popHandler(); handlers.routeChangeStart(url, { shallow }); });
   window.history.replaceState({ key }, '');
   router.pathname = url.split(/[?#]/)[0];
   router.asPath = url;
-  rerender(<AppShell><p>{url}</p></AppShell>);
+  rerender(<AppShell>{options.page ?? <p>{url}</p>}</AppShell>);
   act(() => { handlers.routeChangeComplete(url, { shallow }); if (options.wait !== false) jest.advanceTimersByTime(PAGE_TRANSITION_MS); });
 }
 
@@ -471,14 +473,13 @@ test('a cancelled navigation followed by a shallow change records the updated ad
   expect(screen.getByRole('link', { name: 'Back to Programming' })).toHaveAttribute('href', '/programming');
 });
 
-function restoreOnShortPage() {
+function restoreOnShortPage({ range = 0, page }: { range?: number; page?: ReactNode } = {}) {
   const { rerender } = render(<AppShell><p>Home</p></AppShell>);
   let position = 120;
-  let range = 0;
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => position });
   (window.scrollTo as jest.Mock).mockImplementation((_x: number, top: number) => { position = Math.min(top, range); });
   trip(rerender, '/film', 'film');
-  trip(rerender, '/', 'home', { pop: true });
+  trip(rerender, '/', 'home', { pop: true, page });
   return {
     setRange: (value: number) => { range = value; },
     setPosition: (value: number) => { position = value; },
@@ -522,6 +523,27 @@ test('stops retrying when another navigation starts', () => {
   (window.scrollTo as jest.Mock).mockClear();
   act(() => { handlers.routeChangeStart('/server', { shallow: false }); jest.advanceTimersByTime(48); });
   expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+function ScrollProbe({ onMeasure }: { onMeasure: (scrollY: number) => void }) {
+  const arrivalScroll = useArrivalScroll();
+  useLayoutEffect(() => onMeasure(window.scrollY), [arrivalScroll, onMeasure]);
+  return null;
+}
+
+test('a returning page measures again once the window is scrolled', () => {
+  const onMeasure = jest.fn();
+  restoreOnShortPage({ range: 120, page: <ScrollProbe onMeasure={onMeasure} /> });
+  expect(onMeasure).toHaveBeenLastCalledWith(120);
+});
+
+test('a returning page measures again when a retry reaches the restored position', () => {
+  const onMeasure = jest.fn();
+  const page = restoreOnShortPage({ page: <ScrollProbe onMeasure={onMeasure} /> });
+  expect(onMeasure).toHaveBeenLastCalledWith(0);
+  page.setRange(120);
+  act(() => jest.advanceTimersByTime(48));
+  expect(onMeasure).toHaveBeenLastCalledWith(120);
 });
 
 describe('still background on the Trace page', () => {

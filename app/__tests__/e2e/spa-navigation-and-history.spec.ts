@@ -46,6 +46,14 @@ async function followLinkTile(page: Page, selector: string) {
   await link.click();
 }
 
+async function expectDialogBelowHeader(page: Page) {
+  const dialog = page.locator('#project-details');
+  // The box can hold still for a moment before the tile starts to grow into the dialog.
+  await expect.poll(() => dialog.evaluate(element => element.closest('.hex')!.getAnimations().length)).toBe(0);
+  const { y } = (await dialog.boundingBox())!;
+  expect(Math.abs(y - Math.max(64, 0.08 * page.viewportSize()!.height)), `dialog top ${y}`).toBeLessThan(2);
+}
+
 test('engineering deep link opens the garage panel and follows its Trace case study', async ({ page }) => {
   await page.goto('/engineering?project=garage-controller');
   const panel = page.getByRole('dialog', { name: 'Garage door controller' });
@@ -275,8 +283,9 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE, { width: 844, heigh
     await expect(previousLink(page)).toHaveAccessibleName('Back to Garage door controller');
     await expect(previousLink(page)).toHaveAttribute('data-direction', 'back');
     await expect(previousLink(page)).toHaveAttribute('href', '/engineering?project=garage-controller');
+    await settled(page);
+    await expectDialogBelowHeader(page);
     const dialog = page.locator('#project-details');
-    await waitForStableBox(dialog);
     const [crumb, panel] = await Promise.all([previousLink(page).boundingBox(), dialog.boundingBox()]);
     expect(crumb!.y + crumb!.height).toBeLessThanOrEqual(panel!.y);
     expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height);
@@ -287,15 +296,39 @@ for (const viewport of [{ width: 1280, height: 800 }, PHONE, { width: 844, heigh
     await expect(previousLink(page)).toHaveAccessibleName('Forward to Trace');
     await expect(previousLink(page)).toHaveAttribute('data-direction', 'forward');
     await settled(page);
+    await expectDialogBelowHeader(page);
     await previousLink(page).click();
     await expect(page.getByRole('dialog', { name: 'Trace' })).toBeVisible();
     await expect(previousLink(page)).toHaveAccessibleName('Back to Garage door controller');
+    await settled(page);
+    await expectDialogBelowHeader(page);
     expect(await page.evaluate(() => history.length)).toBe(length);
   });
 }
 
 for (const { device, emulation } of DEVICES) test.describe(`on ${device}`, () => {
   test.use(emulation);
+
+  for (const { gallery, tile, link, destination } of [
+    { gallery: '/engineering', tile: '#project-porous-structure-tools', link: 'Optical inspection', destination: '#optical-inspection-page' },
+    { gallery: '/programming', tile: '#project-inspection-software', link: 'How the software works', destination: '#machine-vision-page' },
+  ]) test(`returns to an open project in the scrolled ${gallery} gallery`, async ({ page }) => {
+    await gotoRouted(page, gallery);
+    await waitForStableBox(page.locator(tile));
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await activateHexTile(page, tile);
+    await expectDialogBelowHeader(page);
+    const before = await scrollPosition(page);
+    expect(before).toBeGreaterThan(0);
+    await page.locator('#project-details').getByRole('link', { name: link }).click();
+    await expect(page.locator(destination)).toBeVisible();
+    await settled(page);
+    await previousLink(page).click();
+    await expect(page.locator('#project-details')).toBeVisible();
+    await settled(page);
+    await expectDialogBelowHeader(page);
+    expect(await scrollPosition(page)).toBe(before);
+  });
 
   test('returns to the scroll position it left', async ({ page }) => {
     const problems = recordProblems(page);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Router, { useRouter } from 'next/router';
 import { flushSync } from 'react-dom';
+import { ArrivalScrollContext } from '@/hooks/useArrivalScroll';
 import { pageNameFromTitle } from '@/lib/page-title';
 import { describePreviousPage, EMPTY_TRAIL, isAhead, isSamePage, realignPreviousPage, recordEntry, type PageTrail, type PreviousPage, type VisitedPage } from '@/lib/page-trail';
 import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
@@ -38,6 +39,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
   const trailRef = useRef<PageTrail>(EMPTY_TRAIL);
   const leavingRef = useRef<VisitedPage | null>(null);
   const [previousPage, setPreviousPage] = useState<PreviousPage | null>(null);
+  const [arrivalScroll, setArrivalScroll] = useState(0);
   const startedAtRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollFrameRef = useRef(0);
@@ -107,6 +109,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
       const deadline = performance.now() + PAGE_TRANSITION_MS;
       const aim = () => {
         window.scrollTo(0, top);
+        setArrivalScroll((count) => count + 1);
         const reached = window.scrollY;
         if (reached >= top - 1 || performance.now() >= deadline) return;
         scrollFrameRef.current = requestAnimationFrame(() => { if (window.scrollY === reached) aim(); });
@@ -219,7 +222,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
       </svg>
       <div id="page-content" data-transition-state={transitionState} style={{ opacity: transitionState === 'out' ? 0 : 1, transition: `opacity ${PAGE_TRANSITION_MS}ms ease` }}>
         <SiteHeader pathname={displayedPathname} previousPage={previousPage} isLeaving={transitionState === 'out'} />
-        {transitionState === 'out' ? outgoingChildren : children}
+        <ArrivalScrollContext value={arrivalScroll}>{transitionState === 'out' ? outgoingChildren : children}</ArrivalScrollContext>
       </div>
     </div>
   );
