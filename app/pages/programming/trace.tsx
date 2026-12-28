@@ -51,8 +51,8 @@ function SupplyChart() {
 function LabFigure() {
   return <figure data-figure="trace-lab">
     <div className={styles.labPictures}>
-      <Image src="/assets/images/projects/trace-lab-board.webp" width={972} height={890} unoptimized alt="Magnetic field over a converter board in the Lab" />
-      <Image src="/assets/images/projects/trace-lab-scope.webp" width={1214} height={890} unoptimized alt="Scope with the switching voltage and the inductor current" />
+      <Image src="/assets/images/projects/trace-lab-board.webp" width={972} height={932} unoptimized alt="Magnetic field over a converter board in the Lab" />
+      <Image src="/assets/images/projects/trace-lab-scope.webp" width={1214} height={932} unoptimized alt="Scope with the switching voltage and the inductor current" />
     </div>
     <figcaption>The inductor&apos;s own field isn&apos;t included, because Trace only calculates the copper.</figcaption>
     <a href={LAB_PICTURE} target="_blank" rel="noopener noreferrer" aria-label="View full size (opens in new tab)">View full size</a>

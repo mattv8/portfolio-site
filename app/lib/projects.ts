@@ -109,7 +109,7 @@ export const PROJECTS: readonly Project[] = [
     tileImage: '/assets/images/projects/trace-tile.webp',
     screenshots: [
       { src: '/assets/images/projects/trace-garage-field.webp', alt: '3D view of the garage door board, with the magnetic field brightest along the supply traces', width: 1744, height: 1037 },
-      { src: '/assets/images/projects/trace-lab.webp', alt: 'Trace Lab with the magnetic field over a 24 V to 5 V converter board, next to a scope with the switching voltage and the inductor current', width: 1900, height: 767 },
+      { src: '/assets/images/projects/trace-lab.webp', alt: 'Trace Lab with the magnetic field over a 24 V to 5 V converter board, next to a scope with the switching voltage and the inductor current', width: 1900, height: 803 },
       { src: '/assets/images/projects/trace-impedance.webp', alt: 'Layout of the garage door board, with traces colored blue to orange and labeled in ohms', width: 1400, height: 1052 },
       { src: '/assets/images/projects/trace-slot/slotted-3.webp', alt: 'Ground plane with a slot, and the return current running around both ends of it', width: 900, height: 470 },
     ],
