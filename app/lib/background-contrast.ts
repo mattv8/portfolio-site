@@ -11,6 +11,8 @@ const PAGE_BACKDROP_RGB: RGBTuple = [0, 0, 0];
 /** Dead-band around the WCAG black/white crossover (L ≈ 0.179) so surface edges don't flicker. */
 export const LIGHT_BELOW = 0.13;
 export const DARK_ABOVE = 0.23;
+/** WCAG adds this to both luminances in a contrast ratio. */
+const CONTRAST_OFFSET = 0.05;
 
 export function parseCssColor(value: string): Rgba | null {
   const match = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(value.trim());
@@ -46,5 +48,7 @@ export function nextVariant(current: BadgeVariant, luminance: number): BadgeVari
 export function variantForSamples(current: BadgeVariant, samples: readonly (RGBTuple | null)[]): BadgeVariant {
   const known = samples.filter((sample): sample is RGBTuple => sample !== null);
   if (!known.length) return current;
-  return nextVariant(current, known.reduce((sum, sample) => sum + relativeLuminance(sample), 0) / known.length);
+  // Contrast is a ratio, so it averages in log space. A plain mean lets a few bright samples outweigh a mostly dark backdrop.
+  const meanLog = known.reduce((sum, sample) => sum + Math.log(relativeLuminance(sample) + CONTRAST_OFFSET), 0) / known.length;
+  return nextVariant(current, Math.exp(meanLog) - CONTRAST_OFFSET);
 }
