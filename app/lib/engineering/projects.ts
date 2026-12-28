@@ -61,9 +61,10 @@ export const wirelessTally: EngineeringProject = {
   slug: "open-tally-wireless",
   title: "Wireless prototype",
   summary: "A Wi-Fi tally light for TallyArbiter.",
-  description: "I designed a board with an LED at each corner.",
+  description: "The prototype board has an LED at each corner.",
   images: [
-    { src: "/assets/images/engineering/tally-board.webp", alt: "USB cable connected to the wireless prototype board with an LED at each corner", caption: "Testing the wireless board on USB power." },
+    { src: "/assets/images/engineering/tally-board.webp", alt: "USB cable connected to the wireless prototype board with an LED at each corner", caption: "Testing the wireless board on USB power. The module in the middle is a TinyPICO Nano from Unexpected Maker." },
+    { src: "/assets/images/engineering/tally-block-diagram.webp", alt: "Hand-drawn block diagram: a battery charging circuit, a latching power button, an ESP32, eight LEDs, USB-C and two 3.5 mm jacks", caption: "The block diagram from my 2021 spec." },
     { src: "/assets/images/engineering/tally-meter.webp", alt: "Multimeter probes touching the wireless board while a green LED is lit", caption: "Checking the voltage with the battery connected." },
     { src: "/assets/images/engineering/tally-red.webp", alt: "Red LED lit on the wireless prototype board", caption: "Testing the red LED." },
   ],
