@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { activateHexTile, stubServers, waitForStableBox } from './support/hex';
 
 const PHONE = { width: 390, height: 844 };
@@ -90,6 +90,48 @@ test('home badge clears primary content on mobile', async ({ page }) => {
     expect(primary).not.toBeNull();
     expect(badge!.x + badge!.width <= primary!.x || primary!.x + primary!.width <= badge!.x || badge!.y + badge!.height <= primary!.y || primary!.y + primary!.height <= badge!.y).toBe(true);
   }
+});
+
+test('trace page shows a still background on a direct visit and loads the video after leaving', async ({ page }) => {
+  const requestedUrls: string[] = [];
+  page.on('request', request => requestedUrls.push(request.url()));
+  const videoRequests = () => requestedUrls.filter(url => url.endsWith('/BGVideo_2.mp4'));
+  await page.goto('/programming/trace');
+  const background = page.locator('#bgvideo');
+  await expect(background).toBeVisible();
+  await expect(background).toHaveCSS('opacity', '1');
+  await expect(background).toHaveAttribute('poster', /BGVideo_2_poster/);
+  await page.waitForLoadState('networkidle');
+  expect(videoRequests()).toHaveLength(0);
+  const videoResponse = page.waitForResponse(/\/BGVideo_2\.mp4$/);
+  await expect(previousLink(page)).toHaveAccessibleName('Back to Software projects');
+  await previousLink(page).click();
+  await expect(page).toHaveURL(/\/programming$/);
+  await expect(background.locator('source')).toHaveAttribute('src', /\/BGVideo_2\.mp4$/);
+  expect([200, 206]).toContain((await videoResponse).status());
+});
+
+test('trace page keeps the running background when opened from inside the app', async ({ page }) => {
+  const videoRequests: Request[] = [];
+  page.on('request', request => { if (request.url().endsWith('/BGVideo_2.mp4')) videoRequests.push(request); });
+  const requestsFromStart = async () => {
+    const ranges = await Promise.all(videoRequests.map(request => request.headerValue('range')));
+    return ranges.filter(range => range === null || range.startsWith('bytes=0-')).length;
+  };
+  await page.goto('/programming');
+  await expect.poll(requestsFromStart).toBeGreaterThan(0);
+  const background = await page.locator('#bgvideo').elementHandle();
+  await activateHexTile(page, '#project-trace');
+  const lastSlotPicture = page.waitForResponse(/\/trace-slot\/slotted-9\.webp$/);
+  const requestsBefore = await requestsFromStart();
+  await page.getByRole('link', { name: 'How it simulates a board' }).click();
+  await expect(page).toHaveURL(/\/programming\/trace$/);
+  await expect(page.locator('#trace-page')).toBeVisible();
+  await expect(page.locator('#page-content')).toHaveAttribute('data-transition-state', 'in');
+  await lastSlotPicture;
+  expect(await page.locator('#bgvideo').evaluate((element, original) => element === original, background)).toBe(true);
+  await expect(page.locator('#bgvideo source')).toHaveAttribute('src', /\/BGVideo_2\.mp4$/);
+  expect(await requestsFromStart()).toBe(requestsBefore);
 });
 
 test('homelab and home navigate within the app', async ({ page }) => {

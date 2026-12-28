@@ -7,6 +7,8 @@ import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
 import SiteHeader from './SiteHeader';
 
 const COLOR_MATRIX = '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9';
+/** Direct visits to these pages keep the poster: the video is 19.8 MB and served without a CDN. */
+const STILL_BACKGROUND_PATHNAMES = ['/programming/trace'];
 
 /** The router gives each browser-history entry a key. Replacing an entry keeps it. */
 function historyEntryKey(): string | undefined {
@@ -21,6 +23,9 @@ export interface AppShellProps {
 function AppShell({ children, fontClassName }: AppShellProps) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const isStillPage = STILL_BACKGROUND_PATHNAMES.includes(router.pathname);
+  const [openedOnStillPage] = useState(isStillPage);
+  const [videoRequested, setVideoRequested] = useState(!isStillPage);
   const [transitionState, setTransitionState] = useState<'in' | 'out'>('in');
   const [displayedPathname, setDisplayedPathname] = useState(router.pathname);
   const latestChildren = useRef(children);
@@ -59,9 +64,14 @@ function AppShell({ children, fontClassName }: AppShellProps) {
   }, []);
 
   useEffect(() => {
+    if (!isStillPage) setVideoRequested(true);
+  }, [isStillPage]);
+
+  useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     video.muted = true;
+    if (openedOnStillPage) return;
     const navigation = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
     if (navigation?.type === 'back_forward') {
       video.style.opacity = '1';
@@ -89,7 +99,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
       clearInterval(readyTimer);
       clearInterval(fadeTimer);
     };
-  }, []);
+  }, [openedOnStillPage]);
 
   useEffect(() => {
     // Running adds its tiles after the page appears, so aim again until the page is tall enough or the visitor scrolls.
@@ -187,8 +197,8 @@ function AppShell({ children, fontClassName }: AppShellProps) {
 
   return (
     <div id="app-shell" className={fontClassName}>
-      <video id="bgvideo" ref={videoRef} poster="/assets/videos/BGVideo_2_poster.jpg" autoPlay muted loop playsInline style={{ opacity: 0 }}>
-        <source src="/assets/videos/BGVideo_2.mp4" type="video/mp4" />
+      <video id="bgvideo" ref={videoRef} poster="/assets/videos/BGVideo_2_poster.jpg" autoPlay muted loop playsInline style={{ opacity: openedOnStillPage ? 1 : 0 }}>
+        {videoRequested && <source src="/assets/videos/BGVideo_2.mp4" type="video/mp4" />}
       </video>
       <svg id="hex-filter-defs" width="0" height="0" aria-hidden="true" style={{ position: 'absolute', visibility: 'hidden' }}>
         <defs>

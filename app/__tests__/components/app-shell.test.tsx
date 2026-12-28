@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Router, { useRouter } from 'next/router';
+import { renderToString } from 'react-dom/server';
 import AppShell from '@/components/layout/AppShell';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
@@ -506,4 +507,76 @@ test('stops retrying when another navigation starts', () => {
   (window.scrollTo as jest.Mock).mockClear();
   act(() => { handlers.routeChangeStart('/server', { shallow: false }); jest.advanceTimersByTime(48); });
   expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+describe('still background on the Trace page', () => {
+  const STILL_PATH = '/programming/trace';
+  const POSTER_PATH = '/assets/videos/BGVideo_2_poster.jpg';
+  const VIDEO_PATH = '/assets/videos/BGVideo_2.mp4';
+
+  function openPage(pathname: string) {
+    router.pathname = pathname;
+    router.asPath = pathname;
+    const { container, rerender } = render(<AppShell><p>Page</p></AppShell>);
+    const goTo = (nextPathname: string) => {
+      act(() => handlers.routeChangeStart(nextPathname, { shallow: false }));
+      router.pathname = nextPathname;
+      router.asPath = nextPathname;
+      rerender(<AppShell><p>Next page</p></AppShell>);
+      act(() => handlers.routeChangeComplete(nextPathname, { shallow: false }));
+    };
+    return { video: container.querySelector('video')!, getVideo: () => container.querySelector('video'), goTo };
+  }
+
+  test('a direct visit shows the poster without a source, fade or polling', () => {
+    const setIntervalSpy = jest.spyOn(window, 'setInterval');
+    const { video } = openPage(STILL_PATH);
+    expect(video).toHaveAttribute('poster', POSTER_PATH);
+    expect(video.querySelector('source')).toBeNull();
+    expect(video).toHaveStyle({ opacity: '1' });
+    expect(video.muted).toBe(true);
+    expect(setIntervalSpy).not.toHaveBeenCalled();
+  });
+
+  test('leaving after a direct visit adds the source to the same visible video', () => {
+    const setIntervalSpy = jest.spyOn(window, 'setInterval');
+    const { video, getVideo, goTo } = openPage(STILL_PATH);
+    goTo('/programming');
+    expect(getVideo()).toBe(video);
+    expect(video.querySelector('source')).toHaveAttribute('src', VIDEO_PATH);
+    expect(video).toHaveStyle({ opacity: '1' });
+    Object.defineProperty(video, 'readyState', { configurable: true, value: 4 });
+    act(() => jest.advanceTimersByTime(2000));
+    expect(video).toHaveStyle({ opacity: '1' });
+    expect(setIntervalSpy).not.toHaveBeenCalled();
+  });
+
+  test('returning after the video was requested keeps its source', () => {
+    const { video, goTo } = openPage(STILL_PATH);
+    goTo('/programming');
+    const source = video.querySelector('source');
+    goTo(STILL_PATH);
+    expect(source).toBeInTheDocument();
+    expect(video).toContainElement(source);
+  });
+
+  test('arriving from another page keeps the loaded video and its source', () => {
+    const { video, getVideo, goTo } = openPage('/programming');
+    const source = video.querySelector('source');
+    goTo(STILL_PATH);
+    act(() => jest.advanceTimersByTime(500));
+    expect(getVideo()).toBe(video);
+    expect(source).toHaveAttribute('src', VIDEO_PATH);
+    expect(video.querySelector('source')).toBe(source);
+  });
+
+  test.each([
+    [STILL_PATH, false],
+    ['/programming', true],
+  ])('server HTML for %s requests the video: %s', (pathname, requestsVideo) => {
+    router.pathname = pathname;
+    const html = renderToString(<AppShell><p>Page</p></AppShell>);
+    expect(html).toContain(POSTER_PATH);
+    expect(html.includes(VIDEO_PATH)).toBe(requestsVideo);
+  });
 });
