@@ -68,6 +68,11 @@ async function unlockPage() {
   return { ...view, turnstile };
 }
 
+test('the tab title stays the name used for the saved PDF', () => {
+  render(<ResumePage siteKey={siteKey} />);
+  expect(document.title).toBe('Matthew P. Visnovsky – Resume');
+});
+
 beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(response(200, { data: resume }));

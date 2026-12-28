@@ -2,6 +2,7 @@ import Head from 'next/head';
 import { Fragment, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import ResumeGate, { type GateClassNames } from '@/components/resume/ResumeGate';
 import { VideoModal } from '@/components/VideoModal';
+import { pageTitle } from '@/lib/page-title';
 import styles from '@/styles/Film.module.css';
 import type { FilmResume } from '@/types/film-resume';
 
@@ -136,7 +137,7 @@ export default function FilmPage({ siteKey }: FilmPageProps) {
   return (
     <div id="film-page" className={styles.filmRoot}>
       <Head>
-        <title>Portfolio | Portal</title>
+        <title>{pageTitle('Film portfolio')}</title>
       </Head>
 
       <div id="film" className={filmClassName}>

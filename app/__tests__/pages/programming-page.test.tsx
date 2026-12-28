@@ -46,6 +46,17 @@ test('honours ready deep links and ignores unknown projects', () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+test('the tab title follows the open project, the next project, and closing', () => {
+  render(<ProgrammingPage />);
+  expect(document.title).toBe('Software projects | Matt Visnovsky');
+  fireEvent.click(screen.getByTitle(/RAGtime:/));
+  expect(document.title).toBe('RAGtime | Matt Visnovsky');
+  fireEvent.click(screen.getByRole('button', { name: /next.*peppy/i }));
+  expect(document.title).toBe('Peppy | Matt Visnovsky');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.title).toBe('Software projects | Matt Visnovsky');
+});
+
 test('navigation wraps, respects thumbnails, and restores focus to the displayed tile', async () => {
   render(<ProgrammingPage />);
   fireEvent.click(screen.getByTitle(/RAGtime:/));

@@ -8,6 +8,7 @@ import { ProjectGallery } from '@/components/engineering/ProjectGallery';
 import { projects } from '@/lib/engineering/projects';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector } from '@/lib/hex-dom';
+import { pageTitle } from '@/lib/page-title';
 import styles from '@/styles/Engineering.module.css';
 
 const settings = { hexWidth: 230, margin: 10 };
@@ -20,6 +21,7 @@ export default function EngineeringPage() {
   const [gridTop, setGridTop] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const redirectedPage = useRef<string | null>(null);
+  const selected = projects.find((project) => project.slug === selectedId);
 
   const measure = useCallback(() => {
     setGridTop(gridRef.current?.getBoundingClientRect().top ?? 0);
@@ -49,7 +51,7 @@ export default function EngineeringPage() {
   }, [selectedId, syncUrl]);
 
   return <main id="engineering-page" className={styles.engineeringRoot}>
-    <Head><title>Engineering | Portfolio</title></Head>
+    <Head><title>{pageTitle(selected?.title ?? 'Engineering projects')}</title></Head>
     <div id="engineering-content" className={styles.content}>
       <header id="engineering-intro" className={styles.intro}>
         <h1>Engineering projects</h1>

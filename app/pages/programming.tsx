@@ -8,6 +8,7 @@ import { CaseStudy } from '@/components/programming/CaseStudy';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector, SCREENSHOT_THUMBNAIL_SELECTOR } from '@/lib/hex-dom';
 import { findProject, PROJECTS } from '@/lib/projects';
+import { pageTitle } from '@/lib/page-title';
 import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
 import type { SquaredDimensions } from '@/types/hex';
 import styles from '@/styles/Programming.module.css';
@@ -72,7 +73,7 @@ export default function ProgrammingPage() {
   }, [project, previous, next, navigate]);
 
   return <main id="programming-page" className={styles.programmingRoot}>
-    <Head><title>Software projects | Matt Visnovsky</title></Head>
+    <Head><title>{pageTitle(project?.name ?? 'Software projects')}</title></Head>
     <header id="programming-header" className={styles.header}>
       <h1>Software projects</h1>
       <nav id="programming-profiles-nav" aria-label="Code profiles"><a href="https://github.com/mattv8" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://git.visnovsky.us/Matt" target="_blank" rel="noopener noreferrer">GitLab</a></nav>

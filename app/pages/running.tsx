@@ -10,6 +10,7 @@ import { fetchApiData } from '@/lib/api-client';
 import { DEFAULT_ACTIVITY_PAGE_SIZE } from '@/lib/running/constants';
 import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
 import { metricPanelDimensions } from '@/lib/metric-panel';
+import { pageTitle } from '@/lib/page-title';
 import type { RunningActivityListResponse } from '@/types/api';
 import type { HexGridLayoutInfo } from '@/types/hex';
 import type { RunningActivityDetail } from '@/types/running';
@@ -164,7 +165,7 @@ export default function RunningPage() {
   }
 
   return <main id="running-page" className={styles.runningRoot}>
-    <Head><title>Portfolio | Portal</title></Head>
+    <Head><title>{pageTitle('Running')}</title></Head>
     {loadError && <div id="running-load-error" role="alert">Unable to load activities. <RetryButton onClick={() => setAttempt((value) => value + 1)} /></div>}
     <div id="running-content" ref={gridWrapperRef} className={topPinned ? styles.topPinned : styles.content}
       style={topPinned && !layout.isMobile ? { paddingBottom: '100px', top: `${pinnedTop}px` } : undefined}>

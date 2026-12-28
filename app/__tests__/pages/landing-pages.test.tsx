@@ -191,6 +191,16 @@ test('sizer case study returns to the engineering grid', () => {
   expect(screen.getByRole('link', { name: /engineering projects/i })).toHaveAttribute('href', '/engineering');
 });
 
+test('engineering tab title follows the open project and returns to the gallery title', () => {
+  const project = projects.find(({ slug }) => slug === 'surface-stands')!;
+  render(<EngineeringPage />);
+  expect(document.title).toBe('Engineering projects | Matt Visnovsky');
+  fireEvent.click(screen.getByText(project.title));
+  expect(document.title).toBe(`${project.title} | Matt Visnovsky`);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.title).toBe('Engineering projects | Matt Visnovsky');
+});
+
 test('the gallery tab loop skips unselected thumbnails', () => {
   render(<EngineeringPage />);
   fireEvent.click(screen.getByText('Garage door controller'));
