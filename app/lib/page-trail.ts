@@ -69,8 +69,9 @@ export function describePreviousPage(trail: PageTrail, left: VisitedPage, curren
   const offset = offsetToEntry(trail, left.key);
   if (offset === undefined) return null;
   const previous = parsePageUrl(left.url);
-  const sharesProject = previous.project !== null && previous.project === parsePageUrl(currentUrl).project;
-  const kind = sharesProject ? SECTIONS[previous.section]?.kind : undefined;
+  const current = parsePageUrl(currentUrl);
+  const sharesProject = previous.project !== null && previous.project === current.project;
+  const kind = sharesProject && previous.section !== current.section ? SECTIONS[previous.section]?.kind : undefined;
   const label = PAGE_NAMES[previous.pathname] ?? left.label;
   return { url: left.url, label: kind ? `${label} ${kind}` : label, key: left.key, offset };
 }

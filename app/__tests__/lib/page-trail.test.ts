@@ -36,6 +36,8 @@ test.each([
   ['/engineering/open-tally', '/programming?project=open-tally', 'OpenTally hardware'],
   ['/programming?project=open-tally', '/engineering/open-tally', 'OpenTally software'],
   ['/programming?project=trace', '/engineering?project=garage-controller', 'OpenTally'],
+  ['/programming?project=trace', '/programming/trace', 'OpenTally'],
+  ['/programming/trace', '/programming?project=trace', 'OpenTally'],
 ])('disambiguates matching projects from %s to %s', (url, current, label) => {
   expect(describePreviousPage({ keys: ['a', 'b'], index: 1 }, { key: 'a', url, label: 'OpenTally' }, current)?.label).toBe(label);
 });
