@@ -9,7 +9,7 @@ import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector, SCREENSHOT_THUMBNAIL_SELECTOR } from '@/lib/hex-dom';
 import { findProject, PROJECTS } from '@/lib/projects';
 import { pageTitle } from '@/lib/page-title';
-import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY } from '@/lib/ui-constants';
+import { HEX_GRID_PRESETS, MOBILE_MEDIA_QUERY, PROJECT_PANEL_TOP } from '@/lib/ui-constants';
 import type { SquaredDimensions } from '@/types/hex';
 import styles from '@/styles/Programming.module.css';
 
@@ -19,11 +19,12 @@ const items = PROJECTS.map(({ slug }) => ({ id: slug }));
 function measurePanel(isMobile: boolean) {
   const inset = isMobile ? 10 : 24;
   const gridTop = document.getElementById('programming-grid')!.getBoundingClientRect().top;
-  // The initial desktop-width grid temporarily inflates window.innerHeight on phones.
+  // Viewport units, because the first desktop-width render inflates window.innerHeight on phones.
+  const available = `100dvh - ${PROJECT_PANEL_TOP} - ${inset}px`;
   return {
-    top: inset - gridTop,
+    top: `calc(${PROJECT_PANEL_TOP} - ${gridTop}px)`,
     width: isMobile ? '100%' : Math.min(1100, window.innerWidth - 2 * inset),
-    height: isMobile ? `calc(100dvh - ${2 * inset}px)` : Math.min(760, window.innerHeight - 2 * inset),
+    height: isMobile ? `calc(${available})` : `min(760px, ${available})`,
   };
 }
 

@@ -9,6 +9,7 @@ import { projects } from '@/lib/engineering/projects';
 import { getReadableTextColorForRgb, hexToRgbTuple } from '@/lib/hex-math';
 import { hexButtonSelector } from '@/lib/hex-dom';
 import { pageTitle } from '@/lib/page-title';
+import { PROJECT_PANEL_TOP } from '@/lib/ui-constants';
 import styles from '@/styles/Engineering.module.css';
 
 const settings = { hexWidth: 230, margin: 10 };
@@ -72,7 +73,7 @@ export default function EngineeringPage() {
               href={project.page} linkLabel={project.page ? `${project.title}, full project page` : undefined}
               isSquared={selectedId === id} isInertBackground={Boolean(selectedId && selectedId !== id)}
               squaredMode="metric-morph" squaredBackgroundColor="#fff"
-              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: `calc(max(64px, 8dvh) - ${gridTop}px)` }}
+              squaredDimensions={{ width: isMobile ? '100%' : 'min(902px, calc(100vw - 48px))', height: 'min(84dvh, 100dvh - 76px, 860px)', top: `calc(${PROJECT_PANEL_TOP} - ${gridTop}px)` }}
               onActivate={() => {
                 measure();
                 setSelectedId(id);
