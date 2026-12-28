@@ -4,7 +4,6 @@ import path from 'path';
 import { assertScopedCssModule, extractTopLevelRuleSelectors } from '@/__tests__/support/css-isolation';
 import LandingPage from '@/pages/index';
 import EngineeringPage from '@/pages/engineering';
-import GapBalancingSizerPage from '@/pages/engineering/gap-balancing-sizer';
 import { projects } from '@/lib/engineering/projects';
 import { PlaceholderPanel } from '@/components/landing/PlaceholderPanel';
 import { LANDING_MANIFEST } from '@/generated/landing-manifest';
@@ -185,11 +184,6 @@ test.each(['gap-balancing-sizer', 'open-tally', 'sony-remote'])('legacy %s query
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   rerender(<EngineeringPage />);
   expect(replace).toHaveBeenCalledTimes(1);
-});
-
-test('sizer case study returns to the engineering grid', () => {
-  render(<GapBalancingSizerPage />);
-  expect(screen.getByRole('link', { name: /engineering projects/i })).toHaveAttribute('href', '/engineering');
 });
 
 test('engineering tab title follows the open project and returns to the gallery title', () => {

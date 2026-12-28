@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Router, { useRouter } from 'next/router';
+import { pageNameFromTitle } from '@/lib/page-title';
+import { describePreviousPage, EMPTY_TRAIL, isAhead, isSamePage, realignPreviousPage, recordEntry, type PageTrail, type PreviousPage, type VisitedPage } from '@/lib/page-trail';
 import { PAGE_TRANSITION_MS } from '@/lib/ui-constants';
-import HomeHexBadge from './HomeHexBadge';
+import SiteHeader from './SiteHeader';
 
 const COLOR_MATRIX = '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9';
+
+/** The router gives each browser-history entry a key. Replacing an entry keeps it. */
+function historyEntryKey(): string | undefined {
+  return window.history.state?.key;
+}
 
 export interface AppShellProps {
   children: ReactNode;
@@ -21,6 +28,10 @@ function AppShell({ children, fontClassName }: AppShellProps) {
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const currentRouteRef = useRef(router.asPath);
   const isPopRef = useRef(false);
+  const popRequestedRef = useRef(false);
+  const trailRef = useRef<PageTrail>(EMPTY_TRAIL);
+  const leavingRef = useRef<VisitedPage | null>(null);
+  const [previousPage, setPreviousPage] = useState<PreviousPage | null>(null);
   const startedAtRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -35,6 +46,15 @@ function AppShell({ children, fontClassName }: AppShellProps) {
   useEffect(() => {
     if (transitionState === 'in') setDisplayedPathname(router.pathname);
   }, [router.pathname, transitionState]);
+
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      // A full-page navigation may have replaced forward history while this page was cached.
+      if (event.persisted) setPreviousPage((page) => isAhead(page) ? null : page);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -71,35 +91,55 @@ function AppShell({ children, fontClassName }: AppShellProps) {
 
   useEffect(() => {
     const beforePop = () => {
-      isPopRef.current = true;
+      popRequestedRef.current = true;
       return true;
     };
-    const start = (_url: string, { shallow }: { shallow: boolean }) => {
-      if (shallow) return;
+    const start = (url: string, { shallow }: { shallow: boolean }) => {
+      isPopRef.current = popRequestedRef.current;
+      popRequestedRef.current = false;
+      // Back and Forward can report a shallow change even when the page differs.
+      if (shallow && isSamePage(url, currentRouteRef.current)) {
+        // Closing a project cancels a loading navigation, so no page is being left.
+        leavingRef.current = null;
+        return;
+      }
       clearTimeout(timerRef.current);
-      scrollPositionsRef.current[currentRouteRef.current] = window.scrollY;
+      if (!isPopRef.current) trailRef.current = recordEntry(trailRef.current, historyEntryKey(), false);
+      if (!leavingRef.current) {
+        const { keys, index } = trailRef.current;
+        leavingRef.current = { key: keys[index], url: currentRouteRef.current, label: pageNameFromTitle(document.title) };
+        scrollPositionsRef.current[currentRouteRef.current] = window.scrollY;
+        setOutgoingChildren(latestChildren.current);
+      }
       startedAtRef.current = Date.now();
-      setOutgoingChildren(latestChildren.current);
       setTransitionState('out');
     };
     const complete = (url: string, { shallow }: { shallow: boolean }) => {
-      if (shallow) {
-        currentRouteRef.current = url;
-        isPopRef.current = false;
+      const staysOnPage = shallow && isSamePage(url, currentRouteRef.current);
+      currentRouteRef.current = url;
+      const restore = isPopRef.current;
+      trailRef.current = recordEntry(trailRef.current, historyEntryKey(), restore);
+      if (staysOnPage) {
+        // The browser's history menu can jump between two entries of the same page.
+        setPreviousPage((page) => realignPreviousPage(trailRef.current, page));
         return;
       }
-      const restore = isPopRef.current;
-      isPopRef.current = false;
-      currentRouteRef.current = url;
+      clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
+        const left = leavingRef.current;
+        leavingRef.current = null;
+        // A redirect or a quick return ends on the entry being left, so the page before it is still the previous one.
+        if (left && left.key !== historyEntryKey()) setPreviousPage(describePreviousPage(trailRef.current, left, url));
+        else setPreviousPage((page) => realignPreviousPage(trailRef.current, page));
         setDisplayedPathname(pathnameRef.current);
         setTransitionState('in');
         window.scrollTo(0, restore ? (scrollPositionsRef.current[url] ?? 0) : 0);
       }, Math.max(0, PAGE_TRANSITION_MS - (Date.now() - startedAtRef.current)));
     };
-    const error = () => {
+    const error = (err: { cancelled?: boolean }) => {
       clearTimeout(timerRef.current);
-      isPopRef.current = false;
+      // A newer navigation cancelled this one, leaving the same page on screen.
+      if (!err.cancelled) leavingRef.current = null;
       setTransitionState('in');
     };
     const previousScrollRestoration = window.history.scrollRestoration;
@@ -141,7 +181,7 @@ function AppShell({ children, fontClassName }: AppShellProps) {
         </defs>
       </svg>
       <div id="page-content" data-transition-state={transitionState} style={{ opacity: transitionState === 'out' ? 0 : 1, transition: `opacity ${PAGE_TRANSITION_MS}ms ease` }}>
-          {displayedPathname !== '/' && <HomeHexBadge pathname={displayedPathname} />}
+        <SiteHeader pathname={displayedPathname} previousPage={previousPage} isLeaving={transitionState === 'out'} />
         {transitionState === 'out' ? outgoingChildren : children}
       </div>
     </div>

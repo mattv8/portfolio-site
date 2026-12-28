@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { HEX_DIALOG_SHELL_SELECTOR, HEX_GRID_SELECTOR, HOME_HEX_LINK_SELECTOR } from '@/lib/hex-dom';
+import { HEX_DIALOG_SHELL_SELECTOR, HEX_GRID_SELECTOR, SITE_HEADER_SELECTOR } from '@/lib/hex-dom';
 
 export interface SquaredModalPanelProps {
   id?: string;
@@ -57,7 +57,7 @@ export function SquaredModalPanel({ id, title, ariaLabel, headerBackground, head
       pointerDownInsideRef.current = Boolean(event.target instanceof Node && getShell()?.contains(event.target));
     };
     const handleClick = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest(HOME_HEX_LINK_SELECTOR)) {
+      if (event.target instanceof Element && event.target.closest(SITE_HEADER_SELECTOR)) {
         pointerDownInsideRef.current = false;
         return;
       }

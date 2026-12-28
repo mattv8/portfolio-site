@@ -1,5 +1,4 @@
 import Head from 'next/head';
-import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { PhotoFigure } from '@/components/engineering/PhotoFigure';
 import styles from '@/styles/OpticalInspection.module.css';
@@ -7,7 +6,6 @@ import styles from '@/styles/OpticalInspection.module.css';
 export default function SonyRemotePage() {
   return <main id="sony-remote-page" className={styles.page}>
     <Head><title>Camera boom controller | Matt Visnovsky</title></Head>
-    <Link className={styles.back} href="/engineering">← Engineering projects</Link>
     <article id="sony-remote-sheet" className={styles.sheet}>
       <header id="sony-remote-header" className={styles.header}><h1>Camera boom controller</h1></header>
       <div className={styles.body}>

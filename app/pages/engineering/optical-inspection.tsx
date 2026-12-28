@@ -30,7 +30,6 @@ function InspectionDiagram() {
 export default function OpticalInspectionPage() {
   return <main id="optical-inspection-page" className={styles.page}>
     <Head><title>Optical inspection | Matt Visnovsky</title></Head>
-    <Link className={styles.back} href="/engineering">← Engineering projects</Link>
     <article id="optical-inspection-sheet" className={styles.sheet}>
       <header id="optical-inspection-header" className={styles.header}><h1>Optical inspection</h1></header>
       <div className={styles.body}>

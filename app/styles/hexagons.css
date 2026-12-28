@@ -1,6 +1,10 @@
 /* ****** HEXAGONS ****** */
+/* Tile text and the previous-page link share one shadow. */
+.hex, #previous-page-link {
+	--hex-text-shadow-rgb: 0 0 0;
+	--hex-text-shadow: 0 0 .08em rgb(var(--hex-text-shadow-rgb) / .95), 0 .05em .15em rgb(var(--hex-text-shadow-rgb) / .9), 0 0 .35em rgb(var(--hex-text-shadow-rgb) / .8), 0 0 .7em rgb(var(--hex-text-shadow-rgb) / .6);
+}
 .hex {
-	--hex-text-shadow: 0 0 .08em rgb(0 0 0 / .95), 0 .05em .15em rgb(0 0 0 / .9), 0 0 .35em rgb(0 0 0 / .8), 0 0 .7em rgb(0 0 0 / .6);
 	position: absolute;
 	pointer-events: none;
 	display: inline-block;
@@ -228,8 +232,15 @@
 	pointer-events: none;
 }
 .hex_dialog_close_rail > .hex_dialog_close { width: 30px; height: 30px; margin: 12px 12px 0 0; pointer-events: auto; }
+/* The strip above y=64px belongs to this header. Pages and project dialogs start below it. */
+#site-header {
+	position: fixed; top: 16px; left: 16px; right: 16px; z-index: 100;
+	display: flex; align-items: center; gap: 12px;
+	pointer-events: none;
+}
+#site-header a { pointer-events: auto; }
 #home-hex-link {
-	position: fixed; top: 16px; left: 16px; z-index: 100; line-height: 0;
+	flex: none; line-height: 0;
 	cursor: url('/assets/images/cursors/point.svg'), pointer;
 	filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)) drop-shadow(-5px 5px 10px rgba(0, 0, 0, 0.85));
 	transition: filter 200ms ease-in-out, transform 150ms ease-in-out;
@@ -242,6 +253,29 @@
 #home-hex-link[data-variant="dark"]:focus-visible { outline-color: #111; box-shadow: 0 0 0 3px #fff; }
 @media (prefers-reduced-motion: reduce) { #home-hex-link, #home-hex-link img { transition: none; } }
 @media (forced-colors: active) { #home-hex-link:focus-visible { outline-color: CanvasText; box-shadow: none; } }
+#previous-page { min-width: 0; }
+#previous-page-link {
+	display: flex; align-items: center; gap: 6px; height: 40px;
+	color: #fff; text-decoration: none; text-shadow: var(--hex-text-shadow);
+	transition: color 200ms ease-in-out, text-shadow 200ms ease-in-out;
+}
+#previous-page-link[data-variant="dark"] { --hex-text-shadow-rgb: 255 255 255; color: #000; }
+#previous-page-link[data-direction="forward"] { flex-direction: row-reverse; justify-content: flex-end; }
+/* text-shadow does not reach the arrow, so it gets a matching filter. */
+#previous-page-link svg {
+	flex: none;
+	filter: drop-shadow(0 0 1px rgb(var(--hex-text-shadow-rgb) / .8)) drop-shadow(0 1px 3px rgb(var(--hex-text-shadow-rgb) / .7));
+	transition: filter 200ms ease-in-out;
+}
+/* The padding keeps the shadow inside the box that cuts off long names. */
+#previous-page-link span { overflow: hidden; margin: -.7em; padding: .7em; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }
+#previous-page-link:hover span { text-decoration-thickness: 2px; }
+#previous-page-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; box-shadow: 0 0 0 3px #111; }
+#previous-page-link[data-variant="dark"]:focus-visible { outline-color: #111; box-shadow: 0 0 0 3px #fff; }
+@media (prefers-reduced-motion: reduce) { #previous-page-link, #previous-page-link svg { transition: none; } }
+@media (forced-colors: active) { #previous-page-link { color: LinkText; } #previous-page-link svg { filter: none; } #previous-page-link:focus-visible { outline-color: CanvasText; box-shadow: none; } }
+/* Metric panels cover the header strip. Only in-page tiles open them, so nobody arrives needing the link. */
+#page-content:has(:is(#server-details, #activity-details)) #previous-page { visibility: hidden; }
 
 /* LAZY LOADING STATES */
 /* Prevent initial flash by ensuring stable starting state */
@@ -318,6 +352,9 @@
 	html:has(:is(#programming-grid, #engineering-grid) [data-hex-dialog-shell]) {
 		overflow: hidden;
 	}
+
+	/* These grids otherwise start under the header. */
+	#site-header + main :is(#landing-grid, #server-grid, #running-content) { margin-top: 64px; }
 
 	.hex_dialog_close { margin-right: 8px; }
 	.hex_dialog_body { padding: 64px 16px 16px; }

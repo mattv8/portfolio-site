@@ -5,7 +5,6 @@ describe('OpticalInspectionPage', () => {
   it('provides the project heading and internal navigation', () => {
     render(<OpticalInspectionPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Optical inspection' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← Engineering projects' })).toHaveAttribute('href', '/engineering');
     expect(screen.getByRole('link', { name: 'Read how the software works' })).toHaveAttribute('href', '/programming/machine-vision');
   });
 
