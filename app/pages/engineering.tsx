@@ -31,7 +31,8 @@ export default function EngineeringPage() {
     const linked = projects.find((project) => project.slug === router.query.project);
     if (linked?.page) {
       setSelectedId(null);
-      if (redirectedPage.current !== linked.page) {
+      // While this page fades out, the router already holds the next page's address.
+      if (router.pathname === '/engineering' && redirectedPage.current !== linked.page) {
         redirectedPage.current = linked.page;
         void router.replace(linked.page);
       }
