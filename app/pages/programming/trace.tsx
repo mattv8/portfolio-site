@@ -90,58 +90,63 @@ export default function TracePage() {
     <article id="trace-sheet" className={`${shellStyles.sheet} ${styles.sheet}`}>
       <header id="trace-header" className={`${shellStyles.header} ${styles.header}`}><h1>{TITLE}</h1></header>
       <div className={shellStyles.body}>
-        <p>Trace is an open-source tool I&apos;m building to design circuit boards with an AI agent. The agent describes the circuit, Trace turns it into a KiCad project, and the Lab simulates it so I can see what the circuit does and where the current goes in the copper.</p>
-        <p>I started it because I once paid about $500 to have a board designed, and I wanted to do that step with an agent instead. Agents also wrote all of the code for Trace itself (<Link href="#why">more on that below</Link>).</p>
+        <p>Trace is an open-source tool I&apos;m building to design circuit boards with an AI agent. The agent describes the circuit, Trace turns it into a KiCad project, and the Lab simulates it so I can see what the circuit does and where the current goes in the copper. None of the numbers here have been checked against a real board yet (<Link href="#trace-limits">see the limits</Link>).</p>
         <p className={styles.links} data-links="intro"><a href={SOURCE_URL}>Source</a><a href="https://trace.visnovsky.us/docs/">Guides</a></p>
         <PhotoFigure hero src="/assets/images/projects/trace-garage-field.webp" width={1744} height={1037} alt="Garage door controller board in 3D, with the magnetic field brightest along the supply traces on the left, front and right edges" caption="My garage door controller (62&nbsp;parts, 40&nbsp;×&nbsp;30&nbsp;mm) at the moment its 3.3&nbsp;V supply switches from USB to the main input. The colors are the calculated magnetic field 0.5&nbsp;mm above the board, so the bright path is where most of the current is." />
+        <section id="why">
+          <h2>Why I started it</h2>
+          <p>In early 2021 I wanted a wireless version of my <Link href="/engineering/open-tally">OpenTally lights</Link> (they show a presenter which camera is live). I had most of the firmware written, but I had no experience with circuit board design, so I wrote a spec, drew this block diagram and went looking for help.</p>
+          <PhotoFigure name="tally-block-diagram" width={1431} height={835} alt="Hand-drawn block diagram: a battery charging circuit, a latching power button, an ESP32, eight LEDs, USB-C and two 3.5 mm jacks" caption="The block diagram from my 2021 spec." />
+          <p>The first designer I asked was already overloaded, and two months later I was still looking. I ended up paying Russell M. about $500 to design the board and solder the parts, and I got as far as testing it, but I ran out of time and money before I finished.</p>
+        </section>
+        <section id="trace-agents">
+          <h2>Building it with agents</h2>
+          <p>That design step is what I wanted an AI agent to do instead. With Trace, it costs me my Codex subscription and whatever PCBWay charges for the boards.</p>
+          <p>AI agents also wrote all of the code for Trace itself, and I couldn&apos;t have built this without them. What I did was the architecture, the UI decisions, a lot of steering, and the engineering behind the field solver. For security, I wrote a prompt that has agents review the whole codebase against OWASP&apos;s Application Security Verification Standard, which is useful but isn&apos;t the same as an outside audit.</p>
+          <p>Getting an agent to draw a board is only part of the problem, because a schematic simulator treats every wire as perfect and can&apos;t show what the copper on the board will do. I built the Lab so I could see that before I order anything.</p>
+        </section>
         <section id="trace-slot">
           <h2>A slot in the ground plane</h2>
-          <p>Current flows in a loop, so whatever leaves through a trace has to come back through the ground plane underneath it. Both boards below have the same schematic, with 5&nbsp;V on the left and a load on the right that goes from 0.1&nbsp;A to 1.1&nbsp;A in 50&nbsp;ns. The only difference is that I cut a slot in the second board&apos;s ground plane.</p>
+          <p>Current flows in a loop, so whatever leaves through a trace has to come back through the ground plane underneath it. Both test boards below have the same schematic, with 5&nbsp;V on the left and a load on the right that goes from 0.1&nbsp;A to 1.1&nbsp;A in 50&nbsp;ns. The only difference is that I cut a slot in the second board&apos;s ground plane.</p>
           <p>A circuit simulator gives exactly the same waveform for both, because the slot isn&apos;t on the schematic. Move the slider to see what the ground plane does.</p>
           <SlotComparison />
           <p>While the current is changing, it comes back right under the trace because that&apos;s the smallest loop (about 85&nbsp;% of it stays within 1&nbsp;mm at 10&nbsp;MHz). Once it settles, it spreads out to use all of the copper, and only 9&nbsp;% is left under the trace. On the second board it has to go around the slot either way, which makes the loop bigger and raises the peak magnetic field above the board by about 10&nbsp;%.</p>
         </section>
         <section id="trace-copper">
           <h2>What the schematic leaves out</h2>
-          <p>A schematic treats every wire as perfect, but real copper has resistance and inductance. Trace can work out both from the routed board and put them back into the circuit. On a small test board, a 1&nbsp;A step pulls the 5&nbsp;V supply down to 4.98&nbsp;V with perfect wires and to 4.79&nbsp;V with the copper included. Most of that is inductance (resistance alone would only take it down to 4.91&nbsp;V).</p>
+          <p>A slot changes where the return current goes, and the copper itself also adds resistance and inductance that a schematic ignores. Trace can work out both from the routed board and put them back into the circuit. On a small test board, a 1&nbsp;A step pulls the 5&nbsp;V supply down to 4.98&nbsp;V with perfect wires and to 4.79&nbsp;V with the copper included. Most of that is inductance (resistance alone would only take it down to 4.91&nbsp;V).</p>
           <SupplyChart />
           <p>It can go the other way, too. Plugging in a live 5&nbsp;V supply peaks at 8.87&nbsp;V with perfect wires, which fails my 8&nbsp;V limit, but it only reaches 7.47&nbsp;V with the copper included.</p>
         </section>
         <section id="trace-lab">
           <h2>The Lab</h2>
-          <p>This is the Lab with a converter that turns 24&nbsp;V into 5&nbsp;V by switching 400,000 times a second. The field on the board and the scope share a time cursor, so I can stop on one pulse and see which copper is carrying it.</p>
+          <p>The Lab puts the board and the scope on one time cursor, so I can stop on one pulse and see which copper is carrying it. This one is a converter that turns 24&nbsp;V into 5&nbsp;V by switching 400,000 times a second.</p>
           <LabFigure />
         </section>
-        <section id="trace-weak-spot">
-          <h2>Finding a weak spot</h2>
-          <p>The garage door controller runs from the opener&apos;s accessory supply and switches to USB if that goes away. The ESP32 needs at least 3.0&nbsp;V the whole time, so the agent let 58 values vary together inside their limits (capacitors, temperature, the converter&apos;s current limit and so on) and had Trace search for the worst combination.</p>
+        <section id="trace-garage">
+          <h2>The garage door controller</h2>
+          <p>The garage door controller at the top of this page runs from the opener&apos;s accessory supply and switches to USB if that goes away. The ESP32 needs at least 3.0&nbsp;V the whole time, so the agent let 58 values vary together inside their limits (capacitors, temperature, the converter&apos;s current limit and so on) and had Trace search for the worst combination.</p>
           <p>The first search failed, but the fault was in the model, because one of the converter&apos;s values could go to more than twice what TI&apos;s documents support. With that fixed the board passed with only 25&nbsp;mV to spare, so the agent changed one resistor to make it switch to USB earlier.</p>
           <SearchResults />
           <p>I didn&apos;t make any of those decisions myself. This is the kind of work I built Trace for.</p>
+          <p>Every edit names the revision it started from, so an older edit can&apos;t overwrite newer work. This is that R15 change, repeated on a copy of the project (shortened), and then an edit that still named the old revision:</p>
+          <pre id="trace-edit-example" className={styles.code} role="region" aria-label="Two edits and their results" tabIndex={0}>{EDIT_EXAMPLE}</pre>
+          <p>After an edit, the agent can run the same simulations I can and read the results as text.</p>
+          <p>My own changes are more practical. The agent started with the wrong type of JST connector, and I have some 2&nbsp;mm ones on hand, so I just asked it to swap them (the version on GitHub, which is the one pictured here, still has the old ones). Trace also checks the impedance of each route against the rest of its net, so it&apos;s easy to spot where one moves away from the ground plane.</p>
           <PhotoFigure src="/assets/images/projects/trace-impedance.webp" width={1400} height={1052} alt="Garage door controller layout with traces colored blue to orange and labeled in ohms" caption={<>
             <span className={styles.scale} data-scale="impedance"><span>46&nbsp;%</span><span className={`${styles.scaleBar} ${styles.impedanceBar}`} /><span>218&nbsp;%</span></span>
             The same board with every trace colored by its impedance, compared with what&apos;s usual for its net. The orange 119&nbsp;Ω pieces are on the back, where the ground plane is 1.3&nbsp;mm away instead of 0.2&nbsp;mm.
           </>} />
         </section>
-        <section id="trace-part-change">
-          <h2>Changing a part</h2>
-          <p>My own changes are more practical. The agent started with the wrong type of JST connector, and I have some 2&nbsp;mm ones on hand, so I just asked it to swap them (the version on GitHub, which is the one pictured here, still has the old ones).</p>
-          <p>Every edit names the revision it started from, so an older edit can&apos;t overwrite newer work. This is the resistor change from above, repeated on a copy of the project (shortened), and then an edit that still named the old revision:</p>
-          <pre id="trace-edit-example" className={styles.code} role="region" aria-label="Two edits and their results" tabIndex={0}>{EDIT_EXAMPLE}</pre>
-          <p>After an edit, the agent can run the same simulations I can and read the results as text.</p>
-        </section>
         <section id="trace-method">
           <h2>How it&apos;s calculated</h2>
           <p>The circuit runs in ngspice. For the board, Trace uses finite elements for the traces and a grid for the planes to get the steady current. A second step adds the currents that only flow while something is changing (eddy currents), and the magnetic field comes from the Biot-Savart law. It keeps making the mesh finer until two meshes agree within 5&nbsp;%, or until it runs out of time or memory.</p>
           <p>The tests compare the return current around a slot with PyPEEC, an open-source solver that shares no code with Trace. They have to agree within 5&nbsp;% at 0.1 and 1&nbsp;MHz, and within 10&nbsp;% at 10&nbsp;MHz (rms over the whole plane).</p>
-          <p>Trace also estimates its own error from the mesh. It&apos;s about 4&nbsp;% for the slot pictures and 9&nbsp;% for the garage board.</p>
+          <p>Trace also estimates its own error from the mesh, which is about 4&nbsp;% for the slot pictures and 9&nbsp;% for the garage board.</p>
         </section>
-        <section id="why">
-          <h2>Why I built it, and how</h2>
-          <p>In early 2021 I wanted a wireless version of my <Link href="/engineering/open-tally">OpenTally lights</Link> (they show a presenter which camera is live). I had most of the firmware written, but I had no experience with circuit board design, so I wrote a spec, drew this block diagram and went looking for help. The first designer I asked was already overloaded, and two months later I was still looking. I ended up paying Russell M. about $500 to design the board and solder the parts. I got as far as testing it, but I ran out of time and money before I finished.</p>
-          <PhotoFigure name="tally-block-diagram" width={1431} height={835} alt="Hand-drawn block diagram: a battery charging circuit, a latching power button, an ESP32, eight LEDs, USB-C and two 3.5 mm jacks" caption="The block diagram from my 2021 spec." />
-          <p>With Trace, that step costs me my Codex subscription and whatever PCBWay charges for the boards. I haven&apos;t ordered one yet, so I can&apos;t say it&apos;s as good as what I paid for.</p>
-          <p>AI agents wrote all of the code, and I couldn&apos;t have built this without them. What I did was the architecture, the UI decisions, a lot of steering, and the engineering behind the field solver. For security, I wrote a prompt that has agents review the whole codebase against OWASP&apos;s Application Security Verification Standard, which is useful but isn&apos;t the same as an outside audit.</p>
+        <section id="trace-tally">
+          <h2>Back to the tally light</h2>
+          <p>I&apos;ve now started designing the wireless tally light again in Trace (along with a dock to charge it), instead of hiring someone. It isn&apos;t finished yet and I haven&apos;t ordered any boards, so I can&apos;t say whether it will come out as good as the one I paid for.</p>
         </section>
         <section id="trace-limits">
           <h2>Limits</h2>
