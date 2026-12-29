@@ -392,8 +392,9 @@ test('falls back to the section without an earlier page', async ({ page }) => {
 test('keeps history and scroll right around an in-page link', async ({ page }) => {
   const pageName = 'Simulating a circuit board before I build it';
   const followInPageLink = async () => {
-    await page.getByRole('link', { name: 'more on that below' }).click();
-    await expect(page).toHaveURL(/\/programming\/trace#why$/);
+    await page.getByRole('link', { name: 'see the limits' }).click();
+    await expect(page).toHaveURL(/\/programming\/trace#trace-limits$/);
+    await expect(page.locator('#trace-limits h2')).toBeInViewport();
   };
   const tallyLink = page.getByRole('link', { name: 'OpenTally lights' });
 
